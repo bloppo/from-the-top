@@ -10,7 +10,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<App />} />
+        <Route path="/" element={<Page3Route />} />
         <Route path="/page2" element={<Page2 />} />
         <Route path="/page3" element={<Page3Route />} />
         <Route path="*" element={<App />} />
