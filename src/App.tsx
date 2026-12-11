@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
@@ -6,12 +6,12 @@ import PageHeader from './PageHeader'
 
 type StarterPageProps = {
   layout?: 'grid' | 'flex'
-  currentPage?: 'home' | 'page2'
+  children?: ReactNode
 }
 
 export function StarterPage({
   layout = 'grid',
-  currentPage = 'home',
+  children,
 }: StarterPageProps) {
   const [count, setCount] = useState(0)
   const isFlexLayout = layout === 'flex'
@@ -19,7 +19,7 @@ export function StarterPage({
   return (
     <main className="min-h-screen bg-[#f5f6fb] px-4 py-6 text-slate-600 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-40px_rgba(30,41,59,0.28)]">
-        <PageHeader currentPage={currentPage} />
+        <PageHeader />
 
         <section
           className={`relative items-center gap-10 overflow-hidden px-6 py-12 sm:px-10 sm:py-16 lg:gap-8 lg:px-16 lg:py-20 ${
@@ -55,6 +55,7 @@ export function StarterPage({
                 +
               </span>
             </button>
+            {children}
           </div>
 
           <div className="relative mx-auto flex min-h-64 w-full max-w-md items-center justify-center sm:min-h-80">

@@ -1,47 +1,52 @@
-import { Link } from 'react-router'
+import { Link, matchPath, useLocation } from 'react-router'
+import { Button } from '@/components/ui/button'
+import {
+  NavigationMenu,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+} from '@/components/ui/navigation-menu'
 import { useAuth } from './auth'
 
-type PageHeaderProps = {
-  currentPage: 'home' | 'page2' | 'page3'
-}
-
 const pages = [
-  { id: 'home', path: '/', label: 'Home' },
-  { id: 'page2', path: '/page2', label: 'Page 2' },
-  { id: 'page3', path: '/page3', label: 'Page 3' },
+  { path: '/', label: 'Home' },
+  { path: '/page2', label: 'Page 2' },
+  { path: '/page3', label: 'Page 3' },
 ] as const
 
-function PageHeader({ currentPage }: PageHeaderProps) {
+function PageHeader() {
   const { logout } = useAuth()
+  const { pathname } = useLocation()
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4 sm:px-10">
       <span className="font-semibold tracking-tight text-slate-950">
         from-the-top
       </span>
-      <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-2">
-        {pages.map((page) => (
-          <Link
-            key={page.id}
-            to={page.path}
-            aria-current={currentPage === page.id ? 'page' : undefined}
-            className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-              currentPage === page.id
-                ? 'bg-violet-50 text-violet-700'
-                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            {page.label}
-          </Link>
-        ))}
-        <button
-          type="button"
-          onClick={logout}
-          className="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-        >
-          Log out
-        </button>
-      </nav>
+      <NavigationMenu
+        aria-label="Main navigation"
+        viewport={false}
+        className="ml-auto min-w-0"
+      >
+        <NavigationMenuList className="flex-wrap justify-end gap-1">
+          {pages.map(({ path, label }) => (
+            <NavigationMenuItem key={path}>
+              <NavigationMenuLink
+                asChild
+                active={matchPath(path, pathname) !== null}
+                className="px-3 font-medium whitespace-nowrap text-slate-600 data-active:bg-violet-100 data-active:text-violet-800 data-active:hover:bg-violet-200 data-active:focus:bg-violet-200"
+              >
+                <Link to={path}>{label}</Link>
+              </NavigationMenuLink>
+            </NavigationMenuItem>
+          ))}
+          <NavigationMenuItem>
+            <Button type="button" variant="ghost" onClick={logout}>
+              Log out
+            </Button>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
     </header>
   )
 }
