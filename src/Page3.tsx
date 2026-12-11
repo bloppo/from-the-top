@@ -1,36 +1,17 @@
-import { Component, useRef } from 'react'
-import type { ErrorInfo, ReactNode } from 'react'
+import { useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
+import { ErrorBoundary } from 'react-error-boundary'
 import type { Mesh } from 'three'
 import PageHeader from './PageHeader'
 
-class SceneErrorBoundary extends Component<
-  { children: ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Unable to render the 3D scene:', error, info)
-  }
-
-  render() {
-    if (this.state.failed) {
-      return (
-        <p role="alert" className="p-6 text-center text-sm text-slate-700">
-          The 3D scene could not be displayed. Check that your browser and
-          device support WebGL.
-        </p>
-      )
-    }
-
-    return this.props.children
-  }
+function SceneErrorFallback() {
+  return (
+    <p role="alert" className="p-6 text-center text-sm text-slate-700">
+      The 3D scene could not be displayed. Check that your browser and device
+      support WebGL.
+    </p>
+  )
 }
 
 function RotatingCube() {
@@ -64,7 +45,12 @@ function Page3() {
             Drag to orbit around the cube. Scroll or pinch to zoom.
           </p>
           <div className="mt-8 flex h-80 items-center justify-center overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-cyan-50 sm:h-[32rem]">
-            <SceneErrorBoundary>
+            <ErrorBoundary
+              FallbackComponent={SceneErrorFallback}
+              onError={(error, info) => {
+                console.error('Unable to render the 3D scene:', error, info)
+              }}
+            >
               <Canvas
                 aria-label="A rotating purple 3D cube"
                 aria-describedby="cube-instructions"
@@ -80,7 +66,7 @@ function Page3() {
                 <RotatingCube />
                 <OrbitControls enablePan={false} minDistance={3} maxDistance={12} />
               </Canvas>
-            </SceneErrorBoundary>
+            </ErrorBoundary>
           </div>
         </section>
       </div>

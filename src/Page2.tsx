@@ -1,7 +1,30 @@
 import { StarterPage } from './App'
 import { Button } from '@/components/ui/button'
+import { useEffect, useState } from 'react'
+
+type HelloResponse = {
+  message: string
+}
 
 function Page2() {
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    void fetch('/api/hello')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Request failed with status ${response.status}`)
+        }
+
+        return response.json() as Promise<HelloResponse>
+      })
+      .then((data) => setMsg(data.message))
+      .catch((error: unknown) => {
+        console.error('Unable to load the greeting:', error)
+        setMsg('Unable to load greeting')
+      })
+  }, [])
+
   return (
     <StarterPage layout="flex">
       <button
@@ -19,6 +42,7 @@ function Page2() {
       >
         Goodbye
       </Button>
+      <p>{msg}</p>
     </StarterPage>
   )
 }
