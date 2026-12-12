@@ -1,4 +1,4 @@
-require('dotenv').config()
+require('dotenv').config({ quiet: true })
 
 const crypto = require('node:crypto')
 const express = require('express')
@@ -168,33 +168,44 @@ app.get('/api/users', requireAuthentication, async (request, response) => {
   }
 })
 
-app.listen(port, () => {
-  console.log(`Server started on port ${port}`)
-})
-
-if (neo4jDriver) {
-  neo4jDriver
-    .verifyConnectivity()
-    .then(() => {
-      console.log('Connected to Neo4j')
-    })
-    .catch((error) => {
-      console.error('Unable to connect to Neo4j:', error)
-    })
-} else {
-  console.warn('Neo4j is not configured; /api/users will be unavailable.')
-}
-
 async function closeNeo4j() {
   if (neo4jDriver) {
     await neo4jDriver.close()
   }
 }
 
-process.once('SIGINT', () => {
-  void closeNeo4j().finally(() => process.exit(0))
-})
+async function startServer() {
+  if (neo4jDriver) {
+    try {
+      await neo4jDriver.verifyConnectivity()
+      console.log('Connected to Neo4j')
+    } catch (error) {
+      console.error('Unable to connect to Neo4j:', error)
+    }
+  } else {
+    console.warn('Neo4j is not configured; /api/users will be unavailable.')
+  }
 
-process.once('SIGTERM', () => {
-  void closeNeo4j().finally(() => process.exit(0))
-})
+  return app.listen(port, () => {
+    console.log(`Server started on port ${port}`)
+  })
+}
+
+if (require.main === module) {
+  void startServer()
+
+  process.once('SIGINT', () => {
+    void closeNeo4j().finally(() => process.exit(0))
+  })
+
+  process.once('SIGTERM', () => {
+    void closeNeo4j().finally(() => process.exit(0))
+  })
+}
+
+module.exports = {
+  app,
+  closeNeo4j,
+  runNeo4jQuery,
+  startServer,
+}

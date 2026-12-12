@@ -1,0 +1,72 @@
+const request = require('supertest')
+
+jest.mock('neo4j-driver', () => ({
+  auth: {
+    basic: jest.fn(() => ({ username: 'neo4j', password: 'test' })),
+  },
+  driver: jest.fn(() => ({
+    session: jest.fn(() => ({
+      run: jest.fn(async () => ({
+        records: [
+          {
+            get: jest.fn(() => ({
+              properties: { username: 'neo4j-user' },
+            })),
+          },
+        ],
+      })),
+      close: jest.fn(async () => undefined),
+    })),
+    verifyConnectivity: jest.fn(async () => undefined),
+    close: jest.fn(async () => undefined),
+  })),
+}))
+
+process.env.NEO4J_PASSWORD = 'test'
+
+const { app, closeNeo4j } = require('../../backend/server')
+
+describe('backend API', () => {
+  afterAll(async () => {
+    await closeNeo4j()
+  })
+
+  it('authenticates with the demo credentials and returns a session cookie', async () => {
+    const response = await request(app)
+      .post('/api/login')
+      .send({ username: 'demo', password: 'demo' })
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ username: 'demo' })
+    expect(response.headers['set-cookie'][0]).toContain(
+      'from_the_top_session=',
+    )
+  })
+
+  it('protects the Neo4j users endpoint', async () => {
+    const unauthenticated = await request(app).get('/api/users')
+    expect(unauthenticated.status).toBe(401)
+
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.get('/api/users')
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual([{ username: 'neo4j-user' }])
+  })
+
+  it('logs out and invalidates the session', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    expect((await agent.get('/api/session')).status).toBe(200)
+    expect((await agent.post('/api/logout')).status).toBe(204)
+    expect((await agent.get('/api/session')).status).toBe(401)
+  })
+})

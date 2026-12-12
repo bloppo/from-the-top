@@ -53,6 +53,7 @@ export default function Login() {
             <input
               id="username"
               autoComplete="username"
+              autoFocus
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-950 focus:outline-2 focus:outline-offset-2 focus:outline-violet-600"

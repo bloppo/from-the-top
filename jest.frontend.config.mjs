@@ -1,0 +1,36 @@
+export default {
+  displayName: 'frontend',
+  testEnvironment: 'jsdom',
+  testMatch: ['<rootDir>/tests/frontend/**/*.test.ts?(x)'],
+  transform: {
+    '^.+\\.[tj]sx?$': [
+      '@swc/jest',
+      {
+        jsc: {
+          parser: {
+            syntax: 'typescript',
+            tsx: true,
+          },
+          transform: {
+            react: {
+              runtime: 'automatic',
+            },
+          },
+        },
+        module: {
+          type: 'commonjs',
+        },
+      },
+    ],
+  },
+  setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
+  transformIgnorePatterns: [
+    '/node_modules/(?!(react-router|@remix-run|cookie-es)/)',
+  ],
+  moduleNameMapper: {
+    '^@/(.*)$': '<rootDir>/src/$1',
+    '^react-router$': '<rootDir>/test/reactRouterMock.cjs',
+    '\\.(css|less|scss|sass)$': '<rootDir>/test/styleMock.cjs',
+    '\\.(gif|ico|jpg|jpeg|png|svg|webp)$': '<rootDir>/test/fileMock.cjs',
+  },
+}
