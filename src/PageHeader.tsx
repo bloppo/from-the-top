@@ -1,11 +1,14 @@
 import { Link, matchPath, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
-  NavigationMenu,
-  NavigationMenuItem,
-  NavigationMenuLink,
-  NavigationMenuList,
-} from '@/components/ui/navigation-menu'
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@/components/ui/sidebar'
 import { useAuth } from './auth'
 
 const pages = [
@@ -19,35 +22,37 @@ function PageHeader() {
   const { pathname } = useLocation()
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4 sm:px-10">
-      <span className="font-semibold tracking-tight text-slate-950">
-        from-the-top
-      </span>
-      <NavigationMenu
-        aria-label="Main navigation"
-        viewport={false}
-        className="ml-auto min-w-0"
-      >
-        <NavigationMenuList className="flex-wrap justify-end gap-1">
+    <Sidebar>
+      <SidebarHeader>
+        <span className="font-semibold tracking-tight text-sidebar-foreground">
+          from-the-top
+        </span>
+      </SidebarHeader>
+      <SidebarContent aria-label="Main navigation">
+        <SidebarMenu>
           {pages.map(({ path, label }) => (
-            <NavigationMenuItem key={path}>
-              <NavigationMenuLink
+            <SidebarMenuItem key={path}>
+              <SidebarMenuButton
                 asChild
                 active={matchPath(path, pathname) !== null}
-                className="px-3 font-medium whitespace-nowrap text-slate-600 data-active:bg-violet-100 data-active:text-violet-800 data-active:hover:bg-violet-200 data-active:focus:bg-violet-200"
               >
                 <Link to={path}>{label}</Link>
-              </NavigationMenuLink>
-            </NavigationMenuItem>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           ))}
-          <NavigationMenuItem>
-            <Button type="button" variant="ghost" onClick={logout}>
-              Log out
-            </Button>
-          </NavigationMenuItem>
-        </NavigationMenuList>
-      </NavigationMenu>
-    </header>
+        </SidebarMenu>
+      </SidebarContent>
+      <SidebarFooter>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full justify-start text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          onClick={() => void logout()}
+        >
+          Log out
+        </Button>
+      </SidebarFooter>
+    </Sidebar>
   )
 }
 

@@ -17,17 +17,18 @@ export function StarterPage({
   const isFlexLayout = layout === 'flex'
 
   return (
-    <main className="min-h-screen bg-[#f5f6fb] px-4 py-6 text-slate-600 sm:px-8 sm:py-10">
-      <div className="mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-40px_rgba(30,41,59,0.28)]">
-        <PageHeader />
-
-        <section
-          className={`relative items-center gap-10 overflow-hidden px-6 py-12 sm:px-10 sm:py-16 lg:gap-8 lg:px-16 lg:py-20 ${
-            isFlexLayout
-              ? 'flex flex-col lg:flex-row'
-              : 'grid lg:grid-cols-[1.05fr_0.95fr]'
-          }`}
-        >
+    <main className="h-screen overflow-hidden bg-[#f5f6fb] px-4 py-6 text-slate-600 sm:px-8 sm:py-10">
+      <div className="mx-auto h-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-40px_rgba(30,41,59,0.28)]">
+        <div className="flex h-full min-h-0 flex-col lg:flex-row">
+          <PageHeader />
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            <section
+              className={`relative items-center gap-10 overflow-hidden px-6 py-12 sm:px-10 sm:py-16 lg:gap-8 lg:px-16 lg:py-20 ${
+                isFlexLayout
+                  ? 'flex flex-col lg:flex-row'
+                  : 'grid lg:grid-cols-[1.05fr_0.95fr]'
+              }`}
+            >
           <div className="pointer-events-none absolute -left-24 -top-32 size-80 rounded-full bg-violet-100/70 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-40 right-0 size-96 rounded-full bg-cyan-100/60 blur-3xl" />
 
@@ -79,16 +80,16 @@ export function StarterPage({
               alt="Vite logo"
             />
           </div>
-        </section>
+            </section>
 
-        <section
-          aria-label="Resources and community"
-          className={`border-t border-slate-100 ${
-            isFlexLayout
-              ? 'flex flex-col md:flex-row'
-              : 'grid md:grid-cols-2'
-          }`}
-        >
+            <section
+              aria-label="Resources and community"
+              className={`border-t border-slate-100 ${
+                isFlexLayout
+                  ? 'flex flex-col md:flex-row'
+                  : 'grid md:grid-cols-2'
+              }`}
+            >
           <div
             className={`p-6 sm:p-10 lg:p-12 ${
               isFlexLayout ? 'flex-1' : ''
@@ -208,7 +209,9 @@ export function StarterPage({
               </li>
             </ul>
           </div>
-        </section>
+            </section>
+          </div>
+        </div>
       </div>
     </main>
   )
