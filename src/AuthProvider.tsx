@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './auth'
 
-const inactivityTimeoutMs = 60_000
+const inactivityTimeoutMs = 15 * 60_000
 const inactivityWarningMs = inactivityTimeoutMs - 20_000
 
 function AuthProvider({ children }: { children: ReactNode }) {

@@ -1,5 +1,8 @@
+require('dotenv').config()
+
 const crypto = require('node:crypto')
 const express = require('express')
+const neo4j = require('neo4j-driver')
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
@@ -11,6 +14,16 @@ const demoPassword = process.env.DEMO_PASSWORD || 'demo'
 const passwordSalt = crypto.randomBytes(16)
 const passwordHash = crypto.scryptSync(demoPassword, passwordSalt, 64)
 const sessions = new Map()
+const neo4jConfigured = Boolean(process.env.NEO4J_PASSWORD)
+const neo4jDriver = neo4jConfigured
+  ? neo4j.driver(
+      process.env.NEO4J_URI || 'bolt://localhost:7687',
+      neo4j.auth.basic(
+        process.env.NEO4J_USERNAME || 'neo4j',
+        process.env.NEO4J_PASSWORD,
+      ),
+    )
+  : null
 
 app.use(express.json())
 
@@ -83,6 +96,20 @@ function passwordsMatch(password) {
   return crypto.timingSafeEqual(candidateHash, passwordHash)
 }
 
+async function runNeo4jQuery(query, parameters = {}) {
+  if (!neo4jDriver) {
+    throw new Error('Neo4j is not configured. Set NEO4J_PASSWORD in backend/.env.')
+  }
+
+  const session = neo4jDriver.session()
+  try {
+    const result = await session.run(query, parameters)
+    return result.records
+  } finally {
+    await session.close()
+  }
+}
+
 app.post('/api/login', (request, response) => {
   const { username, password } = request.body || {}
 
@@ -128,6 +155,46 @@ app.get('/api/hello', requireAuthentication, (request, response) => {
   response.json({ message: 'Hello World!' })
 })
 
+app.get('/api/users', requireAuthentication, async (request, response) => {
+  try {
+    const records = await runNeo4jQuery(
+      'MATCH (user:User) RETURN user ORDER BY user.username',
+    )
+    const users = records.map((record) => record.get('user').properties)
+    response.json(users)
+  } catch (error) {
+    console.error('Unable to query Neo4j:', error)
+    response.status(503).json({ error: 'Neo4j is unavailable' })
+  }
+})
+
 app.listen(port, () => {
   console.log(`Server started on port ${port}`)
+})
+
+if (neo4jDriver) {
+  neo4jDriver
+    .verifyConnectivity()
+    .then(() => {
+      console.log('Connected to Neo4j')
+    })
+    .catch((error) => {
+      console.error('Unable to connect to Neo4j:', error)
+    })
+} else {
+  console.warn('Neo4j is not configured; /api/users will be unavailable.')
+}
+
+async function closeNeo4j() {
+  if (neo4jDriver) {
+    await neo4jDriver.close()
+  }
+}
+
+process.once('SIGINT', () => {
+  void closeNeo4j().finally(() => process.exit(0))
+})
+
+process.once('SIGTERM', () => {
+  void closeNeo4j().finally(() => process.exit(0))
 })
