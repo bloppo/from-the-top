@@ -11,7 +11,7 @@ export default function Login() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!username.trim() || !password.trim()) {
       setError('Enter a username and password.')
@@ -19,7 +19,7 @@ export default function Login() {
     }
 
     setError('')
-    if (login()) {
+    if (await login(username.trim(), password)) {
       const state: unknown = location.state
       const from =
         typeof state === 'object' && state !== null && 'from' in state
@@ -43,8 +43,7 @@ export default function Login() {
           Login
         </h1>
         <p className="mt-3 text-sm leading-6 text-slate-600">
-          Demo only: any nonempty username and password will work. This does not
-          provide security.
+          Demo credentials: <code>demo</code> / <code>demo</code>.
         </p>
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           <div>

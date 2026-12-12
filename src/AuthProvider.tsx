@@ -1,58 +1,103 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './auth'
 
-const storageKey = 'from-the-top-demo-auth'
 const inactivityTimeoutMs = 60_000
 const inactivityWarningMs = inactivityTimeoutMs - 20_000
 
-function readSession() {
-  try {
-    return {
-      authenticated: sessionStorage.getItem(storageKey) === 'signed-in',
-      storageError: null as string | null,
-    }
-  } catch (error) {
-    console.error('Unable to read demo session:', error)
-    return {
-      authenticated: false,
-      storageError: 'Session storage is unavailable. Enable it to use demo login.',
-    }
-  }
-}
-
 function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState(readSession)
+  const [session, setSession] = useState({
+    authenticated: false,
+    loading: true,
+    storageError: null as string | null,
+  })
   const [warningSeconds, setWarningSeconds] = useState<number | null>(null)
 
-  function login() {
+  const login = useCallback(async (username: string, password: string) => {
     try {
-      sessionStorage.setItem(storageKey, 'signed-in')
-      setSession({ authenticated: true, storageError: null })
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+
+      if (!response.ok) {
+        setSession((current) => ({
+          ...current,
+          authenticated: false,
+          storageError: 'Invalid username or password.',
+        }))
+        return false
+      }
+
+      setSession({
+        authenticated: true,
+        loading: false,
+        storageError: null,
+      })
       return true
     } catch (error) {
-      console.error('Unable to save demo session:', error)
-      setSession({
+      console.error('Unable to contact authentication server:', error)
+      setSession((current) => ({
+        ...current,
         authenticated: false,
-        storageError: 'Unable to save the demo session. Check your browser storage settings.',
-      })
+        storageError: 'Unable to contact the authentication server.',
+      }))
       return false
     }
-  }
+  }, [])
 
-  function logout() {
+  const logout = useCallback(async () => {
     setWarningSeconds(null)
+
     try {
-      sessionStorage.removeItem(storageKey)
-      setSession({ authenticated: false, storageError: null })
-    } catch (error) {
-      console.error('Unable to clear demo session:', error)
-      setSession({
-        authenticated: false,
-        storageError: "Unable to clear the demo session. Clear this site's session storage before refreshing.",
+      await fetch('/api/logout', {
+        method: 'POST',
+        credentials: 'include',
       })
+    } catch (error) {
+      console.error('Unable to contact authentication server during logout:', error)
     }
-  }
+    setSession({
+      authenticated: false,
+      loading: false,
+      storageError: null,
+    })
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    fetch('/api/session', { credentials: 'include' })
+      .then((response) => {
+        if (!active) {
+          return
+        }
+
+        setSession({
+          authenticated: response.ok,
+          loading: false,
+          storageError: null,
+        })
+      })
+      .catch((error: unknown) => {
+        if (!active) {
+          return
+        }
+
+        console.error('Unable to check authentication session:', error)
+        setSession({
+          authenticated: false,
+          loading: false,
+          storageError: 'Unable to contact the authentication server.',
+        })
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!session.authenticated) {
@@ -116,7 +161,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         window.removeEventListener(eventName, resetInactivityTimer)
       })
     }
-  }, [session.authenticated])
+  }, [logout, session.authenticated])
 
   return (
     <AuthContext.Provider value={{ ...session, login, logout }}>

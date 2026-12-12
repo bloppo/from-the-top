@@ -2,9 +2,10 @@ import { createContext, useContext } from 'react'
 
 export type AuthContextValue = {
   authenticated: boolean
+  loading: boolean
   storageError: string | null
-  login: () => boolean
-  logout: () => void
+  login: (username: string, password: string) => Promise<boolean>
+  logout: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
