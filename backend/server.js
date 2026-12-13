@@ -22,6 +22,7 @@ const neo4jDriver = neo4jConfigured
         process.env.NEO4J_USERNAME || 'neo4j',
         process.env.NEO4J_PASSWORD,
       ),
+        {disableLosslessIntegers: true},
     )
   : null
 
@@ -158,7 +159,7 @@ app.get('/api/hello', requireAuthentication, (request, response) => {
 app.get('/api/users', requireAuthentication, async (request, response) => {
   try {
     const records = await runNeo4jQuery(
-      'MATCH (user:User) RETURN user ORDER BY user.username',
+      'MATCH (user:USER) RETURN user ORDER BY user.username',
     )
     const users = records.map((record) => record.get('user').properties)
     response.json(users)

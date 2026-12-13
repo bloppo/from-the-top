@@ -13,6 +13,13 @@ type HelloResponse = {
   message: string
 }
 
+type UserResponse = {
+    name: string,
+    username: string,
+    position: string,
+    age: number
+}
+
 type Notice = {
   title: string
   description: string
