@@ -9,6 +9,7 @@ import Page3Route from './Page3Route.tsx'
 import Login from './Login.tsx'
 import AuthProvider from './AuthProvider.tsx'
 import ProtectedRoutes from './ProtectedRoutes.tsx'
+import AccessControl from './AccessControl.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -20,6 +21,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<Page3Route />} />
             <Route path="/page2" element={<Page2 />} />
             <Route path="/page3" element={<Page3Route />} />
+            <Route path="/access-control" element={<AccessControl />} />
             <Route path="/starter" element={<App />} />
             <Route path="*" element={<NotFound />} />
           </Route>

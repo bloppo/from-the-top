@@ -18,12 +18,14 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  ShieldCheck,
 } from 'lucide-react'
 
 const pages = [
   { path: '/', label: 'Home', icon: Home },
   { path: '/page2', label: 'Page 2', icon: FileText },
   { path: '/page3', label: 'Page 3', icon: Box },
+  { path: '/access-control', label: 'Access Control', icon: ShieldCheck },
 ] as const
 
 function PageHeader() {

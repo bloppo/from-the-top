@@ -26,9 +26,28 @@ describe('Page 2', () => {
   })
 
   it('opens a modal only after a button is clicked', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue(
-      response({ message: 'Hello World!' }),
-    )
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input) => {
+        if (input === '/api/users') {
+          return response([
+            {
+              username: 'neo4j-user',
+              age: 42,
+              name: 'Neo',
+              position: 'Developer',
+            },
+            {
+              username: 'second-user',
+              age: 30,
+              name: 'Second',
+              position: 'Designer',
+            },
+          ])
+        }
+
+        return response({ message: 'Hello World!' })
+      })
 
     render(
       <MemoryRouter>
@@ -37,7 +56,9 @@ describe('Page 2', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Latest server response: Hello World!')).toBeInTheDocument()
+      expect(
+        screen.getByText(/Latest server response: neo4j-user 42 Neo Developer/),
+      ).toBeInTheDocument()
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -46,5 +67,13 @@ describe('Page 2', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent(
       'Hello from Codex',
     )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Goodbye' }))
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Hello World!')
+    expect(fetchMock).toHaveBeenCalledWith('/api/hello', {
+      credentials: 'include',
+    })
   })
 })
