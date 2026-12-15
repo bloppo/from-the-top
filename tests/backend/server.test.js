@@ -65,7 +65,9 @@ describe('backend API', () => {
       password: 'demo',
     })
 
-    expect((await agent.get('/api/session')).status).toBe(200)
+    const sessionResponse = await agent.get('/api/session')
+    expect(sessionResponse.status).toBe(200)
+    expect(sessionResponse.headers['set-cookie'][0]).toContain('Max-Age=900')
     expect((await agent.post('/api/logout')).status).toBe(204)
     expect((await agent.get('/api/session')).status).toBe(401)
   })

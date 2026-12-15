@@ -6,7 +6,7 @@ const neo4j = require('neo4j-driver')
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
-const sessionTtlMs = 60_000
+const sessionTtlMs = 15 * 60_000
 const sessionCookieName = 'from_the_top_session'
 const demoUsername = process.env.DEMO_USERNAME || 'demo'
 const demoPassword = process.env.DEMO_PASSWORD || 'demo'
@@ -64,8 +64,12 @@ function clearSessionCookie(response) {
   )
 }
 
+function getSessionId(request) {
+  return parseCookies(request)[sessionCookieName]
+}
+
 function getAuthenticatedSession(request) {
-  const sessionId = parseCookies(request)[sessionCookieName]
+  const sessionId = getSessionId(request)
   if (!sessionId) {
     return null
   }
@@ -81,6 +85,7 @@ function getAuthenticatedSession(request) {
 }
 
 function requireAuthentication(request, response, next) {
+  const sessionId = getSessionId(request)
   const session = getAuthenticatedSession(request)
   if (!session) {
     clearSessionCookie(response)
@@ -88,6 +93,7 @@ function requireAuthentication(request, response, next) {
     return
   }
 
+  setSessionCookie(response, sessionId)
   request.session = session
   next()
 }
@@ -134,12 +140,14 @@ app.post('/api/login', (request, response) => {
 })
 
 app.get('/api/session', (request, response) => {
+  const sessionId = getSessionId(request)
   const session = getAuthenticatedSession(request)
   if (!session) {
     response.status(401).json({ error: 'Not authenticated' })
     return
   }
 
+  setSessionCookie(response, sessionId)
   response.json({ username: session.username })
 })
 
