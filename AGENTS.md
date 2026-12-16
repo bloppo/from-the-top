@@ -1,5 +1,9 @@
 Before editing any code, explain your plan, list files to change, and wait for my approval.
 
+## Neo4j database changes
+
+- Use migrations for all Neo4j database changes. Do not apply schema or data changes manually or only through application startup logic.
+
 ## Testing conventions
 
 - Run `npm test` for the complete frontend and backend Jest suite.
