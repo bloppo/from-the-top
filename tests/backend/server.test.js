@@ -58,6 +58,36 @@ describe('backend API', () => {
     expect(response.body).toEqual([{ username: 'neo4j-user' }])
   })
 
+  it('protects the hello endpoint', async () => {
+    expect((await request(app).get('/api/hello')).status).toBe(401)
+
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.get('/api/hello')
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ message: 'Hello World!' })
+  })
+
+  it('expires inactive sessions', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const currentTime = Date.now()
+    jest.spyOn(Date, 'now').mockReturnValue(currentTime + 15 * 60_000 + 1)
+    try {
+      expect((await agent.get('/api/session')).status).toBe(401)
+    } finally {
+      Date.now.mockRestore()
+    }
+  })
+
   it('logs out and invalidates the session', async () => {
     const agent = request.agent(app)
     await agent.post('/api/login').send({

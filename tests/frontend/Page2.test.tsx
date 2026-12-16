@@ -76,4 +76,35 @@ describe('Page 2', () => {
       credentials: 'include',
     })
   })
+
+  it('shows an empty state when the users endpoint returns no users', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(response([]))
+
+    render(
+      <MemoryRouter>
+        <Page2 />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Latest server response: No users found/))
+      .toBeInTheDocument()
+  })
+
+  it('shows an error when the users endpoint fails', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: 'Neo4j is unavailable' }),
+    })
+
+    render(
+      <MemoryRouter>
+        <Page2 />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByText(/Latest server response: API call failed/),
+    ).toBeInTheDocument()
+  })
 })
