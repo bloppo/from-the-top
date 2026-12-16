@@ -1,3 +1,3 @@
 CREATE CONSTRAINT user_id_unique IF NOT EXISTS
-FOR (u:User)
+FOR (u:USER)
 REQUIRE u.id IS UNIQUE;

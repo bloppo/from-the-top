@@ -45,7 +45,7 @@ describe('Login', () => {
           return response(401)
         }
 
-        return response(200, { username: 'demo' })
+        return response(200, { username: 'demo', role: 'admin' })
       })
 
     renderLogin()

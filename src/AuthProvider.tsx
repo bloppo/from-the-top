@@ -4,10 +4,16 @@ import { AuthContext } from './auth'
 
 const inactivityTimeoutMs = 15 * 60_000
 const inactivityWarningMs = inactivityTimeoutMs - 20_000
+type UserRole = 'admin' | 'user'
+
+function parseRole(value: unknown): UserRole | null {
+  return value === 'admin' || value === 'user' ? value : null
+}
 
 function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState({
     authenticated: false,
+    role: null as UserRole | null,
     loading: true,
     storageError: null as string | null,
   })
@@ -31,11 +37,13 @@ function AuthProvider({ children }: { children: ReactNode }) {
         return false
       }
 
-      setSession({
-        authenticated: true,
-        loading: false,
-        storageError: null,
-      })
+      const data: unknown = await response.json()
+      const role =
+        typeof data === 'object' && data !== null && 'role' in data
+          ? parseRole(data.role)
+          : null
+
+      setSession({ authenticated: true, role, loading: false, storageError: null })
       return true
     } catch (error) {
       console.error('Unable to contact authentication server:', error)
@@ -61,6 +69,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     }
     setSession({
       authenticated: false,
+      role: null,
       loading: false,
       storageError: null,
     })
@@ -75,10 +84,27 @@ function AuthProvider({ children }: { children: ReactNode }) {
           return
         }
 
-        setSession({
-          authenticated: response.ok,
-          loading: false,
-          storageError: null,
+        if (!response.ok) {
+          setSession({
+            authenticated: false,
+            role: null,
+            loading: false,
+            storageError: null,
+          })
+          return
+        }
+
+        return response.json().then((data: unknown) => {
+          const role =
+            typeof data === 'object' && data !== null && 'role' in data
+              ? parseRole(data.role)
+              : null
+          setSession({
+            authenticated: true,
+            role,
+            loading: false,
+            storageError: null,
+          })
         })
       })
       .catch((error: unknown) => {
@@ -89,6 +115,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         console.error('Unable to check authentication session:', error)
         setSession({
           authenticated: false,
+          role: null,
           loading: false,
           storageError: 'Unable to contact the authentication server.',
         })

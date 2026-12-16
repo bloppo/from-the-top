@@ -4,6 +4,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node server.js",
+    "migrate": "node migrate.js",
     "test": "jest --config ../jest.backend.config.mjs --runInBand",
     "test:watch": "jest --config ../jest.backend.config.mjs --watch",
     "test:coverage": "jest --config ../jest.backend.config.mjs --coverage --runInBand"

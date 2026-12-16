@@ -1,34 +1,45 @@
-# React + TypeScript + Vite
+# from-the-top
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Development
 
-Currently, two official plugins are available:
+Install the frontend and backend dependencies, then start the backend and Vite
+development server in separate terminals:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-Just my bit. A tit for a tat.
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm --prefix backend install
+npm --prefix backend start
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The Vite server proxies `/api` requests to `http://localhost:3001`.
+
+For production, configure `DEMO_USERNAME`, `DEMO_PASSWORD`, and `DEMO_ROLE`
+(`admin` or `user`) in `backend/.env`. Production startup rejects missing
+authentication configuration, uses secure/strict session cookies, and throttles
+repeated failed login attempts. Development defaults remain available locally.
+
+## Neo4j migrations
+
+Neo4j schema and data changes must be added as versioned Cypher files in
+`neo4j/migrations`. Do not apply those changes manually or from application
+startup logic.
+
+Configure `backend/.env` with `NEO4J_URI`, `NEO4J_USERNAME`, and
+`NEO4J_PASSWORD`, then run migrations explicitly:
+
+```sh
+npm run migrate:neo4j
+```
+
+The migration runner applies pending files in version order and records applied
+versions as `SchemaMigration` nodes. It is intentionally not called by
+`backend/server.js`.
+
+## Tests
+
+```sh
+npm test
+npm run build
+npm run lint
+```

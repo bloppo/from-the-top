@@ -37,7 +37,7 @@ describe('backend API', () => {
       .send({ username: 'demo', password: 'demo' })
 
     expect(response.status).toBe(200)
-    expect(response.body).toEqual({ username: 'demo' })
+    expect(response.body).toEqual({ username: 'demo', role: 'admin' })
     expect(response.headers['set-cookie'][0]).toContain(
       'from_the_top_session=',
     )
@@ -67,8 +67,40 @@ describe('backend API', () => {
 
     const sessionResponse = await agent.get('/api/session')
     expect(sessionResponse.status).toBe(200)
+    expect(sessionResponse.body).toEqual({ username: 'demo', role: 'admin' })
     expect(sessionResponse.headers['set-cookie'][0]).toContain('Max-Age=900')
     expect((await agent.post('/api/logout')).status).toBe(204)
     expect((await agent.get('/api/session')).status).toBe(401)
+  })
+
+  it('rejects malformed session cookies without throwing', async () => {
+    const response = await request(app)
+      .get('/api/session')
+      .set('Cookie', 'from_the_top_session=%invalid')
+
+    expect(response.status).toBe(401)
+  })
+
+  it('throttles repeated invalid login attempts', async () => {
+    const agent = request.agent(app)
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect(
+        (
+          await agent.post('/api/login').send({
+            username: 'throttle-test',
+            password: 'invalid',
+          })
+        ).status,
+      ).toBe(401)
+    }
+
+    const response = await agent.post('/api/login').send({
+      username: 'throttle-test',
+      password: 'invalid',
+    })
+
+    expect(response.status).toBe(429)
+    expect(response.headers['retry-after']).toBe('900')
   })
 })

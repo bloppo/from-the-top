@@ -8,12 +8,27 @@ const app = express()
 const port = Number(process.env.PORT || 3001)
 const sessionTtlMs = 15 * 60_000
 const sessionCookieName = 'from_the_top_session'
-const demoUsername = process.env.DEMO_USERNAME || 'demo'
-const demoPassword = process.env.DEMO_PASSWORD || 'demo'
+const loginWindowMs = 15 * 60_000
+const loginFailureLimit = 5
+const isProduction = process.env.NODE_ENV === 'production'
+const demoUsername = process.env.DEMO_USERNAME || (isProduction ? null : 'demo')
+const demoPassword = process.env.DEMO_PASSWORD || (isProduction ? null : 'demo')
+const demoRole = process.env.DEMO_ROLE || (isProduction ? null : 'admin')
+
+if (!demoUsername || !demoPassword || !demoRole) {
+  throw new Error(
+    'DEMO_USERNAME, DEMO_PASSWORD, and DEMO_ROLE must be configured in production.',
+  )
+}
+
+if (demoRole !== 'admin' && demoRole !== 'user') {
+  throw new Error('DEMO_ROLE must be either "admin" or "user".')
+}
 
 const passwordSalt = crypto.randomBytes(16)
 const passwordHash = crypto.scryptSync(demoPassword, passwordSalt, 64)
 const sessions = new Map()
+const failedLogins = new Map()
 const neo4jConfigured = Boolean(process.env.NEO4J_PASSWORD)
 const neo4jDriver = neo4jConfigured
   ? neo4j.driver(
@@ -34,38 +49,70 @@ function parseCookies(request) {
     return {}
   }
 
-  return Object.fromEntries(
-    header.split(';').map((part) => {
-      const separatorIndex = part.indexOf('=')
-      if (separatorIndex === -1) {
-        return [part.trim(), '']
-      }
+  try {
+    return Object.fromEntries(
+      header.split(';').map((part) => {
+        const separatorIndex = part.indexOf('=')
+        if (separatorIndex === -1) {
+          return [part.trim(), '']
+        }
 
-      return [
-        part.slice(0, separatorIndex).trim(),
-        decodeURIComponent(part.slice(separatorIndex + 1).trim()),
-      ]
-    }),
-  )
+        return [
+          part.slice(0, separatorIndex).trim(),
+          decodeURIComponent(part.slice(separatorIndex + 1).trim()),
+        ]
+      }),
+    )
+  } catch {
+    return {}
+  }
 }
 
 function setSessionCookie(response, sessionId) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
+  const secure = isProduction ? '; Secure' : ''
+  const sameSite = isProduction ? 'Strict' : 'Lax'
   response.setHeader(
     'Set-Cookie',
-    `${sessionCookieName}=${encodeURIComponent(sessionId)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${sessionTtlMs / 1000}${secure}`,
+    `${sessionCookieName}=${encodeURIComponent(sessionId)}; HttpOnly; Path=/; SameSite=${sameSite}; Max-Age=${sessionTtlMs / 1000}${secure}`,
   )
 }
 
 function clearSessionCookie(response) {
+  const secure = isProduction ? '; Secure' : ''
+  const sameSite = isProduction ? 'Strict' : 'Lax'
   response.setHeader(
     'Set-Cookie',
-    `${sessionCookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
+    `${sessionCookieName}=; HttpOnly; Path=/; SameSite=${sameSite}; Max-Age=0${secure}`,
   )
 }
 
 function getSessionId(request) {
   return parseCookies(request)[sessionCookieName]
+}
+
+function getLoginKey(request, username) {
+  return `${request.socket.remoteAddress || 'unknown'}:${username}`
+}
+
+function isLoginThrottled(key) {
+  const attempt = failedLogins.get(key)
+  if (!attempt || Date.now() - attempt.firstFailureAt >= loginWindowMs) {
+    failedLogins.delete(key)
+    return false
+  }
+
+  return attempt.failures >= loginFailureLimit
+}
+
+function recordFailedLogin(key) {
+  const now = Date.now()
+  const attempt = failedLogins.get(key)
+  if (!attempt || now - attempt.firstFailureAt >= loginWindowMs) {
+    failedLogins.set(key, { failures: 1, firstFailureAt: now })
+    return
+  }
+
+  attempt.failures += 1
 }
 
 function getAuthenticatedSession(request) {
@@ -98,6 +145,17 @@ function requireAuthentication(request, response, next) {
   next()
 }
 
+function requireRole(role) {
+  return (request, response, next) => {
+    if (!request.session || request.session.role !== role) {
+      response.status(403).json({ error: 'Forbidden' })
+      return
+    }
+
+    next()
+  }
+}
+
 function passwordsMatch(password) {
   const candidateHash = crypto.scryptSync(password, passwordSalt, 64)
   return crypto.timingSafeEqual(candidateHash, passwordHash)
@@ -119,6 +177,17 @@ async function runNeo4jQuery(query, parameters = {}) {
 
 app.post('/api/login', (request, response) => {
   const { username, password } = request.body || {}
+  const loginKey = getLoginKey(
+    request,
+    typeof username === 'string' ? username : '',
+  )
+
+  response.setHeader('Cache-Control', 'no-store')
+  if (isLoginThrottled(loginKey)) {
+    response.setHeader('Retry-After', String(loginWindowMs / 1000))
+    response.status(429).json({ error: 'Too many login attempts' })
+    return
+  }
 
   if (
     typeof username !== 'string' ||
@@ -126,20 +195,24 @@ app.post('/api/login', (request, response) => {
     username !== demoUsername ||
     !passwordsMatch(password)
   ) {
+    recordFailedLogin(loginKey)
     response.status(401).json({ error: 'Invalid username or password' })
     return
   }
 
+  failedLogins.delete(loginKey)
   const sessionId = crypto.randomBytes(32).toString('hex')
   sessions.set(sessionId, {
     username,
+    role: demoRole,
     lastActivity: Date.now(),
   })
   setSessionCookie(response, sessionId)
-  response.json({ username })
+  response.json({ username, role: demoRole })
 })
 
 app.get('/api/session', (request, response) => {
+  response.setHeader('Cache-Control', 'no-store')
   const sessionId = getSessionId(request)
   const session = getAuthenticatedSession(request)
   if (!session) {
@@ -148,10 +221,11 @@ app.get('/api/session', (request, response) => {
   }
 
   setSessionCookie(response, sessionId)
-  response.json({ username: session.username })
+  response.json({ username: session.username, role: session.role })
 })
 
 app.post('/api/logout', (request, response) => {
+  response.setHeader('Cache-Control', 'no-store')
   const sessionId = parseCookies(request)[sessionCookieName]
   if (sessionId) {
     sessions.delete(sessionId)
@@ -164,18 +238,23 @@ app.get('/api/hello', requireAuthentication, (request, response) => {
   response.json({ message: 'Hello World!' })
 })
 
-app.get('/api/users', requireAuthentication, async (request, response) => {
-  try {
-    const records = await runNeo4jQuery(
-      'MATCH (user:USER) RETURN user ORDER BY user.username',
-    )
-    const users = records.map((record) => record.get('user').properties)
-    response.json(users)
-  } catch (error) {
-    console.error('Unable to query Neo4j:', error)
-    response.status(503).json({ error: 'Neo4j is unavailable' })
-  }
-})
+app.get(
+  '/api/users',
+  requireAuthentication,
+  requireRole('admin'),
+  async (request, response) => {
+    try {
+      const records = await runNeo4jQuery(
+        'MATCH (user:USER) RETURN user ORDER BY user.username',
+      )
+      const users = records.map((record) => record.get('user').properties)
+      response.json(users)
+    } catch (error) {
+      console.error('Unable to query Neo4j:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
 
 async function closeNeo4j() {
   if (neo4jDriver) {
