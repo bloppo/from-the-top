@@ -16,6 +16,7 @@ const sessionCookieName = 'from_the_top_session'
 const loginWindowMs = 15 * 60_000
 const loginFailureLimit = 5
 const isProduction = process.env.NODE_ENV === 'production'
+const isTest = process.env.NODE_ENV === 'test'
 const postgresConfigured = Boolean(process.env.DATABASE_URL)
 
 if (
@@ -33,7 +34,7 @@ if (isProduction && !postgresConfigured) {
   throw new Error('DATABASE_URL must be configured in production.')
 }
 
-const postgresPool = postgresConfigured
+const postgresPool = postgresConfigured && !isTest
   ? new Pool({ connectionString: process.env.DATABASE_URL })
   : null
 const sessionStore = postgresPool
@@ -56,11 +57,11 @@ const neo4jDriver = neo4jConfigured
 app.use(express.json())
 
 app.get('/api/health/ready', async (request, response) => {
-  if (!neo4jDriver || !postgresConfigured) {
+  if (!neo4jDriver || !postgresPool) {
     response.status(503).json({
       status: 'not_ready',
       neo4j: neo4jDriver ? 'ready' : 'unavailable',
-      postgres: postgresConfigured ? 'unknown' : 'unavailable',
+      postgres: postgresPool ? 'unknown' : 'unavailable',
     })
     return
   }

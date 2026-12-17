@@ -74,8 +74,26 @@ Current migrations:
 - `V003__Assign_demo_user_admin_role.cypher`: assigns the demo user to `admin`.
 - `V004__Add_persistent_demo_credentials.cypher`: stores the seeded demo
   password hash and salt on the Neo4j user.
+- `V005__Provision_configured_user.cypher`: provisions a username, password
+  hash, and role from environment variables without committing credentials.
 
 Role and permission changes must be delivered through new migrations.
+
+### Provision a user
+
+Set these variables only in the shell or a local, ignored environment file:
+
+```powershell
+$env:MIGRATION_USERNAME = 'admin'
+$env:MIGRATION_PASSWORD = 'use-a-strong-password'
+$env:MIGRATION_ROLE = 'admin'
+npm run migrate:neo4j
+```
+
+The runner generates a random salt and `scrypt` hash locally, substitutes them
+only while applying parameterized migrations, and never writes plaintext
+credentials to the repository. Create a new versioned migration for each
+additional provisioned user.
 
 ## Running the application
 

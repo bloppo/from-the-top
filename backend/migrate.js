@@ -1,5 +1,6 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const crypto = require('node:crypto')
 const dotenv = require('dotenv')
 const neo4j = require('neo4j-driver')
 
@@ -10,6 +11,7 @@ dotenv.config({
 
 const migrationsDirectory = path.join(__dirname, '..', 'neo4j', 'migrations')
 const migrationFilePattern = /^V(\d+)__(.+)\.cypher$/
+const migrationVariablePattern = /\{\{([A-Z0-9_]+)\}\}/g
 
 function createDriver() {
   if (!process.env.NEO4J_PASSWORD) {
@@ -58,6 +60,42 @@ async function readMigrations() {
   )
 }
 
+function getMigrationVariables(statement) {
+  const variables = [...statement.matchAll(migrationVariablePattern)].map(
+    (match) => match[1],
+  )
+  if (variables.length === 0) {
+    return statement
+  }
+
+  const username = process.env.MIGRATION_USERNAME
+  const password = process.env.MIGRATION_PASSWORD
+  const role = process.env.MIGRATION_ROLE
+  if (!username || !password || !role) {
+    throw new Error(
+      'MIGRATION_USERNAME, MIGRATION_PASSWORD, and MIGRATION_ROLE are required for parameterized migrations.',
+    )
+  }
+
+  const salt = crypto.randomBytes(16)
+  const passwordHash = crypto.scryptSync(password, salt, 64)
+  const values = {
+    PROVISIONED_USERNAME: username,
+    PROVISIONED_ROLE: role,
+    PROVISIONED_PASSWORD_SALT: salt.toString('hex'),
+    PROVISIONED_PASSWORD_HASH: passwordHash.toString('hex'),
+  }
+
+  return statement.replace(migrationVariablePattern, (_, variable) => {
+    const value = values[variable]
+    if (!value) {
+      throw new Error(`Unsupported migration variable: ${variable}`)
+    }
+
+    return value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
+  })
+}
+
 async function migrate() {
   const driver = createDriver()
   const session = driver.session()
@@ -78,7 +116,7 @@ async function migrate() {
         continue
       }
 
-      for (const statement of migration.statements) {
+      for (const statement of migration.statements.map(getMigrationVariables)) {
         await session.run(statement)
       }
 
@@ -110,6 +148,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  getMigrationVariables,
   migrate,
   readMigrations,
 }

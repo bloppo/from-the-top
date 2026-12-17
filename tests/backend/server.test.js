@@ -1,4 +1,5 @@
 const request = require('supertest')
+const { getMigrationVariables } = require('../../backend/migrate')
 
 jest.mock('neo4j-driver', () => ({
   auth: {
@@ -79,6 +80,38 @@ const { app, closeNeo4j } = require('../../backend/server')
 describe('backend API', () => {
   afterAll(async () => {
     await closeNeo4j()
+  })
+
+  describe('migration provisioning', () => {
+    const originalEnvironment = {
+      MIGRATION_USERNAME: process.env.MIGRATION_USERNAME,
+      MIGRATION_PASSWORD: process.env.MIGRATION_PASSWORD,
+      MIGRATION_ROLE: process.env.MIGRATION_ROLE,
+    }
+
+    afterEach(() => {
+      for (const [key, value] of Object.entries(originalEnvironment)) {
+        if (value === undefined) {
+          delete process.env[key]
+        } else {
+          process.env[key] = value
+        }
+      }
+    })
+
+    it('renders provisioned credentials without exposing the plaintext password', () => {
+      process.env.MIGRATION_USERNAME = 'provisioned-admin'
+      process.env.MIGRATION_PASSWORD = 'secret-password'
+      process.env.MIGRATION_ROLE = 'admin'
+
+      const rendered = getMigrationVariables(
+        "SET user.username = '{{PROVISIONED_USERNAME}}', user.passwordHash = '{{PROVISIONED_PASSWORD_HASH}}'",
+      )
+
+      expect(rendered).toContain("user.username = 'provisioned-admin'")
+      expect(rendered).not.toContain('secret-password')
+      expect(rendered).toMatch(/passwordHash = '[a-f0-9]{128}'/)
+    })
   })
 
   it('authenticates with the demo credentials and returns a session cookie', async () => {
