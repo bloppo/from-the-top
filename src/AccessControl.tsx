@@ -12,8 +12,12 @@ function AccessControl() {
 
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
 
-    fetch('/api/access-control', { credentials: 'include' })
+    fetch('/api/access-control', {
+      credentials: 'include',
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`Request failed with status ${response.status}`)
@@ -40,6 +44,7 @@ function AccessControl() {
 
     return () => {
       active = false
+      controller.abort()
     }
   }, [])
 
@@ -65,6 +70,11 @@ function AccessControl() {
               )}
               {status === 'ready' && (
                 <div className="mt-8 space-y-4">
+                  {roles.length === 0 && (
+                    <p className="text-sm text-slate-600">
+                      No roles or permissions found.
+                    </p>
+                  )}
                   {roles.map(({ role, permissions }) => (
                     <section
                       key={role}

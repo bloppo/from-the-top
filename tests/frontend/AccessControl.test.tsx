@@ -43,4 +43,22 @@ describe('Access Control', () => {
     expect(screen.getByText('users:read')).toBeInTheDocument()
     expect(screen.getByText('access-control:read')).toBeInTheDocument()
   })
+
+  it('displays an empty state when no roles are returned', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [],
+    })
+
+    render(
+      <MemoryRouter>
+        <AccessControl />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByText('No roles or permissions found.'),
+    ).toBeInTheDocument()
+  })
 })

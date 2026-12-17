@@ -14,10 +14,10 @@ type HelloResponse = {
 }
 
 type UserResponse = {
-    name: string,
-    username: string,
-    position: string,
-    age: number
+  name: string
+  username: string
+  position: string
+  age: number
 }
 
 type Notice = {
@@ -25,8 +25,11 @@ type Notice = {
   description: string
 }
 
-function fetchApi<T>(api: string): Promise<T> {
-  return fetch(api, { credentials: 'include' }).then((response) => {
+function fetchApi<T>(api: string, signal?: AbortSignal): Promise<T> {
+  return fetch(
+    api,
+    signal ? { credentials: 'include', signal } : { credentials: 'include' },
+  ).then((response) => {
     if (!response.ok) {
       throw new Error(`Request failed with status ${response.status}`)
     }
@@ -36,32 +39,36 @@ function fetchApi<T>(api: string): Promise<T> {
 }
 
 function Page2() {
-  const [msg, setMsg] = useState('')
+  const [users, setUsers] = useState<UserResponse[]>([])
+  const [usersState, setUsersState] = useState<
+    'loading' | 'ready' | 'empty' | 'error'
+  >('loading')
   const [notice, setNotice] = useState<Notice | null>(null)
 
   useEffect(() => {
-    void fetchApi<UserResponse[]>('/api/users')
+    const controller = new AbortController()
+
+    void fetchApi<UserResponse[]>('/api/users', controller.signal)
       .then((dat) => {
-        const user = dat[0]
-        if (!user) {
-          setMsg('No users found')
+        setUsers(dat)
+        if (dat.length === 0) {
+          setUsersState('empty')
           return
         }
 
-        setMsg(
-          dat
-            .map(
-              (user) =>
-                `${user.username} ${user.age} ${user.name} ${user.position}`,
-            )
-            .join('\n'),
-        )
+        setUsersState('ready')
       })
       .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return
+        }
+
         const errMsg = 'API call failed'
         console.error(errMsg, error)
-        setMsg(errMsg)
+        setUsersState('error')
       })
+
+    return () => controller.abort()
   }, [])
 
   function handleGoodbye() {
@@ -103,10 +110,36 @@ function Page2() {
       >
         Goodbye
       </Button>
-      {msg && (
-        <p className="ml-3 mt-8 text-sm text-slate-600">
-          Latest server response: {msg}
+      {usersState === 'loading' && (
+        <p role="status" className="ml-3 mt-8 text-sm text-slate-600">
+          Loading users...
         </p>
+      )}
+      {usersState === 'empty' && (
+        <p className="ml-3 mt-8 text-sm text-slate-600">No users found.</p>
+      )}
+      {usersState === 'error' && (
+        <p role="alert" className="ml-3 mt-8 text-sm text-red-700">
+          Unable to load users.
+        </p>
+      )}
+      {usersState === 'ready' && (
+        <div className="ml-3 mt-8 space-y-3">
+          <h2 className="text-sm font-semibold text-slate-950">Users</h2>
+          <ul className="space-y-2">
+            {users.map((user) => (
+              <li
+                key={user.username}
+                className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600"
+              >
+                <span className="font-medium text-slate-950">
+                  {user.name}
+                </span>{' '}
+                ({user.username}) — {user.position}, age {user.age}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Dialog
         open={notice !== null}

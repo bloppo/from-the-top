@@ -56,9 +56,7 @@ describe('Page 2', () => {
     )
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Latest server response: neo4j-user 42 Neo Developer/),
-      ).toBeInTheDocument()
+      expect(screen.getByText('Neo')).toBeInTheDocument()
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -86,8 +84,7 @@ describe('Page 2', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/Latest server response: No users found/))
-      .toBeInTheDocument()
+    expect(await screen.findByText('No users found.')).toBeInTheDocument()
   })
 
   it('shows an error when the users endpoint fails', async () => {
@@ -103,8 +100,6 @@ describe('Page 2', () => {
       </MemoryRouter>,
     )
 
-    expect(
-      await screen.findByText(/Latest server response: API call failed/),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Unable to load users.')).toBeInTheDocument()
   })
 })

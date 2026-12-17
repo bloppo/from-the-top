@@ -1,50 +1,146 @@
 # from-the-top
 
-## Development
+Authenticated React/Vite frontend with an Express API, Neo4j persistence, and
+role-based authorization.
 
-Install the frontend and backend dependencies, then start the backend and Vite
-development server in separate terminals:
+## Architecture
+
+- **Frontend:** React 19, TypeScript, Vite, React Router, Tailwind CSS, and
+  shadcn/Radix-style UI components.
+- **Backend:** Express 5 in `backend/server.js`.
+- **Authentication:** Server-managed `HttpOnly` session cookie with a
+  15-minute sliding inactivity timeout.
+- **Database:** Neo4j accessed through `neo4j-driver`.
+- **Authorization:** `admin` and `user` roles with migration-managed
+  permissions.
+
+## Requirements
+
+- Node.js and npm.
+- A running Neo4j instance for migrations and user/access-control APIs.
+
+## Local setup
+
+Install dependencies:
 
 ```sh
 npm install
 npm --prefix backend install
-npm --prefix backend start
-npm run dev
 ```
 
-The Vite server proxies `/api` requests to `http://localhost:3001`.
+Create `backend/.env`:
 
-For production, configure `DEMO_USERNAME`, `DEMO_PASSWORD`, and `DEMO_ROLE`
-(`admin` or `user`) in `backend/.env`. Production startup rejects missing
-authentication configuration, uses secure/strict session cookies, and throttles
-repeated failed login attempts. Development defaults remain available locally.
+```dotenv
+NEO4J_URI=bolt://localhost:7687
+NEO4J_USERNAME=neo4j
+NEO4J_PASSWORD=your-password
+```
 
-## Neo4j migrations
+For production, also configure:
 
-Neo4j schema and data changes must be added as versioned Cypher files in
-`neo4j/migrations`. Do not apply those changes manually or from application
-startup logic.
+```dotenv
+NODE_ENV=production
+DEMO_USERNAME=demo
+DEMO_PASSWORD=change-this-password
+DEMO_ROLE=admin
+```
 
-Configure `backend/.env` with `NEO4J_URI`, `NEO4J_USERNAME`, and
-`NEO4J_PASSWORD`, then run migrations explicitly:
+Production startup rejects missing authentication configuration. In
+development, the default credentials are `demo` / `demo`.
+
+## Database migrations
+
+All Neo4j schema and authorization data changes must be versioned Cypher
+migrations in `neo4j/migrations`. Do not apply them manually or from
+application startup logic.
+
+Run pending migrations explicitly:
 
 ```sh
 npm run migrate:neo4j
 ```
 
-The migration runner applies pending files in version order and records applied
-versions as `SchemaMigration` nodes. It is intentionally not called by
-`backend/server.js`.
+The runner applies migrations in version order and records completed versions
+as `SchemaMigration` nodes. It is not invoked by `backend/server.js` and is
+safe to run again after a successful migration.
 
-The current authorization model defines `admin` and `user` roles. The
-`V003__Assign_demo_user_admin_role.cypher` migration assigns the demo user to
-the admin role. Permissions are loaded from Neo4j when a session is created;
-role and permission changes must be delivered through new migrations.
+Current migrations:
 
-## Tests
+- `V001__Create_user_constraint.cypher`: creates the `USER.id` uniqueness
+  constraint.
+- `V002__Seed_roles_and_permissions.cypher`: creates the `admin` and `user`
+  roles and initial permissions.
+- `V003__Assign_demo_user_admin_role.cypher`: assigns the demo user to `admin`.
+
+Role and permission changes must be delivered through new migrations.
+
+## Running the application
+
+Start the backend and frontend in separate terminals:
+
+```sh
+npm --prefix backend start
+npm run dev
+```
+
+The Vite development server proxies `/api` requests to
+`http://localhost:3001`.
+
+## Routes
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `/login` | Public | Sign in |
+| `/` | Authenticated | 3D cube page |
+| `/page2` | Authenticated | API and user data demo |
+| `/page3` | Authenticated | 3D cube page |
+| `/access-control` | Authenticated with `access-control:read` | View roles and permissions |
+| `/starter` | Authenticated | Original starter page |
+
+Unknown authenticated routes display the protected 404 page.
+
+## API endpoints
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/login` | Public | Create a session |
+| `GET /api/session` | Authenticated | Read and refresh the current session |
+| `POST /api/logout` | Public | Invalidate the current session |
+| `GET /api/hello` | Authenticated | Return a sample response |
+| `GET /api/users` | `users:read` | Read Neo4j users |
+| `GET /api/access-control` | `access-control:read` | Read roles and permissions |
+
+The demo session is assigned its role and permissions from Neo4j when
+available. The backend currently keeps sessions in process memory.
+
+## Roles and permissions
+
+The initial model includes:
+
+- `admin`: `users:read`, `access-control:read`
+- `user`: no initial permissions
+
+Authorization is enforced by backend middleware; hiding a navigation item is
+not considered a security boundary.
+
+## Tests and checks
 
 ```sh
 npm test
+npm run test:coverage
 npm run build
 npm run lint
 ```
+
+Frontend tests use React Testing Library and backend tests use Supertest with
+Neo4j mocked. Tests do not require a running database.
+
+## Current limitations
+
+- Sessions are process-local and are lost when the backend restarts.
+- The project currently uses one configurable demo account rather than
+  persistent application users.
+- Access Control is read-only; role and permission changes are migration
+  managed.
+- Production deployment still requires a shared session strategy, operational
+  Neo4j readiness checks, and deployment-specific secret management.
