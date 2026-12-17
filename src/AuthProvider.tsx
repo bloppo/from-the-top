@@ -10,10 +10,17 @@ function parseRole(value: unknown): UserRole | null {
   return value === 'admin' || value === 'user' ? value : null
 }
 
+function parsePermissions(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((permission): permission is string => typeof permission === 'string')
+    : []
+}
+
 function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState({
     authenticated: false,
     role: null as UserRole | null,
+    permissions: [] as string[],
     loading: true,
     storageError: null as string | null,
   })
@@ -42,8 +49,18 @@ function AuthProvider({ children }: { children: ReactNode }) {
         typeof data === 'object' && data !== null && 'role' in data
           ? parseRole(data.role)
           : null
+      const permissions =
+        typeof data === 'object' && data !== null && 'permissions' in data
+          ? parsePermissions(data.permissions)
+          : []
 
-      setSession({ authenticated: true, role, loading: false, storageError: null })
+      setSession({
+        authenticated: true,
+        role,
+        permissions,
+        loading: false,
+        storageError: null,
+      })
       return true
     } catch (error) {
       console.error('Unable to contact authentication server:', error)
@@ -70,6 +87,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     setSession({
       authenticated: false,
       role: null,
+      permissions: [],
       loading: false,
       storageError: null,
     })
@@ -88,6 +106,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
           setSession({
             authenticated: false,
             role: null,
+            permissions: [],
             loading: false,
             storageError: null,
           })
@@ -99,9 +118,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
             typeof data === 'object' && data !== null && 'role' in data
               ? parseRole(data.role)
               : null
+          const permissions =
+            typeof data === 'object' && data !== null && 'permissions' in data
+              ? parsePermissions(data.permissions)
+              : []
           setSession({
             authenticated: true,
             role,
+            permissions,
             loading: false,
             storageError: null,
           })
@@ -116,6 +140,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         setSession({
           authenticated: false,
           role: null,
+          permissions: [],
           loading: false,
           storageError: 'Unable to contact the authentication server.',
         })

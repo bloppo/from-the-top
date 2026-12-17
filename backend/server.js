@@ -145,9 +145,9 @@ function requireAuthentication(request, response, next) {
   next()
 }
 
-function requireRole(role) {
+function requirePermission(permission) {
   return (request, response, next) => {
-    if (!request.session || request.session.role !== role) {
+    if (!request.session?.permissions?.includes(permission)) {
       response.status(403).json({ error: 'Forbidden' })
       return
     }
@@ -175,7 +175,35 @@ async function runNeo4jQuery(query, parameters = {}) {
   }
 }
 
-app.post('/api/login', (request, response) => {
+async function getUserAuthorization(username) {
+  if (!neo4jDriver) {
+    return {
+      role: demoRole,
+      permissions:
+        demoRole === 'admin'
+          ? ['users:read', 'access-control:read']
+          : [],
+    }
+  }
+
+  const records = await runNeo4jQuery(
+    `MATCH (user:USER {username: $username})-[:HAS_ROLE]->(role:Role)
+     OPTIONAL MATCH (role)-[:GRANTS]->(permission:Permission)
+     RETURN role.name AS role, collect(permission.name) AS permissions`,
+    { username },
+  )
+  const authorization = records[0]
+  if (!authorization) {
+    return null
+  }
+
+  return {
+    role: authorization.get('role'),
+    permissions: authorization.get('permissions').filter(Boolean),
+  }
+}
+
+app.post('/api/login', async (request, response) => {
   const { username, password } = request.body || {}
   const loginKey = getLoginKey(
     request,
@@ -201,14 +229,29 @@ app.post('/api/login', (request, response) => {
   }
 
   failedLogins.delete(loginKey)
-  const sessionId = crypto.randomBytes(32).toString('hex')
-  sessions.set(sessionId, {
-    username,
-    role: demoRole,
-    lastActivity: Date.now(),
-  })
-  setSessionCookie(response, sessionId)
-  response.json({ username, role: demoRole })
+  try {
+    const authorization = await getUserAuthorization(username)
+    if (!authorization) {
+      response.status(403).json({ error: 'User is not authorized' })
+      return
+    }
+
+    const sessionId = crypto.randomBytes(32).toString('hex')
+    sessions.set(sessionId, {
+      username,
+      ...authorization,
+      lastActivity: Date.now(),
+    })
+    setSessionCookie(response, sessionId)
+    response.json({
+      username,
+      role: authorization.role,
+      permissions: authorization.permissions,
+    })
+  } catch (error) {
+    console.error('Unable to load user authorization:', error)
+    response.status(503).json({ error: 'Authorization service unavailable' })
+  }
 })
 
 app.get('/api/session', (request, response) => {
@@ -221,7 +264,11 @@ app.get('/api/session', (request, response) => {
   }
 
   setSessionCookie(response, sessionId)
-  response.json({ username: session.username, role: session.role })
+  response.json({
+    username: session.username,
+    role: session.role,
+    permissions: session.permissions,
+  })
 })
 
 app.post('/api/logout', (request, response) => {
@@ -239,9 +286,32 @@ app.get('/api/hello', requireAuthentication, (request, response) => {
 })
 
 app.get(
+  '/api/access-control',
+  requireAuthentication,
+  requirePermission('access-control:read'),
+  async (request, response) => {
+    try {
+      const records = await runNeo4jQuery(
+        `MATCH (role:Role)-[:GRANTS]->(permission:Permission)
+         RETURN role.name AS role, collect(permission.name) AS permissions
+         ORDER BY role.name`,
+      )
+      const roles = records.map((record) => ({
+        role: record.get('role'),
+        permissions: record.get('permissions'),
+      }))
+      response.json(roles)
+    } catch (error) {
+      console.error('Unable to query access control data:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
+
+app.get(
   '/api/users',
   requireAuthentication,
-  requireRole('admin'),
+  requirePermission('users:read'),
   async (request, response) => {
     try {
       const records = await runNeo4jQuery(

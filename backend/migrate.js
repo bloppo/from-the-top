@@ -78,23 +78,21 @@ async function migrate() {
         continue
       }
 
-      await session.executeWrite(async (transaction) => {
-        for (const statement of migration.statements) {
-          await transaction.run(statement)
-        }
+      for (const statement of migration.statements) {
+        await session.run(statement)
+      }
 
-        await transaction.run(
-          `CREATE (migration:SchemaMigration {
-            version: $version,
-            description: $description,
-            appliedAt: datetime()
-          })`,
-          {
-            version: migration.version,
-            description: migration.description,
-          },
-        )
-      })
+      await session.run(
+        `CREATE (migration:SchemaMigration {
+          version: $version,
+          description: $description,
+          appliedAt: datetime()
+        })`,
+        {
+          version: migration.version,
+          description: migration.description,
+        },
+      )
 
       console.log(`Applied ${migration.filename}`)
     }

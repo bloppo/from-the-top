@@ -6,15 +6,45 @@ jest.mock('neo4j-driver', () => ({
   },
   driver: jest.fn(() => ({
     session: jest.fn(() => ({
-      run: jest.fn(async () => ({
-        records: [
-          {
-            get: jest.fn(() => ({
-              properties: { username: 'neo4j-user' },
-            })),
-          },
-        ],
-      })),
+      run: jest.fn(async (query) => {
+        if (query.includes('HAS_ROLE')) {
+          return {
+            records: [
+              {
+                get: jest.fn((key) =>
+                  key === 'role'
+                    ? 'admin'
+                    : ['users:read', 'access-control:read'],
+                ),
+              },
+            ],
+          }
+        }
+
+        if (query.includes('Role)-[:GRANTS')) {
+          return {
+            records: [
+              {
+                get: jest.fn((key) =>
+                  key === 'role'
+                    ? 'admin'
+                    : ['users:read', 'access-control:read'],
+                ),
+              },
+            ],
+          }
+        }
+
+        return {
+          records: [
+            {
+              get: jest.fn(() => ({
+                properties: { username: 'neo4j-user' },
+              })),
+            },
+          ],
+        }
+      }),
       close: jest.fn(async () => undefined),
     })),
     verifyConnectivity: jest.fn(async () => undefined),
@@ -37,7 +67,11 @@ describe('backend API', () => {
       .send({ username: 'demo', password: 'demo' })
 
     expect(response.status).toBe(200)
-    expect(response.body).toEqual({ username: 'demo', role: 'admin' })
+    expect(response.body).toEqual({
+      username: 'demo',
+      role: 'admin',
+      permissions: ['users:read', 'access-control:read'],
+    })
     expect(response.headers['set-cookie'][0]).toContain(
       'from_the_top_session=',
     )
@@ -72,6 +106,23 @@ describe('backend API', () => {
     expect(response.body).toEqual({ message: 'Hello World!' })
   })
 
+  it('returns access control data to admins', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.get('/api/access-control')
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual([
+      {
+        role: 'admin',
+        permissions: ['users:read', 'access-control:read'],
+      },
+    ])
+  })
+
   it('expires inactive sessions', async () => {
     const agent = request.agent(app)
     await agent.post('/api/login').send({
@@ -97,7 +148,11 @@ describe('backend API', () => {
 
     const sessionResponse = await agent.get('/api/session')
     expect(sessionResponse.status).toBe(200)
-    expect(sessionResponse.body).toEqual({ username: 'demo', role: 'admin' })
+    expect(sessionResponse.body).toEqual({
+      username: 'demo',
+      role: 'admin',
+      permissions: ['users:read', 'access-control:read'],
+    })
     expect(sessionResponse.headers['set-cookie'][0]).toContain('Max-Age=900')
     expect((await agent.post('/api/logout')).status).toBe(204)
     expect((await agent.get('/api/session')).status).toBe(401)

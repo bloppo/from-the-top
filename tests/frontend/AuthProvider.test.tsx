@@ -21,7 +21,11 @@ describe('AuthProvider', () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ username: 'demo', role: 'admin' }),
+      json: async () => ({
+        username: 'demo',
+        role: 'admin',
+        permissions: ['users:read', 'access-control:read'],
+      }),
     })
 
     render(
@@ -40,7 +44,11 @@ describe('AuthProvider', () => {
         return {
           ok: true,
           status: 200,
-          json: async () => ({ username: 'demo', role: 'admin' }),
+          json: async () => ({
+            username: 'demo',
+            role: 'admin',
+            permissions: ['users:read', 'access-control:read'],
+          }),
         }
       }
 

@@ -36,6 +36,11 @@ The migration runner applies pending files in version order and records applied
 versions as `SchemaMigration` nodes. It is intentionally not called by
 `backend/server.js`.
 
+The current authorization model defines `admin` and `user` roles. The
+`V003__Assign_demo_user_admin_role.cypher` migration assigns the demo user to
+the admin role. Permissions are loaded from Neo4j when a session is created;
+role and permission changes must be delivered through new migrations.
+
 ## Tests
 
 ```sh

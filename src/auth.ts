@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react'
 export type AuthContextValue = {
   authenticated: boolean
   role: 'admin' | 'user' | null
+  permissions: string[]
   loading: boolean
   storageError: string | null
   login: (username: string, password: string) => Promise<boolean>

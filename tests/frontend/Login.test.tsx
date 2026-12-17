@@ -45,7 +45,11 @@ describe('Login', () => {
           return response(401)
         }
 
-        return response(200, { username: 'demo', role: 'admin' })
+        return response(200, {
+          username: 'demo',
+          role: 'admin',
+          permissions: ['users:read', 'access-control:read'],
+        })
       })
 
     renderLogin()

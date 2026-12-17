@@ -1,0 +1,6 @@
+MERGE (admin:Role {name: 'admin'})
+MERGE (user:Role {name: 'user'})
+MERGE (readUsers:Permission {name: 'users:read'})
+MERGE (readAccessControl:Permission {name: 'access-control:read'})
+MERGE (admin)-[:GRANTS]->(readUsers)
+MERGE (admin)-[:GRANTS]->(readAccessControl)
