@@ -6,15 +6,23 @@ jest.mock('neo4j-driver', () => ({
   },
   driver: jest.fn(() => ({
     session: jest.fn(() => ({
-      run: jest.fn(async (query) => {
+      run: jest.fn(async (query, parameters = {}) => {
         if (query.includes('HAS_ROLE')) {
+          if (parameters.username === 'missing') {
+            return { records: [] }
+          }
+
           return {
             records: [
               {
                 get: jest.fn((key) =>
-                  key === 'role'
-                    ? 'admin'
-                    : ['users:read', 'access-control:read'],
+                  key === 'passwordHash'
+                    ? 'eaeb9de14fdf8fbe76b0f5162b75e43d173bbffaa7f944f4835faa7652bd4c569924caf3fe088b73b5f22e617e8ac1a49ab779bfef1b06dc77374b5ae74514cd'
+                    : key === 'passwordSalt'
+                      ? 'aa74a994b49d3cabd60d85b68cf9ffec'
+                      : key === 'role'
+                        ? 'admin'
+                        : ['users:read', 'access-control:read'],
                 ),
               },
             ],
@@ -72,9 +80,27 @@ describe('backend API', () => {
       role: 'admin',
       permissions: ['users:read', 'access-control:read'],
     })
+
     expect(response.headers['set-cookie'][0]).toContain(
       'from_the_top_session=',
     )
+  })
+
+  it('rejects unknown users and incorrect passwords', async () => {
+    expect(
+      (
+        await request(app)
+          .post('/api/login')
+          .send({ username: 'missing', password: 'demo' })
+      ).status,
+    ).toBe(401)
+    expect(
+      (
+        await request(app)
+          .post('/api/login')
+          .send({ username: 'demo', password: 'wrong' })
+      ).status,
+    ).toBe(401)
   })
 
   it('reports readiness when Neo4j is available', async () => {

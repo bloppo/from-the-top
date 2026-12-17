@@ -11,19 +11,6 @@ const sessionCookieName = 'from_the_top_session'
 const loginWindowMs = 15 * 60_000
 const loginFailureLimit = 5
 const isProduction = process.env.NODE_ENV === 'production'
-const demoUsername = process.env.DEMO_USERNAME || (isProduction ? null : 'demo')
-const demoPassword = process.env.DEMO_PASSWORD || (isProduction ? null : 'demo')
-const demoRole = process.env.DEMO_ROLE || (isProduction ? null : 'admin')
-
-if (!demoUsername || !demoPassword || !demoRole) {
-  throw new Error(
-    'DEMO_USERNAME, DEMO_PASSWORD, and DEMO_ROLE must be configured in production.',
-  )
-}
-
-if (demoRole !== 'admin' && demoRole !== 'user') {
-  throw new Error('DEMO_ROLE must be either "admin" or "user".')
-}
 
 if (
   isProduction &&
@@ -36,8 +23,6 @@ if (
   )
 }
 
-const passwordSalt = crypto.randomBytes(16)
-const passwordHash = crypto.scryptSync(demoPassword, passwordSalt, 64)
 const sessions = new Map()
 const failedLogins = new Map()
 const neo4jConfigured = Boolean(process.env.NEO4J_PASSWORD)
@@ -182,9 +167,25 @@ function requirePermission(permission) {
   }
 }
 
-function passwordsMatch(password) {
-  const candidateHash = crypto.scryptSync(password, passwordSalt, 64)
-  return crypto.timingSafeEqual(candidateHash, passwordHash)
+function passwordsMatch(password, storedHash, storedSalt) {
+  if (typeof storedHash !== 'string' || typeof storedSalt !== 'string') {
+    return false
+  }
+
+  try {
+    const candidateHash = crypto.scryptSync(
+      password,
+      Buffer.from(storedSalt, 'hex'),
+      64,
+    )
+    const passwordHash = Buffer.from(storedHash, 'hex')
+    return (
+      candidateHash.length === passwordHash.length &&
+      crypto.timingSafeEqual(candidateHash, passwordHash)
+    )
+  } catch {
+    return false
+  }
 }
 
 async function runNeo4jQuery(query, parameters = {}) {
@@ -202,20 +203,14 @@ async function runNeo4jQuery(query, parameters = {}) {
 }
 
 async function getUserAuthorization(username) {
-  if (!neo4jDriver) {
-    return {
-      role: demoRole,
-      permissions:
-        demoRole === 'admin'
-          ? ['users:read', 'access-control:read']
-          : [],
-    }
-  }
-
   const records = await runNeo4jQuery(
-    `MATCH (user:USER {username: $username})-[:HAS_ROLE]->(role:Role)
+    `MATCH (user:USER {username: $username})
+     OPTIONAL MATCH (user)-[:HAS_ROLE]->(role:Role)
      OPTIONAL MATCH (role)-[:GRANTS]->(permission:Permission)
-     RETURN role.name AS role, collect(permission.name) AS permissions`,
+     RETURN user.passwordHash AS passwordHash,
+       user.passwordSalt AS passwordSalt,
+       role.name AS role,
+       collect(permission.name) AS permissions`,
     { username },
   )
   const authorization = records[0]
@@ -224,6 +219,8 @@ async function getUserAuthorization(username) {
   }
 
   return {
+    passwordHash: authorization.get('passwordHash'),
+    passwordSalt: authorization.get('passwordSalt'),
     role: authorization.get('role'),
     permissions: authorization.get('permissions').filter(Boolean),
   }
@@ -243,29 +240,33 @@ app.post('/api/login', async (request, response) => {
     return
   }
 
-  if (
-    typeof username !== 'string' ||
-    typeof password !== 'string' ||
-    username !== demoUsername ||
-    !passwordsMatch(password)
-  ) {
+  if (typeof username !== 'string' || typeof password !== 'string') {
     recordFailedLogin(loginKey)
     response.status(401).json({ error: 'Invalid username or password' })
     return
   }
 
-  failedLogins.delete(loginKey)
   try {
     const authorization = await getUserAuthorization(username)
-    if (!authorization) {
-      response.status(403).json({ error: 'User is not authorized' })
+    if (
+      !authorization ||
+      !passwordsMatch(
+        password,
+        authorization.passwordHash,
+        authorization.passwordSalt,
+      )
+    ) {
+      recordFailedLogin(loginKey)
+      response.status(401).json({ error: 'Invalid username or password' })
       return
     }
 
+    failedLogins.delete(loginKey)
     const sessionId = crypto.randomBytes(32).toString('hex')
     sessions.set(sessionId, {
       username,
-      ...authorization,
+      role: authorization.role,
+      permissions: authorization.permissions,
       lastActivity: Date.now(),
     })
     setSessionCookie(response, sessionId)

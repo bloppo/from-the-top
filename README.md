@@ -40,13 +40,11 @@ For production, also configure:
 
 ```dotenv
 NODE_ENV=production
-DEMO_USERNAME=demo
-DEMO_PASSWORD=change-this-password
-DEMO_ROLE=admin
 ```
 
-Production startup rejects missing authentication configuration. In
-development, the default credentials are `demo` / `demo`.
+Production startup rejects missing Neo4j authentication configuration. In
+development, the seeded migration credentials are `demo` / `demo`; change or
+replace them through a new migration before production deployment.
 
 ## Database migrations
 
@@ -71,6 +69,8 @@ Current migrations:
 - `V002__Seed_roles_and_permissions.cypher`: creates the `admin` and `user`
   roles and initial permissions.
 - `V003__Assign_demo_user_admin_role.cypher`: assigns the demo user to `admin`.
+- `V004__Add_persistent_demo_credentials.cypher`: stores the seeded demo
+  password hash and salt on the Neo4j user.
 
 Role and permission changes must be delivered through new migrations.
 
@@ -110,8 +110,9 @@ Unknown authenticated routes display the protected 404 page.
 | `GET /api/users` | `users:read` | Read Neo4j users |
 | `GET /api/access-control` | `access-control:read` | Read roles and permissions |
 
-The demo session is assigned its role and permissions from Neo4j when
-available. The backend currently keeps sessions in process memory.
+The session is assigned its role and permissions from Neo4j. Password hashes
+and salts are also read from Neo4j; plaintext passwords are never stored. The
+backend currently keeps sessions in process memory.
 
 ## Production readiness
 
@@ -119,9 +120,9 @@ The backend exposes `GET /api/health/ready` for a load balancer or deployment
 health check. It returns `200` only when Neo4j connectivity is available and
 returns `503` otherwise.
 
-In production, `NODE_ENV`, `DEMO_USERNAME`, `DEMO_PASSWORD`, `DEMO_ROLE`,
-`NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` are required. Do not store
-production secrets in source control.
+In production, `NODE_ENV`, `NEO4J_URI`, `NEO4J_USERNAME`, and
+`NEO4J_PASSWORD` are required. Do not store production secrets in source
+control.
 
 Before deploying multiple backend instances, replace the process-local session
 `Map` with shared session storage. Persistent users should also replace the
