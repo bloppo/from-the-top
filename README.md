@@ -11,6 +11,8 @@ role-based authorization.
 - **Authentication:** Server-managed `HttpOnly` session cookie with a
   15-minute sliding inactivity timeout.
 - **Database:** Neo4j accessed through `neo4j-driver`.
+- **Sessions:** PostgreSQL-backed session records with a 15-minute sliding
+  expiration.
 - **Authorization:** `admin` and `user` roles with migration-managed
   permissions.
 
@@ -34,6 +36,7 @@ Create `backend/.env`:
 NEO4J_URI=bolt://localhost:7687
 NEO4J_USERNAME=neo4j
 NEO4J_PASSWORD=your-password
+DATABASE_URL=postgresql://postgres:your-password@localhost:5432/from_the_top
 ```
 
 For production, also configure:
@@ -108,11 +111,14 @@ Unknown authenticated routes display the protected 404 page.
 | `POST /api/logout` | Public | Invalidate the current session |
 | `GET /api/hello` | Authenticated | Return a sample response |
 | `GET /api/users` | `users:read` | Read Neo4j users |
+| `GET /api/users/manage` | `users:read` | Read users and assigned roles |
 | `GET /api/access-control` | `access-control:read` | Read roles and permissions |
 
 The session is assigned its role and permissions from Neo4j. Password hashes
 and salts are also read from Neo4j; plaintext passwords are never stored. The
-backend currently keeps sessions in process memory.
+The backend stores session records in PostgreSQL. The `app_sessions` table is
+created automatically when the backend connects; production readiness checks
+require both PostgreSQL and Neo4j.
 
 ## Production readiness
 
@@ -124,10 +130,10 @@ In production, `NODE_ENV`, `NEO4J_URI`, `NEO4J_USERNAME`, and
 `NEO4J_PASSWORD` are required. Do not store production secrets in source
 control.
 
-Before deploying multiple backend instances, replace the process-local session
-`Map` with shared session storage. Persistent users should also replace the
-single demo account, while preserving the current `HttpOnly` cookie and
-permission middleware contracts.
+Before production deployment, use managed PostgreSQL/Neo4j services and
+deployment-specific secret management. Persistent users should replace the
+seeded demo account through migrations while preserving the current `HttpOnly`
+cookie and permission middleware contracts.
 
 ## Roles and permissions
 
@@ -158,5 +164,7 @@ Neo4j mocked. Tests do not require a running database.
   persistent application users.
 - Access Control is read-only; role and permission changes are migration
   managed.
+- User management is currently read-only; user creation and role changes are
+  migration managed.
 - Production deployment still requires a shared session strategy, operational
   Neo4j readiness checks, and deployment-specific secret management.

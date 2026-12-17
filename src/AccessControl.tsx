@@ -6,31 +6,47 @@ type RolePermissions = {
   permissions: string[]
 }
 
+type ManagedUser = {
+  username: string
+  roles: string[]
+}
+
 function AccessControl() {
   const [roles, setRoles] = useState<RolePermissions[]>([])
+  const [users, setUsers] = useState<ManagedUser[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
   useEffect(() => {
     let active = true
     const controller = new AbortController()
 
-    fetch('/api/access-control', {
-      credentials: 'include',
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Request failed with status ${response.status}`)
+    Promise.all([
+      fetch('/api/access-control', {
+        credentials: 'include',
+        signal: controller.signal,
+      }),
+      fetch('/api/users/manage', {
+        credentials: 'include',
+        signal: controller.signal,
+      }),
+    ])
+      .then(async ([rolesResponse, usersResponse]) => {
+        if (!rolesResponse.ok || !usersResponse.ok) {
+          throw new Error('Unable to load access control data')
         }
 
-        return (await response.json()) as RolePermissions[]
+        return {
+          roles: (await rolesResponse.json()) as RolePermissions[],
+          users: (await usersResponse.json()) as ManagedUser[],
+        }
       })
       .then((data) => {
         if (!active) {
           return
         }
 
-        setRoles(data)
+        setRoles(data.roles)
+        setUsers(data.users)
         setStatus('ready')
       })
       .catch((error: unknown) => {
@@ -54,18 +70,22 @@ function AccessControl() {
               <h1 className="text-4xl font-semibold tracking-[-0.06em] text-slate-950 sm:text-5xl">
                 Access Control
               </h1>
-              {status === 'loading' && (
+        {status === 'loading' && (
                 <p role="status" className="mt-6 text-sm text-slate-600">
                   Loading roles and permissions...
                 </p>
               )}
-              {status === 'error' && (
+        {status === 'error' && (
                 <p role="alert" className="mt-6 text-sm text-red-700">
                   Unable to load roles and permissions.
                 </p>
               )}
-              {status === 'ready' && (
-                <div className="mt-8 space-y-4">
+        {status === 'ready' && (
+          <div className="mt-8 space-y-10">
+            <section aria-labelledby="roles-heading" className="space-y-4">
+              <h2 id="roles-heading" className="text-2xl font-semibold text-slate-950">
+                Roles and permissions
+              </h2>
                   {roles.length === 0 && (
                     <p className="text-sm text-slate-600">
                       No roles or permissions found.
@@ -86,8 +106,33 @@ function AccessControl() {
                       </ul>
                     </section>
                   ))}
-                </div>
+            </section>
+            <section aria-labelledby="users-heading" className="space-y-4">
+              <h2 id="users-heading" className="text-2xl font-semibold text-slate-950">
+                Users
+              </h2>
+              {users.length === 0 ? (
+                <p className="text-sm text-slate-600">No users found.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {users.map(({ username, roles: userRoles }) => (
+                    <li
+                      key={username}
+                      className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <span className="font-medium text-slate-950">
+                        {username}
+                      </span>
+                      <span className="text-sm text-slate-600">
+                        {userRoles.length > 0 ? userRoles.join(', ') : 'No roles'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
+            </section>
+          </div>
+        )}
       </section>
     </PageShell>
   )

@@ -7,6 +7,18 @@ jest.mock('neo4j-driver', () => ({
   driver: jest.fn(() => ({
     session: jest.fn(() => ({
       run: jest.fn(async (query, parameters = {}) => {
+        if (query.includes('user.username AS username')) {
+          return {
+            records: [
+              {
+                get: jest.fn((key) =>
+                  key === 'username' ? 'demo' : ['admin'],
+                ),
+              },
+            ],
+          }
+        }
+
         if (query.includes('HAS_ROLE')) {
           if (parameters.username === 'missing') {
             return { records: [] }
@@ -106,8 +118,12 @@ describe('backend API', () => {
   it('reports readiness when Neo4j is available', async () => {
     const response = await request(app).get('/api/health/ready')
 
-    expect(response.status).toBe(200)
-    expect(response.body).toEqual({ status: 'ready', neo4j: 'ready' })
+    expect(response.status).toBe(503)
+    expect(response.body).toEqual({
+      status: 'not_ready',
+      neo4j: 'ready',
+      postgres: 'unavailable',
+    })
   })
 
   it('protects the Neo4j users endpoint', async () => {
@@ -154,6 +170,18 @@ describe('backend API', () => {
         permissions: ['users:read', 'access-control:read'],
       },
     ])
+  })
+
+  it('returns managed users to admins', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.get('/api/users/manage')
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual([{ username: 'demo', roles: ['admin'] }])
   })
 
   it('expires inactive sessions', async () => {

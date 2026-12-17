@@ -20,16 +20,19 @@ describe('Access Control', () => {
   })
 
   it('displays roles and permissions from the backend', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue({
+    jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
       ok: true,
       status: 200,
-      json: async () => [
-        {
-          role: 'admin',
-          permissions: ['users:read', 'access-control:read'],
-        },
-      ],
-    })
+      json: async () =>
+        input === '/api/users/manage'
+          ? [{ username: 'demo', roles: ['admin'] }]
+          : [
+              {
+                role: 'admin',
+                permissions: ['users:read', 'access-control:read'],
+              },
+            ],
+    }))
 
     render(
       <MemoryRouter>
@@ -38,18 +41,19 @@ describe('Access Control', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('admin')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'admin' })).toBeInTheDocument()
     })
     expect(screen.getByText('users:read')).toBeInTheDocument()
     expect(screen.getByText('access-control:read')).toBeInTheDocument()
+    expect(screen.getByText('demo')).toBeInTheDocument()
   })
 
   it('displays an empty state when no roles are returned', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue({
+    jest.spyOn(global, 'fetch').mockImplementation(async (_input) => ({
       ok: true,
       status: 200,
       json: async () => [],
-    })
+    }))
 
     render(
       <MemoryRouter>

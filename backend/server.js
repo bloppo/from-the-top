@@ -3,6 +3,11 @@ require('dotenv').config({ quiet: true })
 const crypto = require('node:crypto')
 const express = require('express')
 const neo4j = require('neo4j-driver')
+const { Pool } = require('pg')
+const {
+  createMemorySessionStore,
+  createPostgresSessionStore,
+} = require('./sessionStore')
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
@@ -11,6 +16,7 @@ const sessionCookieName = 'from_the_top_session'
 const loginWindowMs = 15 * 60_000
 const loginFailureLimit = 5
 const isProduction = process.env.NODE_ENV === 'production'
+const postgresConfigured = Boolean(process.env.DATABASE_URL)
 
 if (
   isProduction &&
@@ -23,7 +29,17 @@ if (
   )
 }
 
-const sessions = new Map()
+if (isProduction && !postgresConfigured) {
+  throw new Error('DATABASE_URL must be configured in production.')
+}
+
+const postgresPool = postgresConfigured
+  ? new Pool({ connectionString: process.env.DATABASE_URL })
+  : null
+const sessionStore = postgresPool
+  ? createPostgresSessionStore(postgresPool, sessionTtlMs)
+  : createMemorySessionStore()
+const sessionStoreReady = sessionStore.initialize()
 const failedLogins = new Map()
 const neo4jConfigured = Boolean(process.env.NEO4J_PASSWORD)
 const neo4jDriver = neo4jConfigured
@@ -40,17 +56,26 @@ const neo4jDriver = neo4jConfigured
 app.use(express.json())
 
 app.get('/api/health/ready', async (request, response) => {
-  if (!neo4jDriver) {
-    response.status(503).json({ status: 'not_ready', neo4j: 'unavailable' })
+  if (!neo4jDriver || !postgresConfigured) {
+    response.status(503).json({
+      status: 'not_ready',
+      neo4j: neo4jDriver ? 'ready' : 'unavailable',
+      postgres: postgresConfigured ? 'unknown' : 'unavailable',
+    })
     return
   }
 
   try {
     await neo4jDriver.verifyConnectivity()
-    response.json({ status: 'ready', neo4j: 'ready' })
+    await sessionStoreReady
+    response.json({ status: 'ready', neo4j: 'ready', postgres: 'ready' })
   } catch (error) {
     console.error('Readiness check failed:', error)
-    response.status(503).json({ status: 'not_ready', neo4j: 'unavailable' })
+    response.status(503).json({
+      status: 'not_ready',
+      neo4j: 'unavailable',
+      postgres: 'unavailable',
+    })
   }
 })
 
@@ -126,34 +151,40 @@ function recordFailedLogin(key) {
   attempt.failures += 1
 }
 
-function getAuthenticatedSession(request) {
+async function getAuthenticatedSession(request) {
   const sessionId = getSessionId(request)
   if (!sessionId) {
     return null
   }
 
-  const session = sessions.get(sessionId)
-  if (!session || Date.now() - session.lastActivity > sessionTtlMs) {
-    sessions.delete(sessionId)
+  const storedSession = await sessionStore.get(sessionId)
+  if (!storedSession) {
     return null
   }
 
-  session.lastActivity = Date.now()
-  return session
+  const expiresAt = Date.now() + sessionTtlMs
+  await sessionStore.touch(sessionId, storedSession.data, expiresAt)
+  return { id: sessionId, ...storedSession.data }
 }
 
-function requireAuthentication(request, response, next) {
-  const sessionId = getSessionId(request)
-  const session = getAuthenticatedSession(request)
-  if (!session) {
-    clearSessionCookie(response)
-    response.status(401).json({ error: 'Authentication required' })
-    return
-  }
+async function requireAuthentication(request, response, next) {
+  try {
+    await sessionStoreReady
+    const sessionId = getSessionId(request)
+    const session = await getAuthenticatedSession(request)
+    if (!session) {
+      clearSessionCookie(response)
+      response.status(401).json({ error: 'Authentication required' })
+      return
+    }
 
-  setSessionCookie(response, sessionId)
-  request.session = session
-  next()
+    setSessionCookie(response, sessionId)
+    request.session = session
+    next()
+  } catch (error) {
+    console.error('Session store unavailable:', error)
+    response.status(503).json({ error: 'Session service unavailable' })
+  }
 }
 
 function requirePermission(permission) {
@@ -227,6 +258,14 @@ async function getUserAuthorization(username) {
 }
 
 app.post('/api/login', async (request, response) => {
+  try {
+    await sessionStoreReady
+  } catch (error) {
+    console.error('Session store unavailable:', error)
+    response.status(503).json({ error: 'Session service unavailable' })
+    return
+  }
+
   const { username, password } = request.body || {}
   const loginKey = getLoginKey(
     request,
@@ -262,13 +301,15 @@ app.post('/api/login', async (request, response) => {
     }
 
     failedLogins.delete(loginKey)
-    const sessionId = crypto.randomBytes(32).toString('hex')
-    sessions.set(sessionId, {
+    const sessionData = {
       username,
       role: authorization.role,
       permissions: authorization.permissions,
-      lastActivity: Date.now(),
-    })
+    }
+    const sessionId = await sessionStore.create(
+      sessionData,
+      Date.now() + sessionTtlMs,
+    )
     setSessionCookie(response, sessionId)
     response.json({
       username,
@@ -281,28 +322,39 @@ app.post('/api/login', async (request, response) => {
   }
 })
 
-app.get('/api/session', (request, response) => {
+app.get('/api/session', async (request, response) => {
   response.setHeader('Cache-Control', 'no-store')
-  const sessionId = getSessionId(request)
-  const session = getAuthenticatedSession(request)
-  if (!session) {
-    response.status(401).json({ error: 'Not authenticated' })
-    return
-  }
+  try {
+    await sessionStoreReady
+    const sessionId = getSessionId(request)
+    const session = await getAuthenticatedSession(request)
+    if (!session) {
+      response.status(401).json({ error: 'Not authenticated' })
+      return
+    }
 
-  setSessionCookie(response, sessionId)
-  response.json({
-    username: session.username,
-    role: session.role,
-    permissions: session.permissions,
-  })
+    setSessionCookie(response, sessionId)
+    response.json({
+      username: session.username,
+      role: session.role,
+      permissions: session.permissions,
+    })
+  } catch (error) {
+    console.error('Session store unavailable:', error)
+    response.status(503).json({ error: 'Session service unavailable' })
+  }
 })
 
-app.post('/api/logout', (request, response) => {
+app.post('/api/logout', async (request, response) => {
   response.setHeader('Cache-Control', 'no-store')
   const sessionId = parseCookies(request)[sessionCookieName]
-  if (sessionId) {
-    sessions.delete(sessionId)
+  try {
+    await sessionStoreReady
+    if (sessionId) {
+      await sessionStore.destroy(sessionId)
+    }
+  } catch (error) {
+    console.error('Unable to destroy session:', error)
   }
   clearSessionCookie(response)
   response.status(204).end()
@@ -336,6 +388,31 @@ app.get(
 )
 
 app.get(
+  '/api/users/manage',
+  requireAuthentication,
+  requirePermission('users:read'),
+  async (request, response) => {
+    try {
+      const records = await runNeo4jQuery(
+        `MATCH (user:USER)
+         OPTIONAL MATCH (user)-[:HAS_ROLE]->(role:Role)
+         RETURN user.username AS username, collect(role.name) AS roles
+         ORDER BY user.username`,
+      )
+      response.json(
+        records.map((record) => ({
+          username: record.get('username'),
+          roles: record.get('roles').filter(Boolean),
+        })),
+      )
+    } catch (error) {
+      console.error('Unable to query managed users:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
+
+app.get(
   '/api/users',
   requireAuthentication,
   requirePermission('users:read'),
@@ -357,6 +434,7 @@ async function closeNeo4j() {
   if (neo4jDriver) {
     await neo4jDriver.close()
   }
+  await sessionStore.close()
 }
 
 async function startServer() {
