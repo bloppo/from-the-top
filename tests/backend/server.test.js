@@ -77,6 +77,13 @@ describe('backend API', () => {
     )
   })
 
+  it('reports readiness when Neo4j is available', async () => {
+    const response = await request(app).get('/api/health/ready')
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ status: 'ready', neo4j: 'ready' })
+  })
+
   it('protects the Neo4j users endpoint', async () => {
     const unauthenticated = await request(app).get('/api/users')
     expect(unauthenticated.status).toBe(401)

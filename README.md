@@ -113,6 +113,21 @@ Unknown authenticated routes display the protected 404 page.
 The demo session is assigned its role and permissions from Neo4j when
 available. The backend currently keeps sessions in process memory.
 
+## Production readiness
+
+The backend exposes `GET /api/health/ready` for a load balancer or deployment
+health check. It returns `200` only when Neo4j connectivity is available and
+returns `503` otherwise.
+
+In production, `NODE_ENV`, `DEMO_USERNAME`, `DEMO_PASSWORD`, `DEMO_ROLE`,
+`NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` are required. Do not store
+production secrets in source control.
+
+Before deploying multiple backend instances, replace the process-local session
+`Map` with shared session storage. Persistent users should also replace the
+single demo account, while preserving the current `HttpOnly` cookie and
+permission middleware contracts.
+
 ## Roles and permissions
 
 The initial model includes:

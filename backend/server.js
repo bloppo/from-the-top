@@ -25,6 +25,17 @@ if (demoRole !== 'admin' && demoRole !== 'user') {
   throw new Error('DEMO_ROLE must be either "admin" or "user".')
 }
 
+if (
+  isProduction &&
+  (!process.env.NEO4J_URI ||
+    !process.env.NEO4J_USERNAME ||
+    !process.env.NEO4J_PASSWORD)
+) {
+  throw new Error(
+    'NEO4J_URI, NEO4J_USERNAME, and NEO4J_PASSWORD must be configured in production.',
+  )
+}
+
 const passwordSalt = crypto.randomBytes(16)
 const passwordHash = crypto.scryptSync(demoPassword, passwordSalt, 64)
 const sessions = new Map()
@@ -42,6 +53,21 @@ const neo4jDriver = neo4jConfigured
   : null
 
 app.use(express.json())
+
+app.get('/api/health/ready', async (request, response) => {
+  if (!neo4jDriver) {
+    response.status(503).json({ status: 'not_ready', neo4j: 'unavailable' })
+    return
+  }
+
+  try {
+    await neo4jDriver.verifyConnectivity()
+    response.json({ status: 'ready', neo4j: 'ready' })
+  } catch (error) {
+    console.error('Readiness check failed:', error)
+    response.status(503).json({ status: 'not_ready', neo4j: 'unavailable' })
+  }
+})
 
 function parseCookies(request) {
   const header = request.headers.cookie
