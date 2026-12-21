@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import PageShell from './PageShell'
+import { useAuth } from './auth'
 
 type RolePermissions = {
   role: string
@@ -9,123 +11,261 @@ type RolePermissions = {
 type ManagedUser = {
   username: string
   roles: string[]
+  disabled?: boolean
+}
+
+type UserForm = {
+  username: string
+  password: string
+  role: 'admin' | 'user'
+  disabled: boolean
+}
+
+const initialForm: UserForm = {
+  username: '',
+  password: '',
+  role: 'user',
+  disabled: false,
+}
+
+async function readError(response: Response) {
+  try {
+    const body = (await response.json()) as { error?: string }
+    return body.error || 'Request failed.'
+  } catch {
+    return 'Request failed.'
+  }
 }
 
 function AccessControl() {
+  const { permissions } = useAuth()
+  const canManageUsers = permissions.includes('users:manage')
   const [roles, setRoles] = useState<RolePermissions[]>([])
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [form, setForm] = useState<UserForm>(initialForm)
+  const [editingUsername, setEditingUsername] = useState<string | null>(null)
+  const [mutationStatus, setMutationStatus] = useState<string | null>(null)
+  const [mutationError, setMutationError] = useState<string | null>(null)
+  const userFormRef = useRef<HTMLFormElement>(null)
+
+  async function loadData(signal?: AbortSignal) {
+    const [rolesResponse, usersResponse] = await Promise.all([
+      fetch('/api/access-control', { credentials: 'include', signal }),
+      fetch('/api/users/manage', { credentials: 'include', signal }),
+    ])
+    if (!rolesResponse.ok || !usersResponse.ok) {
+      throw new Error('Unable to load access control data')
+    }
+    return {
+      roles: (await rolesResponse.json()) as RolePermissions[],
+      users: (await usersResponse.json()) as ManagedUser[],
+    }
+  }
 
   useEffect(() => {
-    let active = true
     const controller = new AbortController()
-
-    Promise.all([
-      fetch('/api/access-control', {
-        credentials: 'include',
-        signal: controller.signal,
-      }),
-      fetch('/api/users/manage', {
-        credentials: 'include',
-        signal: controller.signal,
-      }),
-    ])
-      .then(async ([rolesResponse, usersResponse]) => {
-        if (!rolesResponse.ok || !usersResponse.ok) {
-          throw new Error('Unable to load access control data')
-        }
-
-        return {
-          roles: (await rolesResponse.json()) as RolePermissions[],
-          users: (await usersResponse.json()) as ManagedUser[],
-        }
-      })
+    loadData(controller.signal)
       .then((data) => {
-        if (!active) {
-          return
-        }
-
         setRoles(data.roles)
         setUsers(data.users)
         setStatus('ready')
       })
       .catch((error: unknown) => {
-        if (!active) {
+        if (controller.signal.aborted) {
           return
         }
-
         console.error('Unable to load access control data:', error)
         setStatus('error')
       })
-
-    return () => {
-      active = false
-      controller.abort()
-    }
+    return () => controller.abort()
   }, [])
+
+  function startEditing(user: ManagedUser) {
+    setEditingUsername(user.username)
+    setForm({
+      username: user.username,
+      password: '',
+      role: user.roles.includes('admin') ? 'admin' : 'user',
+      disabled: user.disabled === true,
+    })
+    setMutationError(null)
+    setMutationStatus(null)
+    userFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function resetForm() {
+    setEditingUsername(null)
+    setForm(initialForm)
+    setMutationError(null)
+  }
+
+  async function submitUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setMutationError(null)
+    setMutationStatus(null)
+
+    const isEditing = editingUsername !== null
+    const body = isEditing
+      ? {
+          ...(form.password ? { password: form.password } : {}),
+          role: form.role,
+          disabled: form.disabled,
+        }
+      : {
+          username: form.username,
+          password: form.password,
+          role: form.role,
+        }
+
+    try {
+      const response = await fetch(
+        isEditing
+          ? `/api/users/manage/${encodeURIComponent(editingUsername)}`
+          : '/api/users/manage',
+        {
+          method: isEditing ? 'PATCH' : 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      )
+      if (!response.ok) {
+        throw new Error(await readError(response))
+      }
+
+      const data = await loadData()
+      setUsers(data.users)
+      setRoles(data.roles)
+      setMutationStatus(isEditing ? 'User updated.' : 'User created.')
+      resetForm()
+    } catch (error) {
+      setMutationError(
+        error instanceof Error ? error.message : 'Unable to save user.',
+      )
+    }
+  }
 
   return (
     <PageShell>
       <section className="px-6 py-10 sm:px-10 sm:py-14 lg:px-16">
-              <h1 className="text-4xl font-semibold tracking-[-0.06em] text-slate-950 sm:text-5xl">
-                Access Control
-              </h1>
+        <h1 className="text-4xl font-semibold tracking-[-0.06em] text-slate-950 sm:text-5xl">
+          Access Control
+        </h1>
         {status === 'loading' && (
-                <p role="status" className="mt-6 text-sm text-slate-600">
-                  Loading roles and permissions...
-                </p>
-              )}
+          <p role="status" className="mt-6 text-sm text-slate-600">
+            Loading roles and permissions...
+          </p>
+        )}
         {status === 'error' && (
-                <p role="alert" className="mt-6 text-sm text-red-700">
-                  Unable to load roles and permissions.
-                </p>
-              )}
+          <p role="alert" className="mt-6 text-sm text-red-700">
+            Unable to load roles and permissions.
+          </p>
+        )}
         {status === 'ready' && (
           <div className="mt-8 space-y-10">
+            {canManageUsers && (
+              <section aria-labelledby="manage-user-heading" className="space-y-4">
+                <h2 id="manage-user-heading" className="text-2xl font-semibold text-slate-950">
+                  {editingUsername ? `Edit ${editingUsername}` : 'Provision user'}
+                </h2>
+                <form ref={userFormRef} onSubmit={submitUser} className="grid gap-3 rounded-2xl border border-slate-200 p-5 sm:grid-cols-2">
+                  {!editingUsername && (
+                    <label className="grid gap-1 text-sm text-slate-600">
+                      Username
+                      <input
+                        required
+                        minLength={3}
+                        maxLength={64}
+                        pattern="[a-zA-Z0-9._-]+"
+                        value={form.username}
+                        onChange={(event) => setForm({ ...form, username: event.target.value })}
+                        className="rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
+                      />
+                    </label>
+                  )}
+                  <label className="grid gap-1 text-sm text-slate-600">
+                    {editingUsername ? 'New password (optional)' : 'Password'}
+                    <input
+                      required={!editingUsername}
+                      minLength={12}
+                      type="password"
+                      value={form.password}
+                      onChange={(event) => setForm({ ...form, password: event.target.value })}
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm text-slate-600">
+                    Role
+                    <select
+                      value={form.role}
+                      onChange={(event) => setForm({ ...form, role: event.target.value as UserForm['role'] })}
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
+                    >
+                      <option value="user">user</option>
+                      <option value="admin">admin</option>
+                    </select>
+                  </label>
+                  {editingUsername && (
+                    <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={form.disabled}
+                        onChange={(event) => setForm({ ...form, disabled: event.target.checked })}
+                      />
+                      Disabled
+                    </label>
+                  )}
+                  <div className="flex gap-2 sm:col-span-2">
+                    <button type="submit" className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-medium text-white">
+                      {editingUsername ? 'Save changes' : 'Create user'}
+                    </button>
+                    {editingUsername && (
+                      <button type="button" onClick={resetForm} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </form>
+                {mutationStatus && <p role="status" className="text-sm text-green-700">{mutationStatus}</p>}
+                {mutationError && <p role="alert" className="text-sm text-red-700">{mutationError}</p>}
+              </section>
+            )}
+
             <section aria-labelledby="roles-heading" className="space-y-4">
               <h2 id="roles-heading" className="text-2xl font-semibold text-slate-950">
                 Roles and permissions
               </h2>
-                  {roles.length === 0 && (
-                    <p className="text-sm text-slate-600">
-                      No roles or permissions found.
-                    </p>
-                  )}
-                  {roles.map(({ role, permissions }) => (
-                    <section
-                      key={role}
-                      className="rounded-2xl border border-slate-200 p-5"
-                    >
-                      <h2 className="text-lg font-semibold text-slate-950">
-                        {role}
-                      </h2>
-                      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
-                        {permissions.map((permission) => (
-                          <li key={permission}>{permission}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
+              {roles.length === 0 && <p className="text-sm text-slate-600">No roles or permissions found.</p>}
+              {roles.map(({ role, permissions: rolePermissions }) => (
+                <section key={role} className="rounded-2xl border border-slate-200 p-5">
+                  <h3 className="text-lg font-semibold text-slate-950">{role}</h3>
+                  <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                    {rolePermissions.map((permission) => <li key={permission}>{permission}</li>)}
+                  </ul>
+                </section>
+              ))}
             </section>
+
             <section aria-labelledby="users-heading" className="space-y-4">
-              <h2 id="users-heading" className="text-2xl font-semibold text-slate-950">
-                Users
-              </h2>
+              <h2 id="users-heading" className="text-2xl font-semibold text-slate-950">Users</h2>
               {users.length === 0 ? (
                 <p className="text-sm text-slate-600">No users found.</p>
               ) : (
                 <ul className="space-y-3">
-                  {users.map(({ username, roles: userRoles }) => (
-                    <li
-                      key={username}
-                      className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <span className="font-medium text-slate-950">
-                        {username}
+                  {users.map((user) => (
+                    <li key={user.username} className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+                      <span>
+                        <span className="block font-medium text-slate-950">{user.username}</span>
+                        <span className="text-sm text-slate-600">
+                          {user.disabled ? 'Disabled' : user.roles.length > 0 ? user.roles.join(', ') : 'No roles'}
+                        </span>
                       </span>
-                      <span className="text-sm text-slate-600">
-                        {userRoles.length > 0 ? userRoles.join(', ') : 'No roles'}
-                      </span>
+                      {canManageUsers && (
+                        <button type="button" onClick={() => startEditing(user)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">
+                          Edit
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -2,7 +2,13 @@ Before editing any code, explain your plan, list files to change, and wait for m
 
 ## Neo4j database changes
 
-- Use migrations for all Neo4j database changes. Do not apply schema or data changes manually or only through application startup logic.
+- Use migrations for Neo4j schema changes, constraints, indexes, default roles,
+  permissions, and bootstrap/system data. Do not apply those changes manually
+  or only through application startup logic.
+- Runtime user-management operations may mutate user records and role
+  assignments through authenticated service endpoints. They must be
+  permission-protected, validated, transactional, audited where supported,
+  covered by mocked-Neo4j tests, and must preserve the last active admin.
 
 ## Testing conventions
 

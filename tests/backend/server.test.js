@@ -6,8 +6,9 @@ jest.mock('neo4j-driver', () => ({
     basic: jest.fn(() => ({ username: 'neo4j', password: 'test' })),
   },
   driver: jest.fn(() => ({
-    session: jest.fn(() => ({
-      run: jest.fn(async (query, parameters = {}) => {
+    session: jest.fn(() => {
+      const session = {
+        run: jest.fn(async (query, parameters = {}) => {
         if (query.includes('user.username AS username')) {
           return {
             records: [
@@ -35,7 +36,7 @@ jest.mock('neo4j-driver', () => ({
                       ? 'aa74a994b49d3cabd60d85b68cf9ffec'
                       : key === 'role'
                         ? 'admin'
-                        : ['users:read', 'access-control:read'],
+                        : ['users:read', 'users:manage', 'access-control:read'],
                 ),
               },
             ],
@@ -49,7 +50,7 @@ jest.mock('neo4j-driver', () => ({
                 get: jest.fn((key) =>
                   key === 'role'
                     ? 'admin'
-                    : ['users:read', 'access-control:read'],
+                    : ['users:read', 'users:manage', 'access-control:read'],
                 ),
               },
             ],
@@ -65,9 +66,12 @@ jest.mock('neo4j-driver', () => ({
             },
           ],
         }
-      }),
-      close: jest.fn(async () => undefined),
-    })),
+        }),
+        executeWrite: jest.fn(async (callback) => callback(session)),
+        close: jest.fn(async () => undefined),
+      }
+      return session
+    }),
     verifyConnectivity: jest.fn(async () => undefined),
     close: jest.fn(async () => undefined),
   })),
@@ -101,7 +105,7 @@ describe('backend API', () => {
 
     it('renders provisioned credentials without exposing the plaintext password', () => {
       process.env.MIGRATION_USERNAME = 'provisioned-admin'
-      process.env.MIGRATION_PASSWORD = 'secret-password'
+      process.env.MIGRATION_PASSWORD = 'Strong-password-2026!'
       process.env.MIGRATION_ROLE = 'admin'
 
       const rendered = getMigrationVariables(
@@ -110,6 +114,18 @@ describe('backend API', () => {
 
       expect(rendered).toContain("user.username = 'provisioned-admin'")
       expect(rendered).not.toContain('secret-password')
+      expect(rendered).toMatch(/passwordHash = '[a-f0-9]{128}'/)
+    })
+
+    it('allows password reset variables without requiring a role', () => {
+      process.env.MIGRATION_USERNAME = 'provisioned-admin'
+      process.env.MIGRATION_PASSWORD = 'Strong-password-2026!'
+      delete process.env.MIGRATION_ROLE
+
+      const rendered = getMigrationVariables(
+        "SET user.passwordHash = '{{PROVISIONED_PASSWORD_HASH}}'",
+      )
+
       expect(rendered).toMatch(/passwordHash = '[a-f0-9]{128}'/)
     })
   })
@@ -123,7 +139,7 @@ describe('backend API', () => {
     expect(response.body).toEqual({
       username: 'demo',
       role: 'admin',
-      permissions: ['users:read', 'access-control:read'],
+      permissions: ['users:read', 'users:manage', 'access-control:read'],
     })
 
     expect(response.headers['set-cookie'][0]).toContain(
@@ -200,7 +216,7 @@ describe('backend API', () => {
     expect(response.body).toEqual([
       {
         role: 'admin',
-        permissions: ['users:read', 'access-control:read'],
+        permissions: ['users:read', 'users:manage', 'access-control:read'],
       },
     ])
   })
@@ -214,7 +230,42 @@ describe('backend API', () => {
 
     const response = await agent.get('/api/users/manage')
     expect(response.status).toBe(200)
-    expect(response.body).toEqual([{ username: 'demo', roles: ['admin'] }])
+    expect(response.body).toEqual([
+      { username: 'demo', roles: ['admin'], disabled: false },
+    ])
+  })
+
+  it('allows admins with the management permission to create users', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.post('/api/users/manage').send({
+      username: 'new-user',
+      password: 'A-strong-password-2026!',
+      role: 'user',
+    })
+
+    expect(response.status).toBe(201)
+    expect(response.body).toEqual({ username: 'new-user', role: 'user' })
+  })
+
+  it('rejects invalid managed-user input', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.post('/api/users/manage').send({
+      username: 'x',
+      password: 'short',
+      role: 'invalid',
+    })
+
+    expect(response.status).toBe(400)
   })
 
   it('expires inactive sessions', async () => {
@@ -245,7 +296,7 @@ describe('backend API', () => {
     expect(sessionResponse.body).toEqual({
       username: 'demo',
       role: 'admin',
-      permissions: ['users:read', 'access-control:read'],
+      permissions: ['users:read', 'users:manage', 'access-control:read'],
     })
     expect(sessionResponse.headers['set-cookie'][0]).toContain('Max-Age=900')
     expect((await agent.post('/api/logout')).status).toBe(204)

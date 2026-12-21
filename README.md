@@ -20,6 +20,7 @@ role-based authorization.
 
 - Node.js and npm.
 - A running Neo4j instance for migrations and user/access-control APIs.
+- A running PostgreSQL instance for shared sessions.
 
 ## Local setup
 
@@ -76,8 +77,16 @@ Current migrations:
   password hash and salt on the Neo4j user.
 - `V005__Provision_configured_user.cypher`: provisions a username, password
   hash, and role from environment variables without committing credentials.
+- `V006__Add_user_management_permission.cypher`: grants the runtime user
+  management permission to the admin role.
+- `V007__Reset_configured_user_credentials.cypher`: resets a configured
+  user’s password from environment variables without committing credentials.
+- `V008__Reset_existing_user_credentials.cypher`: retries a password reset and
+  fails if the configured username does not exist.
 
-Role and permission changes must be delivered through new migrations.
+Role and permission changes must be delivered through new migrations. Runtime
+user creation, password changes, role assignment, and disabling are handled by
+the authenticated user-management API and are not individual migrations.
 
 ### Provision a user
 
@@ -92,8 +101,20 @@ npm run migrate:neo4j
 
 The runner generates a random salt and `scrypt` hash locally, substitutes them
 only while applying parameterized migrations, and never writes plaintext
-credentials to the repository. Create a new versioned migration for each
-additional provisioned user.
+credentials to the repository. Passwords must be at least 12 characters and
+include lowercase, uppercase, a number, and a symbol.
+
+For production, use the pending reset migration with a known existing username.
+Set the variables and run the migration in the same PowerShell command/session:
+
+```powershell
+$env:MIGRATION_USERNAME = 'admin'
+$env:MIGRATION_PASSWORD = 'use-a-strong-password-with-symbol-1'
+npm.cmd run migrate:neo4j
+```
+
+In production, the seeded `demo` account is rejected by the backend. Use an
+explicitly provisioned account instead.
 
 ## Running the application
 
@@ -130,11 +151,13 @@ Unknown authenticated routes display the protected 404 page.
 | `GET /api/hello` | Authenticated | Return a sample response |
 | `GET /api/users` | `users:read` | Read Neo4j users |
 | `GET /api/users/manage` | `users:read` | Read users and assigned roles |
+| `POST /api/users/manage` | `users:manage` | Create a user |
+| `PATCH /api/users/manage/:username` | `users:manage` | Change password, role, or disabled state |
 | `GET /api/access-control` | `access-control:read` | Read roles and permissions |
 
 The session is assigned its role and permissions from Neo4j. Password hashes
 and salts are also read from Neo4j; plaintext passwords are never stored. The
-The backend stores session records in PostgreSQL. The `app_sessions` table is
+backend stores session records in PostgreSQL. The `app_sessions` table is
 created automatically when the backend connects; production readiness checks
 require both PostgreSQL and Neo4j.
 
@@ -157,7 +180,7 @@ cookie and permission middleware contracts.
 
 The initial model includes:
 
-- `admin`: `users:read`, `access-control:read`
+- `admin`: `users:read`, `users:manage`, `access-control:read`
 - `user`: no initial permissions
 
 Authorization is enforced by backend middleware; hiding a navigation item is
@@ -177,12 +200,13 @@ Neo4j mocked. Tests do not require a running database.
 
 ## Current limitations
 
-- Sessions are process-local and are lost when the backend restarts.
-- The project currently uses one configurable demo account rather than
-  persistent application users.
-- Access Control is read-only; role and permission changes are migration
-  managed.
-- User management is currently read-only; user creation and role changes are
-  migration managed.
-- Production deployment still requires a shared session strategy, operational
-  Neo4j readiness checks, and deployment-specific secret management.
+- The seeded demo account remains for development and is rejected in
+  production.
+- Role and permission definitions remain migration managed; the Access Control
+  page does not create new roles or permissions.
+- Runtime user mutations require `users:manage` and invalidate the affected
+  user's active sessions.
+- Authentication and user-management events are emitted as structured logs;
+  passwords are never included.
+- Production still requires operational PostgreSQL/Neo4j readiness checks and
+  deployment-specific secret management.

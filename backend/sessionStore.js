@@ -31,6 +31,13 @@ function createMemorySessionStore() {
     async destroy(id) {
       sessions.delete(id)
     },
+    async destroyByUsername(username) {
+      for (const [id, session] of sessions.entries()) {
+        if (session.data.username === username) {
+          sessions.delete(id)
+        }
+      }
+    },
     async close() {},
   }
 }
@@ -81,6 +88,12 @@ function createPostgresSessionStore(pool, sessionTtlMs) {
     },
     async destroy(id) {
       await pool.query('DELETE FROM app_sessions WHERE id = $1', [id])
+    },
+    async destroyByUsername(username) {
+      await pool.query(
+        "DELETE FROM app_sessions WHERE data->>'username' = $1",
+        [username],
+      )
     },
     async close() {
       await pool.end()

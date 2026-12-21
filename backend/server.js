@@ -114,6 +114,16 @@ function setSessionCookie(response, sessionId) {
   )
 }
 
+function auditLog(event, details = {}) {
+  console.info(
+    JSON.stringify({
+      event,
+      ...details,
+      at: new Date().toISOString(),
+    }),
+  )
+}
+
 function clearSessionCookie(response) {
   const secure = isProduction ? '; Secure' : ''
   const sameSite = isProduction ? 'Strict' : 'Lax'
@@ -234,6 +244,60 @@ async function runNeo4jQuery(query, parameters = {}) {
   }
 }
 
+async function runNeo4jTransaction(callback) {
+  if (!neo4jDriver) {
+    throw new Error('Neo4j is not configured. Set NEO4J_PASSWORD in backend/.env.')
+  }
+
+  const session = neo4jDriver.session()
+  try {
+    return await session.executeWrite(callback)
+  } finally {
+    await session.close()
+  }
+}
+
+function isValidUsername(username) {
+  return (
+    typeof username === 'string' &&
+    /^[a-zA-Z0-9._-]{3,64}$/.test(username)
+  )
+}
+
+function isValidRole(role) {
+  return role === 'admin' || role === 'user'
+}
+
+function isValidPassword(password) {
+  return (
+    typeof password === 'string' &&
+    password.length >= 12 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  )
+}
+
+function isProductionDemoLogin(username) {
+  return isProduction && username === 'demo'
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16)
+  return {
+    salt: salt.toString('hex'),
+    hash: crypto.scryptSync(password, salt, 64).toString('hex'),
+  }
+}
+
+class UserManagementError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function getUserAuthorization(username) {
   const records = await runNeo4jQuery(
     `MATCH (user:USER {username: $username})
@@ -241,6 +305,7 @@ async function getUserAuthorization(username) {
      OPTIONAL MATCH (role)-[:GRANTS]->(permission:Permission)
      RETURN user.passwordHash AS passwordHash,
        user.passwordSalt AS passwordSalt,
+       coalesce(user.disabled, false) AS disabled,
        role.name AS role,
        collect(permission.name) AS permissions`,
     { username },
@@ -253,6 +318,7 @@ async function getUserAuthorization(username) {
   return {
     passwordHash: authorization.get('passwordHash'),
     passwordSalt: authorization.get('passwordSalt'),
+    disabled: authorization.get('disabled') === true,
     role: authorization.get('role'),
     permissions: authorization.get('permissions').filter(Boolean),
   }
@@ -275,6 +341,7 @@ app.post('/api/login', async (request, response) => {
 
   response.setHeader('Cache-Control', 'no-store')
   if (isLoginThrottled(loginKey)) {
+    auditLog('login_throttled', { username })
     response.setHeader('Retry-After', String(loginWindowMs / 1000))
     response.status(429).json({ error: 'Too many login attempts' })
     return
@@ -282,14 +349,23 @@ app.post('/api/login', async (request, response) => {
 
   if (typeof username !== 'string' || typeof password !== 'string') {
     recordFailedLogin(loginKey)
+    auditLog('login_failed', { username: typeof username === 'string' ? username : null })
     response.status(401).json({ error: 'Invalid username or password' })
     return
   }
 
   try {
+    if (isProductionDemoLogin(username)) {
+      recordFailedLogin(loginKey)
+      auditLog('login_rejected_seeded_account', { username })
+      response.status(401).json({ error: 'Invalid username or password' })
+      return
+    }
+
     const authorization = await getUserAuthorization(username)
     if (
       !authorization ||
+      authorization.disabled ||
       !passwordsMatch(
         password,
         authorization.passwordHash,
@@ -297,6 +373,7 @@ app.post('/api/login', async (request, response) => {
       )
     ) {
       recordFailedLogin(loginKey)
+      auditLog('login_failed', { username })
       response.status(401).json({ error: 'Invalid username or password' })
       return
     }
@@ -312,6 +389,7 @@ app.post('/api/login', async (request, response) => {
       Date.now() + sessionTtlMs,
     )
     setSessionCookie(response, sessionId)
+    auditLog('login_succeeded', { username, role: authorization.role })
     response.json({
       username,
       role: authorization.role,
@@ -397,17 +475,202 @@ app.get(
       const records = await runNeo4jQuery(
         `MATCH (user:USER)
          OPTIONAL MATCH (user)-[:HAS_ROLE]->(role:Role)
-         RETURN user.username AS username, collect(role.name) AS roles
+         RETURN user.username AS username, collect(role.name) AS roles,
+           coalesce(user.disabled, false) AS disabled
          ORDER BY user.username`,
       )
       response.json(
         records.map((record) => ({
           username: record.get('username'),
           roles: record.get('roles').filter(Boolean),
+          disabled: record.get('disabled') === true,
         })),
       )
     } catch (error) {
       console.error('Unable to query managed users:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
+
+app.post(
+  '/api/users/manage',
+  requireAuthentication,
+  requirePermission('users:manage'),
+  async (request, response) => {
+    const { username, password, role = 'user' } = request.body || {}
+    if (
+      !isValidUsername(username) ||
+      !isValidPassword(password) ||
+      !isValidRole(role)
+    ) {
+      response.status(400).json({
+        error:
+          'Username must be 3-64 characters, password must be at least 12 characters with upper/lowercase, a number, and a symbol, and role must be admin or user.',
+      })
+      return
+    }
+
+    const credentials = hashPassword(password)
+    try {
+      await runNeo4jTransaction(async (transaction) => {
+        const result = await transaction.run(
+          `MATCH (role:Role {name: $role})
+           OPTIONAL MATCH (existing:USER {username: $username})
+           WITH role, existing
+           WHERE existing IS NULL
+           CREATE (user:USER {
+             id: randomUUID(),
+             username: $username,
+             passwordHash: $passwordHash,
+             passwordSalt: $passwordSalt,
+             disabled: false,
+             createdAt: datetime()
+           })
+           CREATE (user)-[:HAS_ROLE]->(role)
+           RETURN user.username AS username`,
+          {
+            username,
+            role,
+            passwordHash: credentials.hash,
+            passwordSalt: credentials.salt,
+          },
+        )
+        if (result.records.length === 0) {
+          throw new UserManagementError(409, 'User already exists or role is invalid.')
+        }
+      })
+
+      auditLog('user_created', {
+        actor: request.session.username,
+        username,
+        role,
+      })
+      response.status(201).json({ username, role })
+    } catch (error) {
+      if (error instanceof UserManagementError) {
+        response.status(error.status).json({ error: error.message })
+        return
+      }
+
+      console.error('Unable to create managed user:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
+
+app.patch(
+  '/api/users/manage/:username',
+  requireAuthentication,
+  requirePermission('users:manage'),
+  async (request, response) => {
+    const username = request.params.username
+    const { password, role, disabled } = request.body || {}
+    if (
+      !isValidUsername(username) ||
+      (password !== undefined && !isValidPassword(password)) ||
+      (role !== undefined && !isValidRole(role)) ||
+      (disabled !== undefined && typeof disabled !== 'boolean') ||
+      (password === undefined && role === undefined && disabled === undefined)
+    ) {
+      response.status(400).json({ error: 'Invalid user update.' })
+      return
+    }
+
+    const credentials = password === undefined ? null : hashPassword(password)
+    try {
+      await runNeo4jTransaction(async (transaction) => {
+        const currentResult = await transaction.run(
+          `MATCH (user:USER {username: $username})
+           OPTIONAL MATCH (user)-[:HAS_ROLE]->(role:Role)
+           RETURN user.disabled AS disabled, collect(role.name) AS roles`,
+          { username },
+        )
+        const current = currentResult.records[0]
+        if (!current) {
+          throw new UserManagementError(404, 'User not found.')
+        }
+
+        const currentRoles = current.get('roles').filter(Boolean)
+        const isCurrentAdmin = currentRoles.includes('admin')
+        const isDemotingAdmin =
+          isCurrentAdmin && role !== undefined && role !== 'admin'
+        const isDisablingAdmin = isCurrentAdmin && disabled === true
+        if (isDemotingAdmin || isDisablingAdmin) {
+          const adminResult = await transaction.run(
+            `MATCH (admin:USER)-[:HAS_ROLE]->(:Role {name: 'admin'})
+             WHERE coalesce(admin.disabled, false) = false
+             RETURN count(admin) AS count`,
+          )
+          const adminCount = adminResult.records[0].get('count')
+          const activeAdminCount =
+            typeof adminCount === 'number' ? adminCount : adminCount.toNumber()
+          if (activeAdminCount <= 1) {
+            throw new UserManagementError(
+              409,
+              'The last active admin cannot be demoted or disabled.',
+            )
+          }
+        }
+
+        if (role !== undefined) {
+          const roleResult = await transaction.run(
+            'MATCH (role:Role {name: $role}) RETURN role',
+            { role },
+          )
+          if (roleResult.records.length === 0) {
+            throw new UserManagementError(400, 'Role does not exist.')
+          }
+          await transaction.run(
+            `MATCH (user:USER {username: $username})
+             OPTIONAL MATCH (user)-[old:HAS_ROLE]->()
+             DELETE old
+             WITH user
+             MATCH (role:Role {name: $role})
+             CREATE (user)-[:HAS_ROLE]->(role)`,
+            { username, role },
+          )
+        }
+
+        if (credentials) {
+          await transaction.run(
+            `MATCH (user:USER {username: $username})
+             SET user.passwordHash = $passwordHash,
+                 user.passwordSalt = $passwordSalt`,
+            {
+              username,
+              passwordHash: credentials.hash,
+              passwordSalt: credentials.salt,
+            },
+          )
+        }
+
+        if (disabled !== undefined) {
+          await transaction.run(
+            `MATCH (user:USER {username: $username})
+             SET user.disabled = $disabled`,
+            { username, disabled },
+          )
+        }
+
+      })
+
+      await sessionStore.destroyByUsername(username)
+      auditLog('user_updated', {
+        actor: request.session.username,
+        username,
+        changedPassword: credentials !== null,
+        changedRole: role !== undefined,
+        disabled: disabled === undefined ? undefined : disabled,
+      })
+      response.json({ username, role, disabled })
+    } catch (error) {
+      if (error instanceof UserManagementError) {
+        response.status(error.status).json({ error: error.message })
+        return
+      }
+
+      console.error('Unable to update managed user:', error)
       response.status(503).json({ error: 'Neo4j is unavailable' })
     }
   },
@@ -471,5 +734,6 @@ module.exports = {
   app,
   closeNeo4j,
   runNeo4jQuery,
+  runNeo4jTransaction,
   startServer,
 }

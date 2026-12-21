@@ -71,9 +71,23 @@ function getMigrationVariables(statement) {
   const username = process.env.MIGRATION_USERNAME
   const password = process.env.MIGRATION_PASSWORD
   const role = process.env.MIGRATION_ROLE
-  if (!username || !password || !role) {
+  const requiresRole = variables.includes('PROVISIONED_ROLE')
+  if (!username || !password || (requiresRole && !role)) {
     throw new Error(
-      'MIGRATION_USERNAME, MIGRATION_PASSWORD, and MIGRATION_ROLE are required for parameterized migrations.',
+      requiresRole
+        ? 'MIGRATION_USERNAME, MIGRATION_PASSWORD, and MIGRATION_ROLE are required for parameterized migrations.'
+        : 'MIGRATION_USERNAME and MIGRATION_PASSWORD are required for credential reset migrations.',
+    )
+  }
+  if (
+    password.length < 12 ||
+    !/[a-z]/.test(password) ||
+    !/[A-Z]/.test(password) ||
+    !/[0-9]/.test(password) ||
+    !/[^A-Za-z0-9]/.test(password)
+  ) {
+    throw new Error(
+      'MIGRATION_PASSWORD must be at least 12 characters and include lowercase, uppercase, a number, and a symbol.',
     )
   }
 
@@ -117,7 +131,15 @@ async function migrate() {
       }
 
       for (const statement of migration.statements.map(getMigrationVariables)) {
-        await session.run(statement)
+        const result = await session.run(statement)
+        if (
+          statement.includes('AS migrationTarget') &&
+          result.records.length === 0
+        ) {
+          throw new Error(
+            `${migration.filename} did not find the configured target user.`,
+          )
+        }
       }
 
       await session.run(
