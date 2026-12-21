@@ -252,23 +252,42 @@ function AccessControl() {
               {users.length === 0 ? (
                 <p className="text-sm text-slate-600">No users found.</p>
               ) : (
-                <ul className="space-y-3">
-                  {users.map((user) => (
-                    <li key={user.username} className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
-                      <span>
-                        <span className="block font-medium text-slate-950">{user.username}</span>
-                        <span className="text-sm text-slate-600">
-                          {user.disabled ? 'Disabled' : user.roles.length > 0 ? user.roles.join(', ') : 'No roles'}
-                        </span>
-                      </span>
-                      {canManageUsers && (
-                        <button type="button" onClick={() => startEditing(user)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">
-                          Edit
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <div className="max-h-96 overflow-auto rounded-2xl border border-slate-200">
+                  <table className="min-w-full text-left text-sm">
+                    <thead className="sticky top-0 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                      <tr>
+                        <th scope="col" className="px-5 py-3 font-semibold">Username</th>
+                        <th scope="col" className="px-5 py-3 font-semibold">Roles</th>
+                        <th scope="col" className="px-5 py-3 font-semibold">Status</th>
+                        {canManageUsers && (
+                          <th scope="col" className="px-5 py-3 font-semibold">Actions</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {users.map((user) => (
+                        <tr key={user.username} className="bg-white">
+                          <th scope="row" className="whitespace-nowrap px-5 py-4 font-medium text-slate-950">
+                            {user.username}
+                          </th>
+                          <td className="px-5 py-4 text-slate-600">
+                            {user.roles.length > 0 ? user.roles.join(', ') : 'No roles'}
+                          </td>
+                          <td className="px-5 py-4 text-slate-600">
+                            {user.disabled ? 'Disabled' : 'Active'}
+                          </td>
+                          {canManageUsers && (
+                            <td className="px-5 py-4">
+                              <button type="button" onClick={() => startEditing(user)} className="rounded-lg border border-slate-300 px-3 py-2 font-medium text-slate-700">
+                                Edit
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </section>
           </div>

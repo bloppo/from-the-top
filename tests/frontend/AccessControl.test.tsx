@@ -46,6 +46,9 @@ describe('Access Control', () => {
     expect(screen.getByText('users:read')).toBeInTheDocument()
     expect(screen.getByText('access-control:read')).toBeInTheDocument()
     expect(screen.getByText('demo')).toBeInTheDocument()
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Username' })).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create user' })).toBeInTheDocument()
   })
 
