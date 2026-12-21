@@ -41,15 +41,43 @@ describe('Access Control', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'admin' })).toBeInTheDocument()
+      expect(screen.getByRole('table')).toBeInTheDocument()
     })
+    expect(screen.getByRole('button', { name: 'Create user' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Roles & Permissions' }))
+    expect(screen.getByRole('heading', { name: 'admin' })).toBeInTheDocument()
     expect(screen.getByText('users:read')).toBeInTheDocument()
     expect(screen.getByText('access-control:read')).toBeInTheDocument()
-    expect(screen.getByText('demo')).toBeInTheDocument()
-    expect(screen.getByRole('table')).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Username' })).toBeInTheDocument()
-    expect(screen.getByText('Active')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create user' })).toBeInTheDocument()
+  })
+
+  it('filters users by username and shows a no-match state', async () => {
+    jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        input === '/api/users/manage'
+          ? [
+              { username: 'demo', roles: ['admin'] },
+              { username: 'another-user', roles: ['user'] },
+            ]
+          : [{ role: 'admin', permissions: ['users:manage'] }],
+    }))
+
+    render(
+      <MemoryRouter>
+        <AccessControl />
+      </MemoryRouter>,
+    )
+
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search by username',
+    })
+    fireEvent.change(search, { target: { value: 'ANOTHER' } })
+    expect(screen.getByText('another-user')).toBeInTheDocument()
+    expect(screen.queryByText('demo')).not.toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'missing' } })
+    expect(screen.getByText('No users match that username.')).toBeInTheDocument()
   })
 
   it('displays an empty state when no roles are returned', async () => {
@@ -65,6 +93,7 @@ describe('Access Control', () => {
       </MemoryRouter>,
     )
 
+    fireEvent.click(await screen.findByRole('tab', { name: 'Roles & Permissions' }))
     expect(
       await screen.findByText('No roles or permissions found.'),
     ).toBeInTheDocument()

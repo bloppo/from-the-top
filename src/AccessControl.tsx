@@ -21,6 +21,8 @@ type UserForm = {
   disabled: boolean
 }
 
+type AccessControlTab = 'users' | 'roles' | 'audit'
+
 const initialForm: UserForm = {
   username: '',
   password: '',
@@ -47,7 +49,12 @@ function AccessControl() {
   const [editingUsername, setEditingUsername] = useState<string | null>(null)
   const [mutationStatus, setMutationStatus] = useState<string | null>(null)
   const [mutationError, setMutationError] = useState<string | null>(null)
+  const [userSearch, setUserSearch] = useState('')
+  const [activeTab, setActiveTab] = useState<AccessControlTab>('users')
   const userFormRef = useRef<HTMLFormElement>(null)
+  const filteredUsers = users.filter((user) =>
+    user.username.toLowerCase().includes(userSearch.trim().toLowerCase()),
+  )
 
   async function loadData(signal?: AbortSignal) {
     const [rolesResponse, usersResponse] = await Promise.all([
@@ -164,7 +171,31 @@ function AccessControl() {
         )}
         {status === 'ready' && (
           <div className="mt-8 space-y-10">
-            {canManageUsers && (
+            <div role="tablist" aria-label="Access Control sections" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+              {[
+                ['users', 'Users'],
+                ['roles', 'Roles & Permissions'],
+                ['audit', 'Audit Log'],
+              ].map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  id={`${tab}-tab`}
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  onClick={() => setActiveTab(tab as AccessControlTab)}
+                  className={`rounded-lg px-3 py-2 text-sm font-medium ${
+                    activeTab === tab
+                      ? 'bg-slate-950 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === 'users' && canManageUsers && (
               <section aria-labelledby="manage-user-heading" className="space-y-4">
                 <h2 id="manage-user-heading" className="text-2xl font-semibold text-slate-950">
                   {editingUsername ? `Edit ${editingUsername}` : 'Provision user'}
@@ -232,7 +263,8 @@ function AccessControl() {
               </section>
             )}
 
-            <section aria-labelledby="roles-heading" className="space-y-4">
+            {activeTab === 'roles' && (
+              <section role="tabpanel" aria-labelledby="roles-tab" className="space-y-4">
               <h2 id="roles-heading" className="text-2xl font-semibold text-slate-950">
                 Roles and permissions
               </h2>
@@ -245,12 +277,26 @@ function AccessControl() {
                   </ul>
                 </section>
               ))}
-            </section>
+              </section>
+            )}
 
-            <section aria-labelledby="users-heading" className="space-y-4">
+            {activeTab === 'users' && (
+              <section role="tabpanel" aria-labelledby="users-tab" className="space-y-4">
               <h2 id="users-heading" className="text-2xl font-semibold text-slate-950">Users</h2>
+              <label className="grid max-w-md gap-1 text-sm text-slate-600">
+                Search by username
+                <input
+                  type="search"
+                  placeholder="Search users"
+                  value={userSearch}
+                  onChange={(event) => setUserSearch(event.target.value)}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
+                />
+              </label>
               {users.length === 0 ? (
                 <p className="text-sm text-slate-600">No users found.</p>
+              ) : filteredUsers.length === 0 ? (
+                <p className="text-sm text-slate-600">No users match that username.</p>
               ) : (
                 <div className="max-h-96 overflow-auto rounded-2xl border border-slate-200">
                   <table className="min-w-full text-left text-sm">
@@ -265,7 +311,7 @@ function AccessControl() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {users.map((user) => (
+                      {filteredUsers.map((user) => (
                         <tr key={user.username} className="bg-white">
                           <th scope="row" className="whitespace-nowrap px-5 py-4 font-medium text-slate-950">
                             {user.username}
@@ -289,7 +335,19 @@ function AccessControl() {
                   </table>
                 </div>
               )}
-            </section>
+              </section>
+            )}
+
+            {activeTab === 'audit' && (
+              <section role="tabpanel" aria-labelledby="audit-tab" className="space-y-4">
+                <h2 id="audit-heading" className="text-2xl font-semibold text-slate-950">
+                  Audit log
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Authentication and user-management events are currently available in the backend structured logs, but are not yet queryable in this page.
+                </p>
+              </section>
+            )}
           </div>
         )}
       </section>
