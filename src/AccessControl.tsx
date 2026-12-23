@@ -33,8 +33,6 @@ type UserForm = {
 
 type AccessControlTab = 'users' | 'roles' | 'audit'
 
-const pageSize = 10
-
 const initialForm: UserForm = {
   username: '',
   password: '',
@@ -77,16 +75,11 @@ function AccessControl() {
   const opener = useRef<HTMLButtonElement>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [page, setPage] = useState(1)
   const filteredUsers = users.filter((user) =>
     (!activeUsersOnly || user.disabled !== true) &&
     user.username.toLowerCase().includes(userSearch.trim().toLowerCase()),
   )
 
-  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize))
-  const currentPage = Math.min(page, pageCount)
-  const offset = (currentPage - 1) * pageSize
-  const visibleUsers = filteredUsers.slice(offset, offset + pageSize)
   const roleOptions = new Set(['user', 'admin', ...roles.map(({ role }) => role), form.role])
 
   async function loadData(signal?: AbortSignal) {
@@ -339,7 +332,16 @@ function AccessControl() {
   }
 
   return (
-    <>
+    <div className={activeTab === 'users' ? 'flex h-full flex-col' : undefined}>
+      {activeTab === 'users' && (
+        <style>{`
+          @media (width < 64rem) {
+            /* The stacked navigation shares the viewport with the user list. */
+            div:has(> main #users-tab) { height: 100dvh; }
+            main:has(#users-tab) { min-height: 0; padding: 1rem; }
+          }
+        `}</style>
+      )}
       <PageHeading title="Access Control" description="Manage user accounts, roles and permissions.">
         {status === 'ready' && activeTab === 'users' && canManageUsers && (
           <button
@@ -375,8 +377,8 @@ function AccessControl() {
         </p>
       )}
       {status === 'ready' && (
-        <div className="mt-7 space-y-6">
-          <div role="tablist" aria-label="Access Control sections" className="flex gap-2 overflow-x-auto rounded-lg bg-slate-100 p-1">
+        <div className={activeTab === 'users' ? 'mt-3 flex min-h-0 flex-1 flex-col gap-3 lg:mt-7 lg:gap-6' : 'mt-7 space-y-6'}>
+          <div role="tablist" aria-label="Access Control sections" className="flex shrink-0 gap-2 overflow-x-auto rounded-lg bg-slate-100 p-1">
             {[
               ['users', 'Users'],
               ['roles', 'Roles & Permissions'],
@@ -540,7 +542,7 @@ function AccessControl() {
             {roles.length === 0 && <p className="text-sm text-slate-600">No roles or permissions found.</p>}
             {roles.map(({ role, permissions: rolePermissions }) => (
               <section key={role} className="rounded-2xl border border-slate-200 p-5">
-                <div className="flex items-center justify-between gap-4">
+                <div className={`flex items-center ${role === 'admin' ? 'gap-2' : 'justify-between gap-4'}`}>
                   <h3 className="text-lg font-semibold text-slate-950">{role}</h3>
                   {canManageAccess && (
                     <span className="flex gap-2">
@@ -564,7 +566,7 @@ function AccessControl() {
           )}
 
           {activeTab === 'users' && (
-            <section role="tabpanel" aria-labelledby="users-tab" className="page-card space-y-4">
+            <section role="tabpanel" aria-labelledby="users-tab" className="page-card flex min-h-0 flex-1 flex-col gap-3 max-lg:p-3 lg:gap-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 id="users-heading" className="text-xl font-semibold">Users</h2>
@@ -574,21 +576,21 @@ function AccessControl() {
             </div>
             {mutationStatus && <p role="status" className="text-sm text-green-700">{mutationStatus}</p>}
             <div className="flex flex-wrap items-center gap-4">
-              <label className="grid min-w-0 grow basis-64 text-sm sm:max-w-[79%]">
+              <label className="grid min-w-0 grow basis-64 text-sm sm:max-w-1/4">
                 <span className="sr-only">Search by username</span>
                 <input
                   type="search"
                   placeholder="Search by username"
                   value={userSearch}
-                  onChange={(event) => { setUserSearch(event.target.value); setPage(1) }}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
+                  onChange={(event) => setUserSearch(event.target.value)}
+                  className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
                 />
               </label>
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input
                   type="checkbox"
                   checked={activeUsersOnly}
-                  onChange={(event) => { setActiveUsersOnly(event.target.checked); setPage(1) }}
+                  onChange={(event) => setActiveUsersOnly(event.target.checked)}
                 />
                 Active users only
               </label>
@@ -602,9 +604,9 @@ function AccessControl() {
                   : 'No users match the current filters.'}
               </p>
             ) : (
-              <div className="min-h-[360px] overflow-auto rounded-lg border border-slate-200">
+              <div className="min-h-28 overflow-auto rounded-lg border border-slate-200">
                 <table className="min-w-full text-left text-sm">
-                  <thead className="bg-slate-100 text-sm text-slate-600">
+                  <thead className="sticky top-0 bg-slate-100 text-sm text-slate-600">
                     <tr>
                       <th scope="col" className="w-[30%] px-4 py-3 font-semibold">Username</th>
                       <th scope="col" className="w-[25%] px-4 py-3 font-semibold">Roles</th>
@@ -615,22 +617,22 @@ function AccessControl() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {visibleUsers.map((user) => (
-                      <tr key={user.username} className="bg-white">
-                        <th scope="row" className="whitespace-nowrap px-4 py-4 font-medium text-slate-950">
+                    {filteredUsers.map((user) => (
+                      <tr key={user.username} className="odd:bg-blue-50 even:bg-blue-100">
+                        <th scope="row" className="whitespace-nowrap px-4 py-2 font-medium text-slate-950">
                           {user.username}
                         </th>
-                        <td className="px-4 py-4 text-slate-600">
+                        <td className="px-4 py-2 text-slate-600">
                           {user.roles.length > 0 ? user.roles.join(', ') : 'No roles'}
                         </td>
-                        <td className="px-4 py-4 text-slate-600">
+                        <td className="px-4 py-2 text-slate-600">
                           <span className={`rounded-full px-3 py-1.5 text-xs font-medium ${user.disabled ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-800'}`}>
                             {user.disabled ? 'Inactive' : 'Active'}
                           </span>
                         </td>
                         {canManageUsers && (
-                          <td className="px-4 py-4">
-                            <button type="button" onClick={(event) => { opener.current = event.currentTarget; startEditing(user) }} className="rounded-lg border border-slate-200 px-4 py-2 font-medium hover:bg-slate-50">
+                          <td className="px-4 py-2">
+                            <button type="button" onClick={(event) => { opener.current = event.currentTarget; startEditing(user) }} className="rounded-lg border border-slate-200 bg-blue-200 px-4 py-2 font-medium hover:bg-blue-300">
                               Manage
                             </button>
                           </td>
@@ -641,18 +643,6 @@ function AccessControl() {
                 </table>
               </div>
             )}
-            <footer className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-              <span>Showing {visibleUsers.length} of {filteredUsers.length} users</span>
-              <div className="flex items-center gap-3">
-                {pageCount > 1 && (
-                  <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button>
-                )}
-                <span aria-live="polite">Page {currentPage} of {pageCount}</span>
-                {pageCount > 1 && (
-                  <button type="button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button>
-                )}
-              </div>
-            </footer>
             </section>
           )}
 
@@ -683,7 +673,7 @@ function AccessControl() {
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {auditEvents.map((event) => (
-                        <tr key={event.id}>
+                        <tr key={event.id} className="odd:bg-blue-50 even:bg-blue-100">
                           <td className="px-5 py-4 font-medium text-slate-950">{event.event_type}</td>
                           <td className="px-5 py-4 text-slate-600">{event.actor_username || 'System'}</td>
                           <td className="px-5 py-4 text-slate-600">{event.target_username || '-'}</td>
@@ -700,7 +690,7 @@ function AccessControl() {
           )}
         </div>
       )}
-    </>
+    </div>
   )
 }
 

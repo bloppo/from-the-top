@@ -30,7 +30,7 @@ function PageHeader() {
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
-          className="bg-blue-100 py-2 text-xs text-blue-800 hover:text-blue-950"
+          className="rounded-md bg-blue-100 px-2 py-2 text-xs text-blue-800 hover:text-blue-950"
         >
           {collapsed ? 'Expand' : 'Collapse'}
         </button>
@@ -45,7 +45,8 @@ function PageHeader() {
             aria-current={matchPath(path, pathname) ? 'page' : undefined}
             className="flex h-[42px] items-center rounded-md px-3 text-sm text-slate-600 hover:bg-slate-50 aria-[current=page]:bg-slate-100 aria-[current=page]:font-semibold aria-[current=page]:text-slate-900"
           >
-            {collapsed ? <Icon size={18} /> : label}
+            <Icon size={18} aria-hidden="true" className="shrink-0" />
+            {!collapsed && <span className="ml-3">{label}</span>}
           </Link>
         ))}
       </nav>
@@ -55,7 +56,8 @@ function PageHeader() {
         onClick={() => void logout()}
         className="mt-3 flex h-9 items-center justify-center rounded-md border border-slate-200 text-sm font-medium hover:bg-slate-50 lg:mt-auto"
       >
-        {collapsed ? <LogOut size={18} /> : 'Log out'}
+        <LogOut size={18} aria-hidden="true" className="shrink-0" />
+        {!collapsed && <span className="ml-3">Log out</span>}
       </button>
     </aside>
   )

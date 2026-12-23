@@ -285,14 +285,14 @@ describe('Access Control', () => {
     }))
   })
 
-  it('paginates and resets to the first page on search', async () => {
+  it('lists all users together and filters the entire list on search', async () => {
     const user = userEvent.setup()
     renderUsers(11)
-    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    expect(await screen.findAllByRole('rowheader')).toHaveLength(11)
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
     expect(screen.getByText('demo10')).toBeVisible()
-    expect(screen.queryByText('demo0')).toBeNull()
     await user.type(screen.getByRole('searchbox'), 'demo0')
     expect(screen.getByText('demo0')).toBeVisible()
-    expect(screen.getByText('Page 1 of 1')).toBeVisible()
+    expect(screen.getAllByRole('rowheader')).toHaveLength(1)
   })
 })
