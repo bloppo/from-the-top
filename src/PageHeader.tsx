@@ -28,11 +28,52 @@ const pages = [
   { path: '/access-control', label: 'Access Control', icon: ShieldCheck },
 ] as const
 
-function PageHeader() {
+function PageHeader({ fullWidth = false }: { fullWidth?: boolean } = {}) {
   const { logout } = useAuth()
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useState(false)
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
+
+  if (fullWidth) {
+    return (
+      <aside className={`flex shrink-0 flex-col border-slate-200 bg-white p-4 max-lg:border-b lg:border-r ${collapsed ? 'lg:w-20' : 'lg:w-56'}`}>
+        <div className="flex items-center justify-between lg:h-12">
+          {!collapsed && <span className="text-lg font-semibold">from-the-top</span>}
+          <button
+            type="button"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed(!collapsed)}
+            className="py-2 text-xs text-slate-600 hover:text-slate-950"
+          >
+            {collapsed ? 'Expand' : 'Collapse'}
+          </button>
+        </div>
+        <nav aria-label="Main navigation" className="mt-2 flex flex-wrap gap-2 lg:flex-col">
+          {pages.map(({ path, label, icon: Icon }) => (
+            <Link
+              key={path}
+              to={path}
+              title={label}
+              aria-label={label}
+              aria-current={matchPath(path, pathname) ? 'page' : undefined}
+              className="flex h-[42px] items-center rounded-md px-3 text-sm text-slate-600 hover:bg-slate-50 aria-[current=page]:bg-slate-100 aria-[current=page]:font-semibold aria-[current=page]:text-slate-900"
+            >
+              {collapsed ? <Icon size={18} /> : label}
+            </Link>
+          ))}
+        </nav>
+        <button
+          type="button"
+          aria-label="Log out"
+          onClick={() => void logout()}
+          className="mt-3 flex h-9 items-center justify-center rounded-md border border-slate-200 text-sm font-medium hover:bg-slate-50 lg:mt-auto"
+        >
+          {collapsed ? <LogOut size={18} /> : 'Log out'}
+        </button>
+      </aside>
+    )
+  }
 
   return (
     <Sidebar

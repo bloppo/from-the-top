@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { within, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import AccessControl from '../../src/AccessControl'
 
@@ -82,7 +83,7 @@ describe('Access Control', () => {
     expect(screen.getByText('No users match the current filters.')).toBeInTheDocument()
   })
 
-  it('shows active users by default and all users when unchecked', async () => {
+  it('shows all users by default and filters out disabled accounts when checked', async () => {
     jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
       ok: true,
       status: 200,
@@ -102,9 +103,9 @@ describe('Access Control', () => {
     )
 
     expect(await screen.findByText('active-user')).toBeInTheDocument()
-    expect(screen.queryByText('disabled-user')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Active users only' }))
     expect(screen.getByText('disabled-user')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Active users only' }))
+    expect(screen.queryByText('disabled-user')).not.toBeInTheDocument()
   })
 
   it('loads audit events when the audit tab is selected', async () => {
@@ -158,35 +159,110 @@ describe('Access Control', () => {
     ).toBeInTheDocument()
   })
 
-  it('scrolls the management form into view when editing a user', async () => {
-    const scrollIntoView = jest.fn()
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
-      configurable: true,
-      value: scrollIntoView,
-    })
-    jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+  function renderUsers(count = 1) {
+    const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
       ok: true,
       status: 200,
-      json: async () =>
-        input === '/api/users/manage'
-          ? [{ username: 'demo', roles: ['admin'] }]
-          : [{ role: 'admin', permissions: ['users:manage'] }],
+      json: async () => input === '/api/users/manage'
+        ? Array.from({ length: count }, (_, i) => ({ username: `demo${i}`, roles: ['editor'] }))
+        : [{ role: 'editor', permissions: ['users:read'] }],
     }))
+    render(<MemoryRouter><AccessControl /></MemoryRouter>)
+    return fetchMock
+  }
 
-    render(
-      <MemoryRouter>
-        <AccessControl />
-      </MemoryRouter>,
-    )
+  async function openRoles() {
+    const user = userEvent.setup()
+    const fetchMock = renderUsers()
+    await user.click(await screen.findByRole('tab', { name: 'Roles & Permissions' }))
+    return { user, fetchMock }
+  }
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  it('creates a role with trimmed permissions and restores focus', async () => {
+    const { user, fetchMock } = await openRoles()
+    const create = screen.getByRole('button', { name: 'Create role' })
+    expect(screen.queryByLabelText('Role name')).toBeNull()
+    await user.click(create)
+    const dialog = within(screen.getByRole('dialog', { name: 'Create role' }))
+    await user.type(dialog.getByLabelText('Role name'), 'report-reader')
+    await user.type(dialog.getByLabelText(/Permissions/), 'reports:read, users:read')
+    await user.click(dialog.getByRole('button', { name: 'Create role' }))
+    await waitFor(() => expect(create).toHaveFocus())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledWith('/api/access-control/roles', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ role: 'report-reader', permissions: ['reports:read', 'users:read'] }),
+    }))
+  })
 
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      behavior: 'smooth',
-      block: 'start',
-    })
+  it('keeps a failed role submission in the dialog and clears it on cancel', async () => {
+    const { user, fetchMock } = await openRoles()
+    const create = screen.getByRole('button', { name: 'Create role' })
+    await user.click(create)
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Role name'), 'editor')
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: 'Role exists.' }) })
+    await user.click(dialog.getByRole('button', { name: 'Create role' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Role exists.')
+    expect(dialog.getByLabelText('Role name')).toHaveValue('editor')
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await user.click(create)
+    expect(screen.getByLabelText('Role name')).toHaveValue('')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('edits existing permissions without renaming the role', async () => {
+    const { user, fetchMock } = await openRoles()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit editor' }))
+    expect(dialog.queryByLabelText('Role name')).toBeNull()
+    const field = dialog.getByLabelText(/Permissions/)
+    expect(field).toHaveValue('users:read')
+    await user.type(field, ', reports:read')
+    await user.click(dialog.getByRole('button', { name: 'Save role' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(fetchMock).toHaveBeenCalledWith('/api/access-control/roles/editor', expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ permissions: ['users:read', 'reports:read'] }),
+    }))
+  })
+
+  it('opens Manage with the current role and returns focus on cancel', async () => {
+    const user = userEvent.setup()
+    renderUsers()
+    const manage = await screen.findByRole('button', { name: 'Manage' })
+    await user.click(manage)
+    expect(screen.getByRole('dialog', { name: 'Edit demo0' })).toBeVisible()
+    expect(screen.getByRole('combobox')).toHaveValue('editor')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(manage).toHaveFocus()
+  })
+
+  it('creates a user and closes the dialog', async () => {
+    const user = userEvent.setup()
+    const fetchMock = renderUsers()
+    await user.click(await screen.findByRole('button', { name: 'Create user' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Username'), 'newuser')
+    await user.type(dialog.getByLabelText('Password'), 'Example12345!')
+    await user.click(dialog.getByRole('button', { name: 'Create user' }))
+    expect(await screen.findByText('User created.')).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/manage', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ username: 'newuser', password: 'Example12345!', role: 'user' }),
+    }))
+  })
+
+  it('paginates and resets to the first page on search', async () => {
+    const user = userEvent.setup()
+    renderUsers(11)
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    expect(screen.getByText('demo10')).toBeVisible()
+    expect(screen.queryByText('demo0')).toBeNull()
+    await user.type(screen.getByRole('searchbox'), 'demo0')
+    expect(screen.getByText('demo0')).toBeVisible()
+    expect(screen.getByText('Page 1 of 1')).toBeVisible()
   })
 })
