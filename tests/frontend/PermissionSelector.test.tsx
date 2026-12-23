@@ -1,0 +1,64 @@
+import { useState } from 'react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import PermissionSelector from '../../src/PermissionSelector'
+import { requiredAdminPermissions, standardPermissions } from '../../src/permissions'
+
+function Selector({
+  role = 'editor', original = [], actorRole = 'admin', grants = [],
+}: { role?: string; original?: string[]; actorRole?: string; grants?: string[] }) {
+  const [selected, setSelected] = useState(original)
+  return (
+    <PermissionSelector
+      role={role}
+      original={original}
+      selected={selected}
+      onChange={setSelected}
+      actorRole={actorRole}
+      grants={grants}
+    />
+  )
+}
+
+it('matches the server catalog and required admin grants', () => {
+  const backend = jest.requireActual('../../backend/permissions')
+  expect(standardPermissions).toEqual(backend.standardPermissions)
+  expect(requiredAdminPermissions).toEqual(backend.requiredAdminPermissions)
+})
+
+it('keeps mandatory administrator permissions selected during bulk changes', async () => {
+  const user = userEvent.setup()
+  render(<Selector role="admin" original={requiredAdminPermissions} />)
+  expect(screen.getAllByRole('checkbox')).toHaveLength(12)
+  await user.click(screen.getByRole('button', { name: 'Select all' }))
+  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(12)
+  await user.click(screen.getByRole('button', { name: 'Clear all' }))
+  const checked = screen.getAllByRole('checkbox', { checked: true })
+  expect(checked).toHaveLength(9)
+  checked.forEach((box) => expect(box).toBeDisabled())
+  expect(screen.getByRole('checkbox', { name: 'Home' })).toBeEnabled()
+})
+
+it('restricts direct and bulk selection to delegated grants', async () => {
+  const user = userEvent.setup()
+  render(<Selector actorRole="operator" grants={['roles:manage', 'roles:read']} />)
+  const reset = screen.getByRole('checkbox', { name: 'Reset passwords' })
+  expect(reset).toBeDisabled()
+  await user.click(reset)
+  await user.click(screen.getByRole('button', { name: 'Select all' }))
+  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2)
+  expect(screen.getByRole('checkbox', { name: 'Manage roles' })).toBeChecked()
+  expect(reset).not.toBeChecked()
+})
+
+it('preserves custom grants and permits undoing removal before saving', async () => {
+  const user = userEvent.setup()
+  render(<Selector original={['reports:read']} />)
+  const custom = screen.getByRole('checkbox', { name: 'reports:read' })
+  await user.click(screen.getByRole('checkbox', { name: 'Home' }))
+  expect(custom).toBeChecked()
+  await user.click(custom)
+  expect(custom).not.toBeChecked()
+  await user.click(custom)
+  expect(custom).toBeChecked()
+})

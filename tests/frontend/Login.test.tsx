@@ -3,6 +3,12 @@ import { MemoryRouter } from 'react-router'
 import AuthProvider from '../../src/AuthProvider'
 import Login from '../../src/Login'
 
+const mockNavigate = jest.fn()
+jest.mock('react-router', () => ({
+  ...jest.requireActual('react-router'),
+  useNavigate: () => mockNavigate,
+}))
+
 function renderLogin() {
   return render(
     <MemoryRouter>
@@ -23,6 +29,7 @@ describe('Login', () => {
   }
 
   afterEach(() => {
+    jest.clearAllMocks()
     jest.restoreAllMocks()
   })
 
@@ -37,18 +44,20 @@ describe('Login', () => {
     )
   })
 
-  it('submits credentials to the backend', async () => {
+  it('uses fresh login permissions even when the initial session check is pending', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')
-      .mockImplementation(async (input) => {
+      .mockImplementation(async (input, options) => {
         if (input === '/api/session') {
-          return response(401)
+          return new Promise<never>((_, reject) => {
+            options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+          })
         }
 
         return response(200, {
           username: 'demo',
-          role: 'admin',
-          permissions: ['users:read', 'access-control:read'],
+          role: 'reviewer',
+          permissions: ['audit:read'],
         })
       })
 
@@ -62,6 +71,8 @@ describe('Login', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Login' }))
 
     await waitFor(() => {
+      expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+      expect(mockNavigate).toHaveBeenCalledWith('/access-control', { replace: true })
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/login',
         expect.objectContaining({

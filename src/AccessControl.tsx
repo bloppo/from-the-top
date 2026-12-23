@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './components/ui/dialog'
 import { PageHeading } from './PageShell'
+import PermissionSelector from './PermissionSelector'
+import { requiredAdminPermissions } from './permissions'
 import { useAuth } from './auth'
 
 type RolePermissions = {
@@ -79,7 +81,7 @@ function AccessControl() {
   const [savingRole, setSavingRole] = useState(false)
   const [editingRole, setEditingRole] = useState<string | null>(null)
   const [roleName, setRoleName] = useState('')
-  const [rolePermissions, setRolePermissions] = useState('')
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
   const [roleMutationError, setRoleMutationError] = useState<string | null>(null)
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([])
   const [auditStatus, setAuditStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -190,7 +192,8 @@ function AccessControl() {
     setRoleDialogOpen(true)
     setEditingRole(role?.role ?? null)
     setRoleName(role?.role ?? '')
-    setRolePermissions(role?.permissions.join(', ') ?? '')
+    const required = role?.role === 'admin' ? requiredAdminPermissions : []
+    setSelectedPermissions([...new Set([...(role?.permissions ?? []), ...required])])
     setRoleMutationError(null)
   }
 
@@ -198,7 +201,7 @@ function AccessControl() {
     setRoleDialogOpen(false)
     setEditingRole(null)
     setRoleName('')
-    setRolePermissions('')
+    setSelectedPermissions([])
     setRoleMutationError(null)
   }
 
@@ -212,10 +215,6 @@ function AccessControl() {
     event.preventDefault()
     setRoleMutationError(null)
     setSavingRole(true)
-    const permissionsList = rolePermissions
-      .split(',')
-      .map((permission) => permission.trim())
-      .filter(Boolean)
     const isEditing = editingRole !== null
 
     try {
@@ -229,7 +228,7 @@ function AccessControl() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...(isEditing ? {} : { role: roleName }),
-            permissions: permissionsList,
+            permissions: selectedPermissions,
           }),
         },
       )
@@ -329,9 +328,10 @@ function AccessControl() {
     }
   }
 
+  const dialogClassName = 'max-h-[90dvh] max-w-[480px]! gap-5! overflow-y-auto border-slate-200! bg-white! text-slate-900! shadow-[0_12px_32px_#0f17292e]!'
   const dialogProps = {
     overlayClassName: 'bg-slate-900/[0.36]!',
-    className: 'max-h-[90dvh] max-w-[480px]! gap-5! overflow-y-auto border-slate-200! bg-white! text-slate-900! shadow-[0_12px_32px_#0f17292e]!',
+    className: dialogClassName,
     onCloseAutoFocus(event: Event) {
       event.preventDefault()
       opener.current?.focus()
@@ -517,7 +517,10 @@ function AccessControl() {
               <Dialog open={roleDialogOpen} onOpenChange={(open) => {
                 if (!open && !savingRole) resetRoleForm()
               }}>
-                <DialogContent {...dialogProps}>
+                <DialogContent
+                  {...dialogProps}
+                  className={`${dialogClassName} grid-rows-[auto_minmax(0,1fr)]`}
+                >
                   <div>
                     <DialogTitle className="break-words text-2xl! leading-8!">
                       {editingRole ? `Edit ${editingRole}` : 'Create role'}
@@ -526,31 +529,34 @@ function AccessControl() {
                       {editingRole ? 'Update permissions for this role.' : 'Name the role and assign its permissions.'}
                     </DialogDescription>
                   </div>
-                  <form onSubmit={submitRole} className="grid gap-[21px]">
-                    {!editingRole && (
-                      <label className="grid gap-1 text-sm font-medium">
-                        Role name
-                        <input
+                  <form onSubmit={submitRole} className="flex min-h-0 min-w-0 flex-col gap-4">
+                    <div className="-mx-1 space-y-5 overflow-y-auto px-1 py-1">
+                      {!editingRole && (
+                        <label className="grid gap-1 text-sm font-medium">
+                          Role name
+                          <input
+                            disabled={savingRole}
                           required
-                          minLength={2}
-                          maxLength={64}
-                          pattern="[a-z][a-z0-9._\-]*"
-                          placeholder="Enter role name"
-                          value={roleName}
-                          onChange={(event) => setRoleName(event.target.value)}
-                          className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
-                        />
-                      </label>
-                    )}
-                    <label className="grid gap-1 text-sm font-medium">
-                      Permissions (comma separated)
-                      <input
-                        placeholder="users:read, audit:read"
-                        value={rolePermissions}
-                        onChange={(event) => setRolePermissions(event.target.value)}
-                        className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
+                            minLength={2}
+                            maxLength={64}
+                            pattern="[a-z][a-z0-9._\-]*"
+                            placeholder="Enter role name"
+                            value={roleName}
+                            onChange={(event) => setRoleName(event.target.value)}
+                            className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
+                          />
+                        </label>
+                      )}
+                      <PermissionSelector
+                        role={editingRole}
+                        original={roles.find((item) => item.role === editingRole)?.permissions ?? []}
+                        selected={selectedPermissions}
+                        onChange={setSelectedPermissions}
+                        actorRole={currentRole}
+                        grants={permissions}
+                        disabled={savingRole}
                       />
-                    </label>
+                    </div>
                     {roleMutationError && <p role="alert" className="text-sm text-red-700">{roleMutationError}</p>}
                     <div className="flex justify-end gap-3 text-sm font-medium">
                       <button type="button" disabled={savingRole} onClick={resetRoleForm} className="rounded-md border border-slate-200 px-4 py-2 hover:bg-slate-50 sm:px-6">
@@ -568,7 +574,7 @@ function AccessControl() {
             {roles.length === 0 && <p className="text-sm text-slate-600">No roles or permissions found.</p>}
             {roles.map(({ role, permissions: rolePermissions }) => (
               <section key={role} className="rounded-2xl border border-slate-200 p-5">
-                <div className={`flex items-center ${role === 'admin' ? 'gap-2' : 'justify-between gap-4'}`}>
+                <div className="flex items-center gap-3">
                   <h3 className="text-lg font-semibold text-slate-950">{role}</h3>
                   {canManageAccess && withinScope(role) && (
                     <span className="flex gap-2">

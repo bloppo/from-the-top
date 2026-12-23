@@ -1,0 +1,82 @@
+import { Box, FileText, Home, ShieldCheck } from 'lucide-react'
+import { matchPath } from 'react-router'
+
+export const pages = [
+  { path: '/', label: 'Home', icon: Home, anyOf: ['home:read'] },
+  { path: '/page2', label: 'Page 2', icon: FileText, anyOf: ['page2:read'] },
+  { path: '/page3', label: 'Page 3', icon: Box, anyOf: ['page3:read'] },
+  {
+    path: '/access-control',
+    label: 'Access Control',
+    icon: ShieldCheck,
+    anyOf: ['users:read', 'roles:read', 'audit:read'],
+  },
+] as const
+
+export type Page = (typeof pages)[number]
+
+export function canAccess(page: Page, permissions: string[]) {
+  return page.anyOf.some((grant) => permissions.includes(grant))
+}
+
+export function firstPage(permissions: string[]) {
+  return pages.find((page) => canAccess(page, permissions))
+}
+
+export function loginDestination(from: unknown, permissions: string[]) {
+  if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.includes('\\')) {
+    const [path] = from.split(/[?#]/)
+    const page = pages.find((entry) => matchPath(entry.path, path))
+    if (path === '/starter' || (page && canAccess(page, permissions))) return from
+  }
+  // With no page grants, Home displays the access-denied view with logout available.
+  return firstPage(permissions)?.path ?? '/'
+}
+
+type PermissionGroup = {
+  title: string
+  requiredForAdmin: boolean
+  options: [string, string][]
+}
+
+export const permissionGroups: PermissionGroup[] = [
+  {
+    title: 'Page Access',
+    requiredForAdmin: false,
+    options: [
+      ['home:read', 'Home'],
+      ['page2:read', 'Page 2'],
+      ['page3:read', 'Page 3'],
+    ],
+  },
+  {
+    title: 'User Management',
+    requiredForAdmin: true,
+    options: [
+      ['users:read', 'View users'],
+      ['users:create', 'Create users'],
+      ['users:update', 'Edit users'],
+      ['users:disable', 'Enable or disable users'],
+      ['users:reset-password', 'Reset passwords'],
+      ['users:assign-role', 'Assign roles'],
+    ],
+  },
+  {
+    title: 'Role Management',
+    requiredForAdmin: true,
+    options: [
+      ['roles:read', 'View roles'],
+      ['roles:manage', 'Manage roles'],
+    ],
+  },
+  {
+    title: 'Audit',
+    requiredForAdmin: true,
+    options: [['audit:read', 'View audit logs']],
+  },
+]
+
+export const standardPermissions = permissionGroups.flatMap((group) => group.options.map(([key]) => key))
+export const requiredAdminPermissions = permissionGroups
+  .filter((group) => group.requiredForAdmin)
+  .flatMap((group) => group.options.map(([key]) => key))

@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 
 export type AuthContextValue = {
   authenticated: boolean
-  role: 'admin' | 'user' | null
+  role: string | null
   permissions: string[]
   loading: boolean
   storageError: string | null

@@ -188,14 +188,15 @@ describe('Access Control', () => {
     return { user, fetchMock }
   }
 
-  it('creates a role with trimmed permissions and restores focus', async () => {
+  it('creates a role with selected permissions and restores focus', async () => {
     const { user, fetchMock } = await openRoles()
     const create = screen.getByRole('button', { name: 'Create role' })
     expect(screen.queryByLabelText('Role name')).toBeNull()
     await user.click(create)
     const dialog = within(screen.getByRole('dialog', { name: 'Create role' }))
     await user.type(dialog.getByLabelText('Role name'), 'report-reader')
-    await user.type(dialog.getByLabelText(/Permissions/), 'page2:read, users:read')
+    await user.click(dialog.getByRole('checkbox', { name: 'Page 2' }))
+    await user.click(dialog.getByRole('checkbox', { name: 'View users' }))
     await user.click(dialog.getByRole('button', { name: 'Create role' }))
     await waitFor(() => expect(create).toHaveFocus())
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -211,13 +212,16 @@ describe('Access Control', () => {
     await user.click(create)
     const dialog = within(screen.getByRole('dialog'))
     await user.type(dialog.getByLabelText('Role name'), 'editor')
+    await user.click(dialog.getByRole('checkbox', { name: 'View roles' }))
     fetchMock.mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: 'Role exists.' }) })
     await user.click(dialog.getByRole('button', { name: 'Create role' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('Role exists.')
     expect(dialog.getByLabelText('Role name')).toHaveValue('editor')
+    expect(dialog.getByRole('checkbox', { name: 'View roles' })).toBeChecked()
     await user.click(dialog.getByRole('button', { name: 'Cancel' }))
     await user.click(create)
     expect(screen.getByLabelText('Role name')).toHaveValue('')
+    expect(screen.getByRole('checkbox', { name: 'View roles' })).not.toBeChecked()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -232,7 +236,8 @@ describe('Access Control', () => {
     render(<MemoryRouter><AccessControl /></MemoryRouter>)
     await user.click(await screen.findByRole('tab', { name: 'Roles & Permissions' }))
     await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await user.type(screen.getByRole('textbox', { name: /Permissions/ }), ', page2:read')
+    expect(screen.getByRole('checkbox', { name: 'View users' })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: 'Page 2' }))
     fetchMock.mockClear()
     jest.useFakeTimers()
     fireEvent.click(screen.getByRole('button', { name: 'Save role' }))
@@ -252,9 +257,8 @@ describe('Access Control', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Edit editor' }))
     expect(dialog.queryByLabelText('Role name')).toBeNull()
-    const field = dialog.getByLabelText(/Permissions/)
-    expect(field).toHaveValue('users:read')
-    await user.type(field, ', page2:read')
+    expect(dialog.getByRole('checkbox', { name: 'View users' })).toBeChecked()
+    await user.click(dialog.getByRole('checkbox', { name: 'Page 2' }))
     await user.click(dialog.getByRole('button', { name: 'Save role' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(fetchMock).toHaveBeenCalledWith('/api/access-control/roles/editor', expect.objectContaining({

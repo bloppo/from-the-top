@@ -144,12 +144,18 @@ The Vite development server proxies `/api` requests to
 | Route | Access | Purpose |
 | --- | --- | --- |
 | `/login` | Public | Sign in |
-| `/` | `user` role | 3D cube page |
-| `/page2` | Authenticated | API and user data demo |
-| `/page3` | `user` role | 3D cube page |
-| `/access-control` | Authenticated | Sections depend on read permissions |
+| `/` | `home:read` | 3D cube page |
+| `/page2` | `page2:read` | API demo. The directory also requires `users:read`. |
+| `/page3` | `page3:read` | 3D cube page |
+| `/access-control` | Any of `users:read`, `roles:read`, `audit:read` | Each grant enables its own section. |
 | `/starter` | Authenticated | Original starter page |
 
+The sidebar and route guards share the ordered page definitions in
+`src/permissions.ts`. Grants apply equally to built-in and custom roles.
+After login the app returns to an authorized requested URL or the first
+permitted sidebar page. Direct visits to restricted pages show Access Denied.
+If no sidebar pages are available, the user can still log out.
+The standalone starter demo remains available to signed-in users by URL.
 Unknown authenticated routes display the protected 404 page.
 
 ## API endpoints
@@ -199,7 +205,7 @@ The nine user, role and audit grants are mandatory for administrators.
 
 | Grants | Effect |
 | --- | --- |
-| `home:read`, `page2:read`, `page3:read` | Seeded for admin and user. Route guards and sidebar changes are deferred to Phase 2. |
+| `home:read`, `page2:read`, `page3:read` | Seeded for admin and user. Each controls its route and sidebar link. |
 | `users:read` | Read directory and account lists. |
 | `users:create` | Create an account with the default user role. |
 | `users:update` | Required for every user PATCH along with each applicable field permission. |
@@ -214,6 +220,13 @@ V010 maps `users:manage` to all five user write grants,
 to role management. Separate read grants are needed to open the corresponding
 administration sections. Existing custom grants can be retained or removed.
 New assignments must use the standard catalog in `backend/permissions.js`.
+
+In **Access Control ? Roles & Permissions**, choose **Create role** or
+**Edit**. Checkboxes group permissions by page access, user management,
+role management and auditing. **Select all** and **Clear all** affect only
+editable permissions. Required admin grants stay checked. Existing custom
+grants appear in a separate group. Once removed and saved, they cannot be
+added again through this dialog. Cancel discards unsaved changes.
 
 The API checks permissions independently of the UI. Delegated administrators
 can only manage or assign roles whose grants they already hold, and cannot

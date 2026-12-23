@@ -1,23 +1,11 @@
 import { useState } from 'react'
 import { Link, matchPath, useLocation } from 'react-router'
 import { useAuth } from './auth'
-import {
-  Box,
-  FileText,
-  Home,
-  LogOut,
-  ShieldCheck,
-} from 'lucide-react'
-
-const pages = [
-  { path: '/', label: 'Home', icon: Home },
-  { path: '/page2', label: 'Page 2', icon: FileText },
-  { path: '/page3', label: 'Page 3', icon: Box },
-  { path: '/access-control', label: 'Access Control', icon: ShieldCheck },
-] as const
+import { LogOut } from 'lucide-react'
+import { canAccess, pages } from './permissions'
 
 function PageHeader() {
-  const { logout } = useAuth()
+  const { logout, permissions } = useAuth()
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useState(false)
 
@@ -36,7 +24,7 @@ function PageHeader() {
         </button>
       </div>
       <nav aria-label="Main navigation" className="mt-2 flex flex-wrap gap-2 lg:flex-col">
-        {pages.map(({ path, label, icon: Icon }) => (
+        {pages.filter((page) => canAccess(page, permissions)).map(({ path, label, icon: Icon }) => (
           <Link
             key={path}
             to={path}

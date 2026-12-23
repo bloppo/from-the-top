@@ -23,8 +23,8 @@ describe('AuthProvider', () => {
       status: 200,
       json: async () => ({
         username: 'demo',
-        role: 'admin',
-        permissions: ['users:read', 'access-control:read'],
+        role: 'reviewer',
+        permissions: ['users:read', 'roles:read'],
       }),
     })
 
@@ -34,7 +34,7 @@ describe('AuthProvider', () => {
       </AuthProvider>,
     )
 
-    expect(await screen.findByText('true:admin')).toBeInTheDocument()
+    expect(await screen.findByText('true:reviewer')).toBeInTheDocument()
   })
 
   it('logs out after inactivity', async () => {
@@ -47,7 +47,7 @@ describe('AuthProvider', () => {
           json: async () => ({
             username: 'demo',
             role: 'admin',
-            permissions: ['users:read', 'access-control:read'],
+            permissions: ['users:read', 'roles:read'],
           }),
         }
       }

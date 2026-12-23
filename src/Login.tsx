@@ -1,15 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { loginDestination } from './permissions'
 import { useAuth } from './auth'
 
 export default function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const { login, storageError } = useAuth()
+  const { authenticated, permissions, login, storageError } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!authenticated) return
+    const state: unknown = location.state
+    const from = typeof state === 'object' && state !== null && 'from' in state ? state.from : null
+    void navigate(loginDestination(from, permissions), { replace: true })
+  }, [authenticated, permissions, location.state, navigate])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -19,21 +27,7 @@ export default function Login() {
     }
 
     setError('')
-    if (await login(username.trim(), password)) {
-      const state: unknown = location.state
-      const from =
-        typeof state === 'object' && state !== null && 'from' in state
-          ? state.from
-          : null
-      const destination =
-        typeof from === 'string' &&
-        from.startsWith('/') &&
-        !from.startsWith('//') &&
-        !from.includes('\\')
-          ? from
-          : '/'
-      void navigate(destination, { replace: true })
-    }
+    await login(username.trim(), password)
   }
 
   return (

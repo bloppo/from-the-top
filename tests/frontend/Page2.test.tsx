@@ -2,9 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import Page2 from '../../src/Page2'
 
+let mockPermissions = ['page2:read', 'users:read']
+
 jest.mock('../../src/auth', () => ({
   useAuth: () => ({
     authenticated: true,
+    permissions: mockPermissions,
     loading: false,
     storageError: null,
     login: jest.fn(),
@@ -22,6 +25,8 @@ describe('Page 2', () => {
   }
 
   afterEach(() => {
+    mockPermissions = ['page2:read', 'users:read']
+    jest.clearAllMocks()
     jest.restoreAllMocks()
   })
 
@@ -101,5 +106,14 @@ describe('Page 2', () => {
     )
 
     expect(await screen.findByText('Unable to load users.')).toBeInTheDocument()
+  })
+
+  it('does not fetch or show the user directory without users:read', () => {
+    mockPermissions = ['page2:read']
+    const fetchMock = jest.spyOn(global, 'fetch').mockClear()
+    render(<MemoryRouter><Page2 /></MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'Click Me' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Users' })).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

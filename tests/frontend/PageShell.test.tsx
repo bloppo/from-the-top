@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import ProtectedRoutes from '../../src/ProtectedRoutes'
-import UserOnlyRoute from '../../src/UserOnlyRoute'
+import { PermissionRoute } from '../../src/ProtectedRoutes'
+import { pages } from '../../src/permissions'
 import NotFound from '../../src/NotFound'
 
 const mockLogout = jest.fn()
@@ -14,8 +15,8 @@ jest.mock('react-router', () => ({
   ...jest.requireActual('react-router'),
   Outlet: () => {
     const { pathname } = jest.requireActual('react-router').useLocation()
-    if (pathname === '/page3') return <UserOnlyRoute />
-    if (pathname === '/page2') return <h1>Directory</h1>
+    const page = pages.find((entry) => entry.path === pathname)
+    if (page) return <PermissionRoute page={page}><h1>{page.label}</h1></PermissionRoute>
     return <NotFound />
   },
   Navigate: ({ to }: { to: string }) => <p>Redirect to {to}</p>,
@@ -31,16 +32,16 @@ function route(path: string) {
 
 it('keeps one sidebar and its collapsed state across protected routes', async () => {
   const user = userEvent.setup()
-  mockUseAuth.mockReturnValue({ authenticated: true, loading: false, role: 'admin', logout: mockLogout })
+  mockUseAuth.mockReturnValue({ authenticated: true, loading: false, role: 'admin', permissions: ['page2:read', 'page3:read'], logout: mockLogout })
   const { rerender } = render(route('/missing'))
   expect(screen.getByRole('heading', { name: 'Not Found' })).toBeVisible()
   const navigation = screen.getByRole('navigation')
   await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
   rerender(route('/page3'))
-  expect(screen.getByRole('alertdialog')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Page 3' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page')
   rerender(route('/page2'))
-  expect(screen.getByRole('heading', { name: 'Directory' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Page 2' })).toBeVisible()
   expect(screen.getByRole('navigation')).toBe(navigation)
   await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
   expect(screen.getByText('from-the-top')).toBeVisible()
@@ -53,4 +54,16 @@ it('redirects signed-out visitors without showing authenticated navigation', () 
   render(route('/page2'))
   expect(screen.getByText('Redirect to /login')).toBeVisible()
   expect(screen.queryByRole('navigation')).toBeNull()
+})
+
+it('shows only authorized links and rejects a direct URL for a custom role', () => {
+  mockUseAuth.mockReturnValue({
+    authenticated: true, loading: false, role: 'reviewer', permissions: ['audit:read'], logout: mockLogout,
+  })
+  render(route('/page2'))
+  expect(screen.getByRole('link', { name: 'Access Control' })).toHaveAttribute('href', '/access-control')
+  expect(screen.queryByRole('link', { name: 'Home' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Page 2' })).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
+  expect(screen.getByRole('link', { name: 'Go to Access Control' })).toHaveAttribute('href', '/access-control')
 })

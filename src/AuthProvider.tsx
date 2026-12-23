@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './auth'
 
 const inactivityTimeoutMs = 15 * 60_000
 const inactivityWarningMs = inactivityTimeoutMs - 20_000
-type UserRole = 'admin' | 'user'
 
-function parseRole(value: unknown): UserRole | null {
-  return value === 'admin' || value === 'user' ? value : null
+function parseRole(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
 }
 
 function parsePermissions(value: unknown): string[] {
@@ -19,14 +18,18 @@ function parsePermissions(value: unknown): string[] {
 function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState({
     authenticated: false,
-    role: null as UserRole | null,
+    role: null as string | null,
     permissions: [] as string[],
     loading: true,
     storageError: null as string | null,
   })
   const [warningSeconds, setWarningSeconds] = useState<number | null>(null)
 
+  const initialSessionCheck = useRef<AbortController | null>(null)
+
   const login = useCallback(async (username: string, password: string) => {
+    // A slow session lookup must not replace the grants from a newer login.
+    initialSessionCheck.current?.abort()
     try {
       const response = await fetch('/api/login', {
         method: 'POST',
@@ -39,6 +42,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         setSession((current) => ({
           ...current,
           authenticated: false,
+          loading: false,
           storageError: 'Invalid username or password.',
         }))
         return false
@@ -67,6 +71,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
       setSession((current) => ({
         ...current,
         authenticated: false,
+        loading: false,
         storageError: 'Unable to contact the authentication server.',
       }))
       return false
@@ -94,11 +99,11 @@ function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    let active = true
-
-    fetch('/api/session', { credentials: 'include' })
+    const controller = new AbortController()
+    initialSessionCheck.current = controller
+    fetch('/api/session', { credentials: 'include', signal: controller.signal })
       .then((response) => {
-        if (!active) {
+        if (controller.signal.aborted) {
           return
         }
 
@@ -114,6 +119,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         return response.json().then((data: unknown) => {
+          if (controller.signal.aborted) return
           const role =
             typeof data === 'object' && data !== null && 'role' in data
               ? parseRole(data.role)
@@ -132,7 +138,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         })
       })
       .catch((error: unknown) => {
-        if (!active) {
+        if (controller.signal.aborted) {
           return
         }
 
@@ -147,7 +153,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
       })
 
     return () => {
-      active = false
+      controller.abort()
     }
   }, [])
 
