@@ -1,5 +1,12 @@
 const request = require('supertest')
-const { getMigrationVariables } = require('../../backend/migrate')
+const { readMigrations, getMigrationVariables } = require('../../backend/migrate')
+
+const { standardPermissions, requiredAdminPermissions } = require('../../backend/permissions')
+let mockRole
+let mockPermissions
+let mockAdminCount
+let mockGrants
+const mockQueries = []
 
 jest.mock('neo4j-driver', () => ({
   auth: {
@@ -9,63 +16,44 @@ jest.mock('neo4j-driver', () => ({
     session: jest.fn(() => {
       const session = {
         run: jest.fn(async (query, parameters = {}) => {
-        if (query.includes('user.username AS username')) {
-          return {
-            records: [
-              {
-                get: jest.fn((key) =>
-                  key === 'username' ? 'demo' : ['admin'],
-                ),
-              },
-            ],
+          mockQueries.push(query)
+          const row = (values) => ({ records: [{ get: (key) => values[key] }] })
+          if (query.includes('AS lockedRole')) return row({ lockedRole: 'admin' })
+          if (query.includes('AS liveGrants')) return row({ liveGrants: mockPermissions })
+          if (query.includes('AS targetGrants')) {
+            if (parameters.role === 'missing') return { records: [] }
+            return row({ targetGrants: mockGrants[parameters.role] ?? [] })
           }
-        }
-
-        if (query.includes('HAS_ROLE')) {
-          if (parameters.username === 'missing') {
-            return { records: [] }
+          if (query.includes('AS granted')) return row({ granted: parameters.permissions })
+          if (query.includes('AS deleted')) return row({ deleted: 1 })
+          if (query.includes('count(DISTINCT admin)')) return row({ count: mockAdminCount })
+          if (query.includes('count(user)')) return row({ count: 0 })
+          if (query.includes('RETURN user.disabled AS disabled')) {
+            return row({ disabled: false, roles: [parameters.username === 'demo' ? 'admin' : 'user'] })
           }
-
-          return {
-            records: [
-              {
-                get: jest.fn((key) =>
-                  key === 'passwordHash'
-                    ? 'eaeb9de14fdf8fbe76b0f5162b75e43d173bbffaa7f944f4835faa7652bd4c569924caf3fe088b73b5f22e617e8ac1a49ab779bfef1b06dc77374b5ae74514cd'
-                    : key === 'passwordSalt'
-                      ? 'aa74a994b49d3cabd60d85b68cf9ffec'
-                      : key === 'role'
-                        ? 'admin'
-                        : ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
-                ),
-              },
-            ],
+          if (query.includes('user.username AS username')) {
+            return row({ username: parameters.username ?? 'demo', roles: ['admin'], disabled: false })
           }
-        }
-
-        if (query.includes('Role)-[:GRANTS')) {
-          return {
-            records: [
-              {
-                get: jest.fn((key) =>
-                  key === 'role'
-                    ? 'admin'
-                    : ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
-                ),
-              },
-            ],
+          if (query.includes('AS passwordHash')) {
+            if (parameters.username === 'missing') return { records: [] }
+            return row({
+              passwordHash: 'eaeb9de14fdf8fbe76b0f5162b75e43d173bbffaa7f944f4835faa7652bd4c569924caf3fe088b73b5f22e617e8ac1a49ab779bfef1b06dc77374b5ae74514cd',
+              passwordSalt: 'aa74a994b49d3cabd60d85b68cf9ffec',
+              role: mockRole,
+              permissions: mockPermissions,
+              disabled: false,
+            })
           }
-        }
-
-        return {
-          records: [
-            {
-              get: jest.fn(() => ({
-                properties: { username: 'neo4j-user' },
-              })),
-            },
-          ],
-        }
+          if (query.includes('RETURN role.name AS role')) {
+            return row({ role: 'admin', permissions: mockPermissions })
+          }
+          if (query.includes('RETURN user ORDER BY')) {
+            return row({ user: { properties: {
+              username: 'neo4j-user', passwordHash: 'private', passwordSalt: 'private',
+            } } })
+          }
+          if (query.includes('RETURN role')) return row({ role: parameters.role })
+          return { records: [] }
         }),
         executeWrite: jest.fn(async (callback) => callback(session)),
         close: jest.fn(async () => undefined),
@@ -82,6 +70,122 @@ process.env.NEO4J_PASSWORD = 'test'
 const { app, closeNeo4j } = require('../../backend/server')
 
 describe('backend API', () => {
+  beforeEach(() => {
+    mockRole = 'admin'
+    mockPermissions = standardPermissions
+    mockGrants = {
+      admin: standardPermissions,
+      user: ['home:read', 'page2:read', 'page3:read'],
+      reviewer: ['audit:read'],
+    }
+    mockAdminCount = 1
+    mockQueries.length = 0
+  })
+
+  async function signedIn(role = 'admin', permissions = standardPermissions) {
+    mockRole = role
+    mockPermissions = permissions
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({ username: 'demo', password: 'demo' }).expect(200)
+    return agent
+  }
+
+  it('seeds exactly the standard admin catalog in V010', async () => {
+    const migration = (await readMigrations()).find(({ version }) => version === 10)
+    const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
+    expect(names.sort()).toEqual([...standardPermissions].sort())
+    expect(names).toHaveLength(12)
+  })
+
+  it('separates audit, role and user reads', async () => {
+    const agent = await signedIn('reviewer', ['audit:read'])
+    await agent.get('/api/audit-log').expect(200)
+    await agent.get('/api/access-control').expect(403)
+    await agent.get('/api/users/manage').expect(403)
+    await agent.post('/api/access-control/roles').send({ role: 'test' }).expect(403)
+  })
+
+  it('checks each changed field before writing a user', async () => {
+    const agent = await signedIn('operator', [...mockGrants.user, 'users:update', 'users:disable'])
+    await agent.patch('/api/users/manage/other').send({ disabled: true, role: 'user' }).expect(403)
+    await agent.patch('/api/users/manage/other').send({ password: 'Example12345!' }).expect(403)
+    await agent.patch('/api/users/manage/other').send({ disabled: true }).expect(200)
+    await agent.patch('/api/users/manage/demo').send({ disabled: true }).expect(403)
+  })
+
+  it('limits creation and role changes to authorized grants', async () => {
+    const agent = await signedIn('operator', ['users:create', 'roles:manage'])
+    await agent.post('/api/users/manage').send({
+      username: 'operator2', password: 'Example12345!', role: 'editor',
+    }).expect(403)
+    await agent.post('/api/access-control/roles').send({
+      role: 'editor', permissions: ['users:disable'],
+    }).expect(403)
+  })
+
+  it('prevents delegated role assignment to admin and rejects revoked grants', async () => {
+    const agent = await signedIn('operator', [...mockGrants.user, 'users:update', 'users:assign-role'])
+    await agent.patch('/api/users/manage/other').send({ role: 'admin' }).expect(403)
+    mockPermissions = []
+    await agent.patch('/api/users/manage/other').send({ role: 'user' }).expect(403)
+  })
+
+  it('rejects changes to more privileged custom roles and missing roles', async () => {
+    const agent = await signedIn('operator', ['roles:manage'])
+    await agent.patch('/api/access-control/roles/reviewer').send({ permissions: [] }).expect(403)
+    await agent.delete('/api/access-control/roles/reviewer').expect(403)
+    await agent.delete('/api/access-control/roles/missing').expect(404)
+    await agent.delete('/api/access-control/roles/unused').expect(204)
+  })
+
+  it('allows default account creation without granting role assignment rights', async () => {
+    const agent = await signedIn('operator', [...mockGrants.user, 'users:create'])
+    const user = { username: 'example', password: 'Example12345!' }
+    await agent.post('/api/users/manage').send(user).expect(201)
+    await agent.post('/api/users/manage').send({ ...user, role: 'admin' }).expect(403)
+    await agent.patch('/api/users/manage/example').send({ disabled: true }).expect(403)
+  })
+
+  it('protects built-in roles, essential grants and the permission catalog', async () => {
+    const agent = await signedIn()
+    for (const role of ['admin', 'user']) {
+      await agent.delete('/api/access-control/roles/' + role).expect(400)
+    }
+    for (const grant of requiredAdminPermissions) {
+      await agent.patch('/api/access-control/roles/admin').send({
+        permissions: standardPermissions.filter((name) => name !== grant),
+      }).expect(409)
+    }
+    for (const permissions of [['fake:read'], ['users:read', 'users:read']]) {
+      await agent.post('/api/access-control/roles').send({ role: 'editor', permissions }).expect(400)
+    }
+    expect(mockQueries.some((query) => query.includes('AS granted'))).toBe(false)
+  })
+
+  it('locks before reading the target and counting active admins', async () => {
+    const agent = await signedIn()
+    await agent.patch('/api/users/manage/demo').send({ disabled: true }).expect(409)
+    const lock = mockQueries.findIndex((query) => query.includes('SET guard._managementLock'))
+    const target = mockQueries.findIndex((query) => query.includes('RETURN user.disabled'))
+    const count = mockQueries.findIndex((query) => query.includes('count(DISTINCT admin)'))
+    expect(lock).toBeGreaterThanOrEqual(0)
+    expect(target).toBeGreaterThan(lock)
+    expect(count).toBeGreaterThan(target)
+    await agent.patch('/api/users/manage/demo').send({ role: 'user' }).expect(409)
+    mockAdminCount = 2
+    await agent.patch('/api/users/manage/demo').send({ disabled: true }).expect(200)
+    await agent.get('/api/session').expect(401)
+  })
+
+  it('revokes affected sessions after a successful role edit', async () => {
+    const agent = await signedIn()
+    await agent.patch('/api/access-control/roles/admin')
+      .send({ permissions: standardPermissions })
+      .expect('X-Session-Invalidated', 'true')
+      .expect(200)
+    await agent.get('/api/session').expect(401)
+  })
+
   afterAll(async () => {
     await closeNeo4j()
   })
@@ -139,7 +243,7 @@ describe('backend API', () => {
     expect(response.body).toEqual({
       username: 'demo',
       role: 'admin',
-      permissions: ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
+      permissions: mockPermissions,
     })
 
     expect(response.headers['set-cookie'][0]).toContain(
@@ -175,7 +279,7 @@ describe('backend API', () => {
     })
   })
 
-  it('protects the Neo4j users endpoint', async () => {
+  it('protects the directory and excludes credential fields', async () => {
     const unauthenticated = await request(app).get('/api/users')
     expect(unauthenticated.status).toBe(401)
 
@@ -216,7 +320,7 @@ describe('backend API', () => {
     expect(response.body).toEqual([
       {
         role: 'admin',
-        permissions: ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
+        permissions: mockPermissions,
       },
     ])
   })
@@ -230,13 +334,13 @@ describe('backend API', () => {
 
     const response = await agent.post('/api/access-control/roles').send({
       role: 'reports',
-      permissions: ['reports:read'],
+      permissions: ['audit:read'],
     })
 
     expect(response.status).toBe(201)
     expect(response.body).toEqual({
       role: 'reports',
-      permissions: ['reports:read'],
+      permissions: ['audit:read'],
     })
   })
 
@@ -341,7 +445,7 @@ describe('backend API', () => {
     expect(sessionResponse.body).toEqual({
       username: 'demo',
       role: 'admin',
-      permissions: ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
+      permissions: mockPermissions,
     })
     expect(sessionResponse.headers['set-cookie'][0]).toContain('Max-Age=900')
     expect((await agent.post('/api/logout')).status).toBe(204)

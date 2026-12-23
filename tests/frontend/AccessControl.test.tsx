@@ -3,13 +3,18 @@ import { within, fireEvent, render, screen, waitFor } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import AccessControl from '../../src/AccessControl'
 
+const adminPermissions = [
+  'users:read', 'users:create', 'users:update', 'users:disable', 'users:reset-password',
+  'users:assign-role', 'roles:read', 'roles:manage', 'audit:read',
+]
+let mockPermissions = adminPermissions
 const mockLogout = jest.fn()
 
 jest.mock('../../src/auth', () => ({
   useAuth: () => ({
     authenticated: true,
     role: 'admin',
-    permissions: ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
+    permissions: mockPermissions,
     loading: false,
     storageError: null,
     login: jest.fn(),
@@ -20,7 +25,8 @@ jest.mock('../../src/auth', () => ({
 describe('Access Control', () => {
   afterEach(() => {
     jest.useRealTimers()
-    mockLogout.mockClear()
+    mockPermissions = adminPermissions
+    jest.clearAllMocks()
     jest.restoreAllMocks()
   })
 
@@ -34,7 +40,7 @@ describe('Access Control', () => {
           : [
               {
                 role: 'admin',
-                permissions: ['users:read', 'access-control:read'],
+                permissions: ['users:read', 'roles:read'],
               },
             ],
     }))
@@ -52,7 +58,7 @@ describe('Access Control', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Roles & Permissions' }))
     expect(screen.getByRole('heading', { name: 'admin' })).toBeInTheDocument()
     expect(screen.getByText('users:read')).toBeInTheDocument()
-    expect(screen.getByText('access-control:read')).toBeInTheDocument()
+    expect(screen.getByText('roles:read')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create role' })).toBeInTheDocument()
   })
 
@@ -66,7 +72,7 @@ describe('Access Control', () => {
               { username: 'demo', roles: ['admin'] },
               { username: 'another-user', roles: ['user'] },
             ]
-          : [{ role: 'admin', permissions: ['users:manage'] }],
+          : [{ role: 'admin', permissions: ['users:update'] }],
     }))
 
     render(
@@ -130,7 +136,7 @@ describe('Access Control', () => {
             ]
           : input === '/api/users/manage'
             ? [{ username: 'demo', roles: ['admin'] }]
-            : [{ role: 'admin', permissions: ['users:manage'] }],
+            : [{ role: 'admin', permissions: ['users:update'] }],
     }))
 
     render(
@@ -189,13 +195,13 @@ describe('Access Control', () => {
     await user.click(create)
     const dialog = within(screen.getByRole('dialog', { name: 'Create role' }))
     await user.type(dialog.getByLabelText('Role name'), 'report-reader')
-    await user.type(dialog.getByLabelText(/Permissions/), 'reports:read, users:read')
+    await user.type(dialog.getByLabelText(/Permissions/), 'page2:read, users:read')
     await user.click(dialog.getByRole('button', { name: 'Create role' }))
     await waitFor(() => expect(create).toHaveFocus())
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith('/api/access-control/roles', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ role: 'report-reader', permissions: ['reports:read', 'users:read'] }),
+      body: JSON.stringify({ role: 'report-reader', permissions: ['page2:read', 'users:read'] }),
     }))
   })
 
@@ -217,7 +223,7 @@ describe('Access Control', () => {
 
   it('confirms an own-role save and signs out without refreshing the invalid session', async () => {
     const user = userEvent.setup()
-    const permissions = ['users:manage', 'users:read', 'access-control:read', 'access-control:manage']
+    const permissions = adminPermissions
     const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
       ok: true,
       status: 200,
@@ -226,7 +232,7 @@ describe('Access Control', () => {
     render(<MemoryRouter><AccessControl /></MemoryRouter>)
     await user.click(await screen.findByRole('tab', { name: 'Roles & Permissions' }))
     await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await user.type(screen.getByRole('textbox', { name: /Permissions/ }), ', reports:read')
+    await user.type(screen.getByRole('textbox', { name: /Permissions/ }), ', page2:read')
     fetchMock.mockClear()
     jest.useFakeTimers()
     fireEvent.click(screen.getByRole('button', { name: 'Save role' }))
@@ -248,13 +254,57 @@ describe('Access Control', () => {
     expect(dialog.queryByLabelText('Role name')).toBeNull()
     const field = dialog.getByLabelText(/Permissions/)
     expect(field).toHaveValue('users:read')
-    await user.type(field, ', reports:read')
+    await user.type(field, ', page2:read')
     await user.click(dialog.getByRole('button', { name: 'Save role' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(fetchMock).toHaveBeenCalledWith('/api/access-control/roles/editor', expect.objectContaining({
       method: 'PATCH',
-      body: JSON.stringify({ permissions: ['users:read', 'reports:read'] }),
+      body: JSON.stringify({ permissions: ['users:read', 'page2:read'] }),
     }))
+  })
+
+  it('loads only the audit log for an audit reader', async () => {
+    mockPermissions = ['audit:read']
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true, status: 200, json: async () => [],
+    })
+    render(<MemoryRouter><AccessControl /></MemoryRouter>)
+    expect(await screen.findByText('No audit events found.')).toBeInTheDocument()
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith('/api/audit-log?limit=100', expect.anything())
+  })
+
+  it('lets a role reader see roles without management actions or user requests', async () => {
+    mockPermissions = ['roles:read']
+    const fetchMock = renderUsers()
+    expect(await screen.findByRole('heading', { name: 'editor' })).toBeVisible()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Create role' })).toBeNull()
+  })
+
+  it('limits account changes to the permitted fields', async () => {
+    mockPermissions = ['users:read', 'users:update', 'users:disable']
+    const user = userEvent.setup()
+    const fetchMock = renderUsers()
+    await user.click(await screen.findByRole('button', { name: 'Manage' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.queryByRole('combobox')).toBeNull()
+    expect(dialog.queryByLabelText(/password/)).toBeNull()
+    await user.click(dialog.getByRole('checkbox', { name: 'Disabled' }))
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/users/manage/demo0', expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ disabled: true }),
+    }))
+    expect(screen.queryByRole('button', { name: 'Create user' })).toBeNull()
+  })
+
+  it('makes no requests without a section read permission', () => {
+    mockPermissions = []
+    const fetchMock = renderUsers()
+    expect(screen.getByRole('alert')).toHaveTextContent('do not have access')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('opens Manage with the current role and returns focus on cancel', async () => {

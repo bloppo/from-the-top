@@ -85,10 +85,19 @@ Current migrations:
   fails if the configured username does not exist.
 - `V009__Add_access_control_management_permission.cypher`: grants runtime role
   and permission management to the admin role.
+- `V010__Establish_granular_permissions.cypher` seeds the permission catalog,
+  expands legacy grants and protects access to administration.
 
-Role and permission changes must be delivered through new migrations. Runtime
-user creation, password changes, role assignment, and disabling are handled by
-the authenticated user-management API and are not individual migrations.
+Deploy V010 with the matching API and frontend. Stop older API instances,
+back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
+then start the updated application. Existing sessions require a new login.
+Verify that a non-demo administrator can sign in before resuming traffic.
+The migration runner records completion after all statements succeed.
+V010 can be retried if interrupted.
+
+Use migrations for schema, bootstrap roles and permission definitions.
+Authenticated APIs handle runtime user accounts, role assignments and
+custom roles.
 
 ### Provision a user
 
@@ -135,10 +144,10 @@ The Vite development server proxies `/api` requests to
 | Route | Access | Purpose |
 | --- | --- | --- |
 | `/login` | Public | Sign in |
-| `/` | Authenticated | 3D cube page |
+| `/` | `user` role | 3D cube page |
 | `/page2` | Authenticated | API and user data demo |
-| `/page3` | Authenticated | 3D cube page |
-| `/access-control` | Authenticated with `access-control:read` | View roles and permissions |
+| `/page3` | `user` role | 3D cube page |
+| `/access-control` | Authenticated | Sections depend on read permissions |
 | `/starter` | Authenticated | Original starter page |
 
 Unknown authenticated routes display the protected 404 page.
@@ -153,13 +162,13 @@ Unknown authenticated routes display the protected 404 page.
 | `GET /api/hello` | Authenticated | Return a sample response |
 | `GET /api/users` | `users:read` | Read Neo4j users |
 | `GET /api/users/manage` | `users:read` | Read users and assigned roles |
-| `POST /api/users/manage` | `users:manage` | Create a user |
-| `PATCH /api/users/manage/:username` | `users:manage` | Change password, role, or disabled state |
-| `GET /api/access-control` | `access-control:read` | Read roles and permissions |
-| `POST /api/access-control/roles` | `access-control:manage` | Create a role and permissions |
-| `PATCH /api/access-control/roles/:role` | `access-control:manage` | Replace a role’s permissions |
-| `DELETE /api/access-control/roles/:role` | `access-control:manage` | Delete an unassigned role |
-| `GET /api/audit-log` | `access-control:read` | Read recent audit events |
+| `POST /api/users/manage` | `users:create` | Create a user. Non-default roles also require `users:assign-role` |
+| `PATCH /api/users/manage/:username` | `users:update` plus field permissions | Change password, role, or disabled state |
+| `GET /api/access-control` | `roles:read` | Read roles and permissions |
+| `POST /api/access-control/roles` | `roles:manage` | Create a role with catalog grants |
+| `PATCH /api/access-control/roles/:role` | `roles:manage` | Replace a role’s permissions |
+| `DELETE /api/access-control/roles/:role` | `roles:manage` | Delete an unassigned role |
+| `GET /api/audit-log` | `audit:read` | Read recent audit events |
 
 The session is assigned its role and permissions from Neo4j. Password hashes
 and salts are also read from Neo4j; plaintext passwords are never stored. The
@@ -185,14 +194,35 @@ cookie and permission middleware contracts.
 
 ## Roles and permissions
 
-The initial model includes:
+The standard catalog contains 12 grants. V010 assigns all 12 to `admin`.
+The nine user, role and audit grants are mandatory for administrators.
 
-- `admin`: `users:read`, `users:manage`, `access-control:read`,
-  `access-control:manage`
-- `user`: no initial permissions
+| Grants | Effect |
+| --- | --- |
+| `home:read`, `page2:read`, `page3:read` | Seeded for admin and user. Route guards and sidebar changes are deferred to Phase 2. |
+| `users:read` | Read directory and account lists. |
+| `users:create` | Create an account with the default user role. |
+| `users:update` | Required for every user PATCH along with each applicable field permission. |
+| `users:disable` | Change account status. |
+| `users:reset-password` | Replace an existing password. |
+| `users:assign-role` | Change role or select a non-default role during creation. |
+| `roles:read`, `roles:manage` | Read roles and grants, or administer them, respectively. |
+| `audit:read` | View the audit log independently of role access. |
 
-Authorization is enforced by backend middleware; hiding a navigation item is
-not considered a security boundary.
+V010 maps `users:manage` to all five user write grants,
+`access-control:read` to role and audit reads, and `access-control:manage`
+to role management. Separate read grants are needed to open the corresponding
+administration sections. Existing custom grants can be retained or removed.
+New assignments must use the standard catalog in `backend/permissions.js`.
+
+The API checks permissions independently of the UI. Delegated administrators
+can only manage or assign roles whose grants they already hold, and cannot
+manage the admin role or accounts assigned to it. Neither built-in role can
+be deleted. Management transactions acquire a shared serialization point by
+writing to the admin role before checking live grants and counting distinct
+active admins. The demo account does not count in production.
+User updates invalidate that user's sessions. Role edits invalidate sessions
+for the affected role.
 
 ## Tests and checks
 
@@ -210,13 +240,6 @@ Neo4j mocked. Tests do not require a running database.
 
 - The seeded demo account remains for development and is rejected in
   production.
-- Role and permission definitions remain migration managed; the Access Control
-  page does not create new roles or permissions.
-- Runtime user mutations require `users:manage` and invalidate the affected
-  user's active sessions.
-- Runtime role and permission mutations require `access-control:manage`;
-  deleting the built-in admin role and removing its required permissions are
-  blocked.
 - Authentication and user-management events are emitted as structured logs;
   passwords are never included.
 - Production still requires operational PostgreSQL/Neo4j readiness checks and

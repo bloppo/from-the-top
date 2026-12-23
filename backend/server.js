@@ -13,8 +13,14 @@ const {
   createPostgresAuditLogStore,
 } = require('./auditLog')
 
+const {
+  standardPermissions, requiredAdminPermissions, builtInRoles,
+  userUpdatePermissions, canManageRole,
+} = require('./permissions')
+
 const app = express()
 const port = Number(process.env.PORT || 3001)
+const authorizationVersion = 10
 const sessionTtlMs = 15 * 60_000
 const sessionCookieName = 'from_the_top_session'
 const loginWindowMs = 15 * 60_000
@@ -203,7 +209,7 @@ async function getAuthenticatedSession(request) {
   }
 
   const storedSession = await sessionStore.get(sessionId)
-  if (!storedSession) {
+  if (!storedSession || storedSession.data.authorizationVersion !== authorizationVersion) {
     return null
   }
 
@@ -316,6 +322,7 @@ function isValidPermissionList(permissions) {
   return (
     Array.isArray(permissions) &&
     permissions.length <= 100 &&
+    new Set(permissions).size === permissions.length &&
     permissions.every(isValidPermission)
   )
 }
@@ -350,6 +357,74 @@ class UserManagementError extends Error {
   }
 }
 
+// Take the same write lock before any authorization reads. Neo4j holds it
+// until commit, including after the temporary property has been removed.
+async function runManagementWrite(actor, callback) {
+  return runNeo4jTransaction(async (transaction) => {
+    const lock = await transaction.run(
+      `MATCH (guard:Role {name: 'admin'})
+       SET guard._managementLock = true
+       REMOVE guard._managementLock
+       RETURN guard.name AS lockedRole`,
+    )
+    if (lock.records.length !== 1) {
+      throw new UserManagementError(503, 'Admin role is missing or ambiguous.')
+    }
+    const live = await transaction.run(
+      `MATCH (actor:USER {username: $username})-[:HAS_ROLE]->(r:Role {name: $role})
+       WHERE coalesce(actor.disabled, false) = false
+       OPTIONAL MATCH (r)-[:GRANTS]->(p:Permission)
+       RETURN collect(DISTINCT p.name) AS liveGrants`,
+      { username: actor.username, role: actor.role },
+    )
+    const grants = live.records[0]?.get('liveGrants') ?? []
+    if (!actor.permissions.every((permission) => grants.includes(permission))) {
+      throw new UserManagementError(403, 'Authorization changed. Please sign in again.')
+    }
+    return callback(transaction)
+  })
+}
+
+function checkScope(actor, role, permissions) {
+  if (!canManageRole(actor, role, permissions)) {
+    throw new UserManagementError(403, 'Role exceeds your management permissions.')
+  }
+}
+
+async function checkTargetRole(transaction, actor, role, missingStatus = 400) {
+  const result = await transaction.run(
+    `MATCH (target:Role {name: $role})
+     OPTIONAL MATCH (target)-[:GRANTS]->(p:Permission)
+     RETURN target.name AS targetRole, collect(DISTINCT p.name) AS targetGrants`,
+    { role },
+  )
+  if (result.records.length !== 1) {
+    throw new UserManagementError(missingStatus, 'Role does not exist or is ambiguous.')
+  }
+  const grants = result.records[0].get('targetGrants')
+  checkScope(actor, role, grants)
+  return grants
+}
+
+async function grantPermissions(transaction, actor, role, permissions, existing = []) {
+  checkScope(actor, role, permissions)
+  if (permissions.some((name) => !standardPermissions.includes(name) && !existing.includes(name))) {
+    throw new UserManagementError(400, 'Unknown permission. Use a permission from the catalog.')
+  }
+  // Only migrations may provision permission nodes.
+  const result = await transaction.run(
+    `MATCH (role:Role {name: $role})
+     UNWIND $permissions AS name
+     MATCH (permission:Permission {name: name})
+     MERGE (role)-[:GRANTS]->(permission)
+     RETURN collect(DISTINCT permission.name) AS granted`,
+    { role, permissions },
+  )
+  if (result.records[0].get('granted').length !== permissions.length) {
+    throw new UserManagementError(503, 'Permission catalog is incomplete. Check migrations.')
+  }
+}
+
 async function getUserAuthorization(username) {
   const records = await runNeo4jQuery(
     `MATCH (user:USER {username: $username})
@@ -359,7 +434,7 @@ async function getUserAuthorization(username) {
        user.passwordSalt AS passwordSalt,
        coalesce(user.disabled, false) AS disabled,
        role.name AS role,
-       collect(permission.name) AS permissions`,
+       collect(DISTINCT permission.name) AS permissions`,
     { username },
   )
   const authorization = records[0]
@@ -432,6 +507,7 @@ app.post('/api/login', async (request, response) => {
 
     failedLogins.delete(loginKey)
     const sessionData = {
+      authorizationVersion,
       username,
       role: authorization.role,
       permissions: authorization.permissions,
@@ -498,12 +574,13 @@ app.get('/api/hello', requireAuthentication, (request, response) => {
 app.get(
   '/api/access-control',
   requireAuthentication,
-  requirePermission('access-control:read'),
+  requirePermission('roles:read'),
   async (request, response) => {
     try {
       const records = await runNeo4jQuery(
-        `MATCH (role:Role)-[:GRANTS]->(permission:Permission)
-         RETURN role.name AS role, collect(permission.name) AS permissions
+        `MATCH (role:Role)
+         OPTIONAL MATCH (role)-[:GRANTS]->(permission:Permission)
+         RETURN role.name AS role, collect(DISTINCT permission.name) AS permissions
          ORDER BY role.name`,
       )
       const roles = records.map((record) => ({
@@ -521,7 +598,7 @@ app.get(
 app.get(
   '/api/audit-log',
   requireAuthentication,
-  requirePermission('access-control:read'),
+  requirePermission('audit:read'),
   async (request, response) => {
     const requestedLimit = Number(request.query.limit || 100)
     const limit = Number.isInteger(requestedLimit)
@@ -540,7 +617,7 @@ app.get(
 app.post(
   '/api/access-control/roles',
   requireAuthentication,
-  requirePermission('access-control:manage'),
+  requirePermission('roles:manage'),
   async (request, response) => {
     const { role, permissions = [] } = request.body || {}
     if (!isValidRole(role) || !isValidPermissionList(permissions)) {
@@ -549,7 +626,7 @@ app.post(
     }
 
     try {
-      await runNeo4jTransaction(async (transaction) => {
+      await runManagementWrite(request.session, async (transaction) => {
         const roleResult = await transaction.run(
           `OPTIONAL MATCH (existing:Role {name: $role})
            WITH existing
@@ -561,14 +638,7 @@ app.post(
         if (roleResult.records.length === 0) {
           throw new UserManagementError(409, 'Role already exists.')
         }
-        for (const permission of permissions) {
-          await transaction.run(
-            `MATCH (role:Role {name: $role})
-             MERGE (permission:Permission {name: $permission})
-             MERGE (role)-[:GRANTS]->(permission)`,
-            { role, permission },
-          )
-        }
+        await grantPermissions(transaction, request.session, role, permissions)
       })
       auditLog('role_created', {
         actor: request.session.username,
@@ -590,7 +660,7 @@ app.post(
 app.patch(
   '/api/access-control/roles/:role',
   requireAuthentication,
-  requirePermission('access-control:manage'),
+  requirePermission('roles:manage'),
   async (request, response) => {
     const role = request.params.role
     const { permissions } = request.body || {}
@@ -599,11 +669,6 @@ app.patch(
       return
     }
 
-    const requiredAdminPermissions = [
-      'access-control:read',
-      'access-control:manage',
-      'users:manage',
-    ]
     if (
       role === 'admin' &&
       !requiredAdminPermissions.every((permission) =>
@@ -617,28 +682,15 @@ app.patch(
     }
 
     try {
-      await runNeo4jTransaction(async (transaction) => {
-        const roleResult = await transaction.run(
-          'MATCH (role:Role {name: $role}) RETURN role',
-          { role },
-        )
-        if (roleResult.records.length === 0) {
-          throw new UserManagementError(404, 'Role not found.')
-        }
+      await runManagementWrite(request.session, async (transaction) => {
+        const existing = await checkTargetRole(transaction, request.session, role, 404)
         await transaction.run(
           `MATCH (role:Role {name: $role})
            OPTIONAL MATCH (role)-[grant:GRANTS]->()
            DELETE grant`,
           { role },
         )
-        for (const permission of permissions) {
-          await transaction.run(
-            `MATCH (role:Role {name: $role})
-             MERGE (permission:Permission {name: $permission})
-             MERGE (role)-[:GRANTS]->(permission)`,
-            { role, permission },
-          )
-        }
+        await grantPermissions(transaction, request.session, role, permissions, existing)
       })
       await sessionStore.destroyByRole(role)
       auditLog('role_updated', {
@@ -647,6 +699,9 @@ app.patch(
         role,
         changedRole: true,
       })
+      if (request.session.role === role) {
+        response.setHeader('X-Session-Invalidated', 'true')
+      }
       response.json({ role, permissions })
     } catch (error) {
       if (error instanceof UserManagementError) {
@@ -662,16 +717,17 @@ app.patch(
 app.delete(
   '/api/access-control/roles/:role',
   requireAuthentication,
-  requirePermission('access-control:manage'),
+  requirePermission('roles:manage'),
   async (request, response) => {
     const role = request.params.role
-    if (!isValidRole(role) || role === 'admin') {
-      response.status(400).json({ error: 'The admin role cannot be deleted.' })
+    if (!isValidRole(role) || builtInRoles.includes(role)) {
+      response.status(400).json({ error: 'Invalid role or protected built-in role.' })
       return
     }
 
     try {
-      await runNeo4jTransaction(async (transaction) => {
+      await runManagementWrite(request.session, async (transaction) => {
+        await checkTargetRole(transaction, request.session, role, 404)
         const assignedResult = await transaction.run(
           `MATCH (user:USER)-[:HAS_ROLE]->(role:Role {name: $role})
            RETURN count(user) AS count`,
@@ -691,7 +747,7 @@ app.delete(
         const roleResult = await transaction.run(
           `MATCH (role:Role {name: $role})
            DETACH DELETE role
-           RETURN count(role) AS deleted`,
+           RETURN 1 AS deleted`,
           { role },
         )
         if (roleResult.records.length === 0) {
@@ -745,7 +801,7 @@ app.get(
 app.post(
   '/api/users/manage',
   requireAuthentication,
-  requirePermission('users:manage'),
+  requirePermission('users:create'),
   async (request, response) => {
     const { username, password, role = 'user' } = request.body || {}
     if (
@@ -755,14 +811,19 @@ app.post(
     ) {
       response.status(400).json({
         error:
-          'Username must be 3-64 characters, password must be at least 12 characters with upper/lowercase, a number, and a symbol, and role must be admin or user.',
+          'Username must be 3-64 characters, password must be at least 12 characters with upper/lowercase, a number, and a symbol, and the role must be valid.',
       })
       return
     }
 
+    if (role !== 'user' && !request.session.permissions.includes('users:assign-role')) {
+      response.status(403).json({ error: 'Role assignment permission required.' })
+      return
+    }
     const credentials = hashPassword(password)
     try {
-      await runNeo4jTransaction(async (transaction) => {
+      await runManagementWrite(request.session, async (transaction) => {
+        await checkTargetRole(transaction, request.session, role)
         const result = await transaction.run(
           `MATCH (role:Role {name: $role})
            OPTIONAL MATCH (existing:USER {username: $username})
@@ -811,7 +872,7 @@ app.post(
 app.patch(
   '/api/users/manage/:username',
   requireAuthentication,
-  requirePermission('users:manage'),
+  requirePermission('users:update'),
   async (request, response) => {
     const username = request.params.username
     const { password, role, disabled } = request.body || {}
@@ -826,9 +887,14 @@ app.patch(
       return
     }
 
+    const required = userUpdatePermissions({ password, role, disabled })
+    if (!required.every((permission) => request.session.permissions.includes(permission))) {
+      response.status(403).json({ error: 'Missing permission for a requested user change.' })
+      return
+    }
     const credentials = password === undefined ? null : hashPassword(password)
     try {
-      await runNeo4jTransaction(async (transaction) => {
+      await runManagementWrite(request.session, async (transaction) => {
         const currentResult = await transaction.run(
           `MATCH (user:USER {username: $username})
            OPTIONAL MATCH (user)-[:HAS_ROLE]->(role:Role)
@@ -841,7 +907,13 @@ app.patch(
         }
 
         const currentRoles = current.get('roles').filter(Boolean)
-        const isCurrentAdmin = currentRoles.includes('admin')
+        for (const name of currentRoles) {
+          await checkTargetRole(transaction, request.session, name)
+        }
+        const isCurrentAdmin =
+          currentRoles.includes('admin') &&
+          current.get('disabled') !== true &&
+          !isProductionDemoLogin(username)
         const isDemotingAdmin =
           isCurrentAdmin && role !== undefined && role !== 'admin'
         const isDisablingAdmin = isCurrentAdmin && disabled === true
@@ -849,7 +921,9 @@ app.patch(
           const adminResult = await transaction.run(
             `MATCH (admin:USER)-[:HAS_ROLE]->(:Role {name: 'admin'})
              WHERE coalesce(admin.disabled, false) = false
-             RETURN count(admin) AS count`,
+               AND ($production = false OR admin.username <> 'demo')
+             RETURN count(DISTINCT admin) AS count`,
+            { production: isProduction },
           )
           const adminCount = adminResult.records[0].get('count')
           const activeAdminCount =
@@ -863,18 +937,12 @@ app.patch(
         }
 
         if (role !== undefined) {
-          const roleResult = await transaction.run(
-            'MATCH (role:Role {name: $role}) RETURN role',
-            { role },
-          )
-          if (roleResult.records.length === 0) {
-            throw new UserManagementError(400, 'Role does not exist.')
-          }
+          await checkTargetRole(transaction, request.session, role)
           await transaction.run(
             `MATCH (user:USER {username: $username})
              OPTIONAL MATCH (user)-[old:HAS_ROLE]->()
              DELETE old
-             WITH user
+             WITH DISTINCT user
              MATCH (role:Role {name: $role})
              CREATE (user)-[:HAS_ROLE]->(role)`,
             { username, role },
@@ -934,7 +1002,10 @@ app.get(
       const records = await runNeo4jQuery(
         'MATCH (user:USER) RETURN user ORDER BY user.username',
       )
-      const users = records.map((record) => record.get('user').properties)
+      const users = records.map((record) => {
+        const { username, name, position, age } = record.get('user').properties
+        return { username, name, position, age }
+      })
       response.json(users)
     } catch (error) {
       console.error('Unable to query Neo4j:', error)

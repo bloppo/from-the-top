@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './components/ui/dialog'
 import { PageHeading } from './PageShell'
@@ -52,8 +52,19 @@ async function readError(response: Response) {
 function AccessControl() {
   const { permissions, role: currentRole, logout } = useAuth()
   const [roleSaved, setRoleSaved] = useState(false)
-  const canManageUsers = permissions.includes('users:manage')
-  const canManageAccess = permissions.includes('access-control:manage')
+  const canReadUsers = permissions.includes('users:read')
+  const canReadRoles = permissions.includes('roles:read')
+  const canReadAudit = permissions.includes('audit:read')
+  const canCreate = permissions.includes('users:create')
+  const canAssign = permissions.includes('users:assign-role')
+  const canDisable = permissions.includes('users:disable')
+  const canReset = permissions.includes('users:reset-password')
+  const canManageUsers = permissions.includes('users:update') && (canAssign || canDisable || canReset)
+  const canManageAccess = permissions.includes('roles:manage')
+  const tabs: [AccessControlTab, string][] = []
+  if (canReadUsers) tabs.push(['users', 'Users'])
+  if (canReadRoles) tabs.push(['roles', 'Roles & Permissions'])
+  if (canReadAudit) tabs.push(['audit', 'Audit Log'])
   const [roles, setRoles] = useState<RolePermissions[]>([])
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -63,7 +74,7 @@ function AccessControl() {
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [userSearch, setUserSearch] = useState('')
   const [activeUsersOnly, setActiveUsersOnly] = useState(false)
-  const [activeTab, setActiveTab] = useState<AccessControlTab>('users')
+  const [activeTab, setActiveTab] = useState<AccessControlTab | undefined>(tabs[0]?.[0])
   const [roleDialogOpen, setRoleDialogOpen] = useState(false)
   const [savingRole, setSavingRole] = useState(false)
   const [editingRole, setEditingRole] = useState<string | null>(null)
@@ -80,23 +91,30 @@ function AccessControl() {
     user.username.toLowerCase().includes(userSearch.trim().toLowerCase()),
   )
 
-  const roleOptions = new Set(['user', 'admin', ...roles.map(({ role }) => role), form.role])
+  function withinScope(name: string) {
+    if (currentRole === 'admin') return true
+    if (name === 'admin') return false
+    const target = roles.find((item) => item.role === name)
+    return !target || target.permissions.every((grant) => permissions.includes(grant))
+  }
+  const roleOptions = new Set(['user', 'admin', ...roles.map(({ role }) => role), form.role].filter(withinScope))
 
-  async function loadData(signal?: AbortSignal) {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     const [rolesResponse, usersResponse] = await Promise.all([
-      fetch('/api/access-control', { credentials: 'include', signal }),
-      fetch('/api/users/manage', { credentials: 'include', signal }),
+      canReadRoles ? fetch('/api/access-control', { credentials: 'include', signal }) : null,
+      canReadUsers ? fetch('/api/users/manage', { credentials: 'include', signal }) : null,
     ])
-    if (!rolesResponse.ok || !usersResponse.ok) {
+    if (rolesResponse?.ok === false || usersResponse?.ok === false) {
       throw new Error('Unable to load access control data')
     }
     return {
-      roles: (await rolesResponse.json()) as RolePermissions[],
-      users: (await usersResponse.json()) as ManagedUser[],
+      roles: rolesResponse ? (await rolesResponse.json()) as RolePermissions[] : [],
+      users: usersResponse ? (await usersResponse.json()) as ManagedUser[] : [],
     }
-  }
+  }, [canReadRoles, canReadUsers])
 
   useEffect(() => {
+    if (!canReadRoles && !canReadUsers && !canReadAudit) return
     const controller = new AbortController()
     loadData(controller.signal)
       .then((data) => {
@@ -112,10 +130,10 @@ function AccessControl() {
         setStatus('error')
       })
     return () => controller.abort()
-  }, [])
+  }, [loadData, canReadRoles, canReadUsers, canReadAudit])
 
   useEffect(() => {
-    if (activeTab !== 'audit') {
+    if (!canReadAudit || activeTab !== 'audit') {
       return
     }
 
@@ -145,7 +163,7 @@ function AccessControl() {
     return () => {
       active = false
     }
-  }, [activeTab])
+  }, [activeTab, canReadAudit])
 
   function startEditing(user: ManagedUser) {
     setEditingUsername(user.username)
@@ -219,7 +237,7 @@ function AccessControl() {
         throw new Error(await readError(response))
       }
       // Updating our own role invalidates this session before the PATCH returns.
-      if (isEditing && editingRole === currentRole) {
+      if (isEditing && (editingRole === currentRole || response.headers?.get('X-Session-Invalidated') === 'true')) {
         setRoleSaved(true)
         return
       }
@@ -262,14 +280,13 @@ function AccessControl() {
     setMutationError(null)
     setMutationStatus(null)
 
-    setSaving(true)
     const isEditing = editingUsername !== null
-    const originalRole = users.find((user) => user.username === editingUsername)?.roles[0] ?? 'user'
+    const original = users.find((user) => user.username === editingUsername)
     const body = isEditing
       ? {
-          ...(form.password ? { password: form.password } : {}),
-          ...(form.role !== originalRole ? { role: form.role } : {}),
-          disabled: form.disabled,
+          ...(canReset && form.password ? { password: form.password } : {}),
+          ...(canAssign && form.role !== (original?.roles[0] ?? 'user') ? { role: form.role } : {}),
+          ...(canDisable && form.disabled !== Boolean(original?.disabled) ? { disabled: form.disabled } : {}),
         }
       : {
           username: form.username,
@@ -277,6 +294,11 @@ function AccessControl() {
           role: form.role,
         }
 
+    if (isEditing && Object.keys(body).length === 0) {
+      resetForm()
+      return
+    }
+    setSaving(true)
     try {
       const response = await fetch(
         isEditing
@@ -316,6 +338,10 @@ function AccessControl() {
     },
   }
 
+  if (!activeTab) {
+    return <p role="alert" className="page-card">You do not have access to any administration sections.</p>
+  }
+
   if (roleSaved) {
     return (
       <Dialog open>
@@ -343,7 +369,7 @@ function AccessControl() {
         `}</style>
       )}
       <PageHeading title="Access Control" description="Manage user accounts, roles and permissions.">
-        {status === 'ready' && activeTab === 'users' && canManageUsers && (
+        {status === 'ready' && activeTab === 'users' && canCreate && (
           <button
             type="button"
             className="action-primary"
@@ -379,11 +405,7 @@ function AccessControl() {
       {status === 'ready' && (
         <div className={activeTab === 'users' ? 'mt-3 flex min-h-0 flex-1 flex-col gap-3 lg:mt-7 lg:gap-6' : 'mt-7 space-y-6'}>
           <div role="tablist" aria-label="Access Control sections" className="flex shrink-0 gap-2 overflow-x-auto rounded-lg bg-slate-100 p-1">
-            {[
-              ['users', 'Users'],
-              ['roles', 'Roles & Permissions'],
-              ['audit', 'Audit Log'],
-            ].map(([tab, label]) => (
+            {tabs.map(([tab, label]) => (
               <button
                 key={tab}
                 type="button"
@@ -391,11 +413,11 @@ function AccessControl() {
                 role="tab"
                 aria-selected={activeTab === tab}
                 onClick={() => {
-                  const nextTab = tab as AccessControlTab
-                  if (nextTab === 'audit') {
+                  if (tab === activeTab) return
+                  if (tab === 'audit') {
                     setAuditStatus('loading')
                   }
-                  setActiveTab(nextTab)
+                  setActiveTab(tab)
                 }}
                 className={`shrink-0 rounded-md px-4 py-2 text-sm font-medium sm:px-6 ${
                   activeTab === tab
@@ -408,7 +430,7 @@ function AccessControl() {
             ))}
           </div>
 
-          {activeTab === 'users' && canManageUsers && (
+          {activeTab === 'users' && (canManageUsers || canCreate) && (
             <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open && !saving) resetForm() }}>
               <DialogContent {...dialogProps}>
                 <div>
@@ -435,30 +457,34 @@ function AccessControl() {
                       />
                     </label>
                   )}
-                  <label className="grid gap-1 text-sm font-medium">
-                    {editingUsername ? 'New password (optional)' : 'Password'}
-                    <input
-                      required={!editingUsername}
-                      minLength={12}
-                      type="password"
-                      autoComplete="new-password"
-                      placeholder="Enter password"
-                      value={form.password}
-                      onChange={(event) => setForm({ ...form, password: event.target.value })}
-                      className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
-                    />
-                  </label>
-                  <label className="grid gap-1 text-sm font-medium">
-                    Role
-                    <select
-                      value={form.role}
-                      onChange={(event) => setForm({ ...form, role: event.target.value })}
-                      className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
-                    >
-                      {[...roleOptions].map((role) => <option key={role}>{role}</option>)}
-                    </select>
-                  </label>
-                  {editingUsername && (
+                  {(!editingUsername || canReset) && (
+                    <label className="grid gap-1 text-sm font-medium">
+                      {editingUsername ? 'New password (optional)' : 'Password'}
+                      <input
+                        required={!editingUsername}
+                        minLength={12}
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder="Enter password"
+                        value={form.password}
+                        onChange={(event) => setForm({ ...form, password: event.target.value })}
+                        className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
+                      />
+                    </label>
+                  )}
+                  {canAssign && (
+                    <label className="grid gap-1 text-sm font-medium">
+                      Role
+                      <select
+                        value={form.role}
+                        onChange={(event) => setForm({ ...form, role: event.target.value })}
+                        className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
+                      >
+                        {[...roleOptions].map((role) => <option key={role}>{role}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {editingUsername && canDisable && (
                     <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-600">
                       <input
                         type="checkbox"
@@ -519,7 +545,7 @@ function AccessControl() {
                     <label className="grid gap-1 text-sm font-medium">
                       Permissions (comma separated)
                       <input
-                        placeholder="reports:read, reports:write"
+                        placeholder="users:read, audit:read"
                         value={rolePermissions}
                         onChange={(event) => setRolePermissions(event.target.value)}
                         className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
@@ -544,12 +570,12 @@ function AccessControl() {
               <section key={role} className="rounded-2xl border border-slate-200 p-5">
                 <div className={`flex items-center ${role === 'admin' ? 'gap-2' : 'justify-between gap-4'}`}>
                   <h3 className="text-lg font-semibold text-slate-950">{role}</h3>
-                  {canManageAccess && (
+                  {canManageAccess && withinScope(role) && (
                     <span className="flex gap-2">
                       <button type="button" onClick={(event) => openRoleDialog(event.currentTarget, { role, permissions: rolePermissions })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">
                         Edit
                       </button>
-                      {role !== 'admin' && (
+                      {role !== 'admin' && role !== 'user' && (
                         <button type="button" onClick={() => deleteRole(role)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700">
                           Delete
                         </button>
@@ -632,9 +658,11 @@ function AccessControl() {
                         </td>
                         {canManageUsers && (
                           <td className="px-4 py-2">
-                            <button type="button" onClick={(event) => { opener.current = event.currentTarget; startEditing(user) }} className="rounded-lg border border-slate-200 bg-blue-200 px-4 py-2 font-medium hover:bg-blue-300">
-                              Manage
-                            </button>
+                            {user.roles.every(withinScope) && (
+                              <button type="button" onClick={(event) => { opener.current = event.currentTarget; startEditing(user) }} className="rounded-lg border border-slate-200 bg-blue-200 px-4 py-2 font-medium hover:bg-blue-300">
+                                Manage
+                              </button>
+                            )}
                           </td>
                         )}
                       </tr>
