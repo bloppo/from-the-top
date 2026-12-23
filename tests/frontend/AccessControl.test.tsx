@@ -3,6 +3,8 @@ import { within, fireEvent, render, screen, waitFor } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import AccessControl from '../../src/AccessControl'
 
+const mockLogout = jest.fn()
+
 jest.mock('../../src/auth', () => ({
   useAuth: () => ({
     authenticated: true,
@@ -11,12 +13,14 @@ jest.mock('../../src/auth', () => ({
     loading: false,
     storageError: null,
     login: jest.fn(),
-    logout: jest.fn(),
+    logout: mockLogout,
   }),
 }))
 
 describe('Access Control', () => {
   afterEach(() => {
+    jest.useRealTimers()
+    mockLogout.mockClear()
     jest.restoreAllMocks()
   })
 
@@ -209,6 +213,32 @@ describe('Access Control', () => {
     await user.click(create)
     expect(screen.getByLabelText('Role name')).toHaveValue('')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('confirms an own-role save and signs out without refreshing the invalid session', async () => {
+    const user = userEvent.setup()
+    const permissions = ['users:manage', 'users:read', 'access-control:read', 'access-control:manage']
+    const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+      ok: true,
+      status: 200,
+      json: async () => input === '/api/access-control' ? [{ role: 'admin', permissions }] : [],
+    }))
+    render(<MemoryRouter><AccessControl /></MemoryRouter>)
+    await user.click(await screen.findByRole('tab', { name: 'Roles & Permissions' }))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.type(screen.getByRole('textbox', { name: /Permissions/ }), ', reports:read')
+    fetchMock.mockClear()
+    jest.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Save role' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Role saved')
+    expect(screen.getByRole('status')).toHaveTextContent('log in again')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith('/api/access-control/roles/admin', expect.objectContaining({
+      method: 'PATCH',
+    }))
+    expect(mockLogout).not.toHaveBeenCalled()
+    jest.advanceTimersByTime(5000)
+    expect(mockLogout).toHaveBeenCalledTimes(1)
   })
 
   it('edits existing permissions without renaming the role', async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './components/ui/dialog'
-import PageShell from './PageShell'
+import { PageHeading } from './PageShell'
 import { useAuth } from './auth'
 
 type RolePermissions = {
@@ -52,7 +52,8 @@ async function readError(response: Response) {
 }
 
 function AccessControl() {
-  const { permissions } = useAuth()
+  const { permissions, role: currentRole, logout } = useAuth()
+  const [roleSaved, setRoleSaved] = useState(false)
   const canManageUsers = permissions.includes('users:manage')
   const canManageAccess = permissions.includes('access-control:manage')
   const [roles, setRoles] = useState<RolePermissions[]>([])
@@ -190,6 +191,12 @@ function AccessControl() {
     setRoleMutationError(null)
   }
 
+  useEffect(() => {
+    if (!roleSaved) return
+    const timer = window.setTimeout(() => void logout(), 5000)
+    return () => window.clearTimeout(timer)
+  }, [roleSaved, logout])
+
   async function submitRole(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setRoleMutationError(null)
@@ -217,6 +224,11 @@ function AccessControl() {
       )
       if (!response.ok) {
         throw new Error(await readError(response))
+      }
+      // Updating our own role invalidates this session before the PATCH returns.
+      if (isEditing && editingRole === currentRole) {
+        setRoleSaved(true)
+        return
       }
       const data = await loadData()
       setRoles(data.roles)
@@ -311,375 +323,384 @@ function AccessControl() {
     },
   }
 
-  return (
-    <PageShell fullWidth>
-      <section className="p-4 sm:p-8">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight">Access Control</h1>
-            <p className="mt-1 text-sm text-slate-600">Manage user accounts, roles and permissions.</p>
+  if (roleSaved) {
+    return (
+      <Dialog open>
+        <DialogContent {...dialogProps}>
+          <div role="status">
+            <DialogTitle>Role saved</DialogTitle>
+            <DialogDescription className="mt-2">
+              Your role was updated. You?ll be redirected to log in again in 5 seconds.
+            </DialogDescription>
           </div>
-          {status === 'ready' && activeTab === 'users' && canManageUsers && (
-            <button
-              type="button"
-              className="rounded-md bg-slate-900 px-6 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
-              onClick={(event) => {
-                opener.current = event.currentTarget
-                setMutationStatus(null)
-                setDialogOpen(true)
-              }}
-            >
-              <span aria-hidden="true">+ </span>Create user
-            </button>
-          )}
-          {status === 'ready' && activeTab === 'roles' && canManageAccess && (
-            <button
-              type="button"
-              className="rounded-md bg-slate-900 px-6 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
-              onClick={(event) => openRoleDialog(event.currentTarget)}
-            >
-              <span aria-hidden="true">+ </span>Create role
-            </button>
-          )}
-        </header>
-        {status === 'loading' && (
-          <p role="status" className="mt-6 text-sm text-slate-600">
-            Loading roles and permissions...
-          </p>
-        )}
-        {status === 'error' && (
-          <p role="alert" className="mt-6 text-sm text-red-700">
-            Unable to load roles and permissions.
-          </p>
-        )}
-        {status === 'ready' && (
-          <div className="mt-7 space-y-6">
-            <div role="tablist" aria-label="Access Control sections" className="flex gap-2 overflow-x-auto rounded-lg bg-slate-100 p-1">
-              {[
-                ['users', 'Users'],
-                ['roles', 'Roles & Permissions'],
-                ['audit', 'Audit Log'],
-              ].map(([tab, label]) => (
-                <button
-                  key={tab}
-                  type="button"
-                  id={`${tab}-tab`}
-                  role="tab"
-                  aria-selected={activeTab === tab}
-                  onClick={() => {
-                    const nextTab = tab as AccessControlTab
-                    if (nextTab === 'audit') {
-                      setAuditStatus('loading')
-                    }
-                    setActiveTab(nextTab)
-                  }}
-                  className={`shrink-0 rounded-md px-4 py-2 text-sm font-medium sm:px-6 ${
-                    activeTab === tab
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-white'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
-            {activeTab === 'users' && canManageUsers && (
-              <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open && !saving) resetForm() }}>
+  return (
+    <>
+      <PageHeading title="Access Control" description="Manage user accounts, roles and permissions.">
+        {status === 'ready' && activeTab === 'users' && canManageUsers && (
+          <button
+            type="button"
+            className="action-primary"
+            onClick={(event) => {
+              opener.current = event.currentTarget
+              setMutationStatus(null)
+              setDialogOpen(true)
+            }}
+          >
+            <span aria-hidden="true">+ </span>Create user
+          </button>
+        )}
+        {status === 'ready' && activeTab === 'roles' && canManageAccess && (
+          <button
+            type="button"
+            className="action-primary"
+            onClick={(event) => openRoleDialog(event.currentTarget)}
+          >
+            <span aria-hidden="true">+ </span>Create role
+          </button>
+        )}
+      </PageHeading>
+      {status === 'loading' && (
+        <p role="status" className="mt-6 text-sm text-slate-600">
+          Loading roles and permissions...
+        </p>
+      )}
+      {status === 'error' && (
+        <p role="alert" className="mt-6 text-sm text-red-700">
+          Unable to load roles and permissions.
+        </p>
+      )}
+      {status === 'ready' && (
+        <div className="mt-7 space-y-6">
+          <div role="tablist" aria-label="Access Control sections" className="flex gap-2 overflow-x-auto rounded-lg bg-slate-100 p-1">
+            {[
+              ['users', 'Users'],
+              ['roles', 'Roles & Permissions'],
+              ['audit', 'Audit Log'],
+            ].map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                id={`${tab}-tab`}
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => {
+                  const nextTab = tab as AccessControlTab
+                  if (nextTab === 'audit') {
+                    setAuditStatus('loading')
+                  }
+                  setActiveTab(nextTab)
+                }}
+                className={`shrink-0 rounded-md px-4 py-2 text-sm font-medium sm:px-6 ${
+                  activeTab === tab
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {activeTab === 'users' && canManageUsers && (
+            <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open && !saving) resetForm() }}>
+              <DialogContent {...dialogProps}>
+                <div>
+                  <DialogTitle className="text-2xl! leading-8!">
+                    {editingUsername ? `Edit ${editingUsername}` : 'Create user'}
+                  </DialogTitle>
+                  <DialogDescription className="mt-1 text-slate-500!">
+                    {editingUsername ? 'Manage account access and credentials.' : 'Provision an account and assign an initial role.'}
+                  </DialogDescription>
+                </div>
+                <form onSubmit={submitUser} className="grid gap-[21px]">
+                  {!editingUsername && (
+                    <label className="grid gap-1 text-sm font-medium">
+                      Username
+                      <input
+                        required
+                        minLength={3}
+                        maxLength={64}
+                        pattern="[a-zA-Z0-9._\-]+"
+                        placeholder="Enter username"
+                        value={form.username}
+                        onChange={(event) => setForm({ ...form, username: event.target.value })}
+                        className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
+                      />
+                    </label>
+                  )}
+                  <label className="grid gap-1 text-sm font-medium">
+                    {editingUsername ? 'New password (optional)' : 'Password'}
+                    <input
+                      required={!editingUsername}
+                      minLength={12}
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Enter password"
+                      value={form.password}
+                      onChange={(event) => setForm({ ...form, password: event.target.value })}
+                      className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium">
+                    Role
+                    <select
+                      value={form.role}
+                      onChange={(event) => setForm({ ...form, role: event.target.value })}
+                      className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
+                    >
+                      {[...roleOptions].map((role) => <option key={role}>{role}</option>)}
+                    </select>
+                  </label>
+                  {editingUsername && (
+                    <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={form.disabled}
+                        onChange={(event) => setForm({ ...form, disabled: event.target.checked })}
+                      />
+                      Disabled
+                    </label>
+                  )}
+                  {mutationError && <p role="alert" className="text-sm text-red-700">{mutationError}</p>}
+                  <div className="flex justify-end gap-3 text-sm font-medium">
+                    <button type="button" disabled={saving} onClick={resetForm} className="rounded-md border border-slate-200 px-4 py-2 hover:bg-slate-50 sm:px-6">
+                      Cancel
+                    </button>
+                    <button type="submit" disabled={saving} className="rounded-md bg-slate-900 px-4 py-2.5 text-white hover:bg-slate-800 disabled:opacity-60 sm:px-6">
+                      {saving ? 'Saving...' : editingUsername ? 'Save changes' : 'Create user'}
+                    </button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
+
+          {activeTab === 'roles' && (
+            <section role="tabpanel" aria-labelledby="roles-tab" className="page-card space-y-4">
+            <h2 id="roles-heading" className="text-2xl font-semibold text-slate-950">
+              Roles and permissions
+            </h2>
+            {canManageAccess && (
+              <Dialog open={roleDialogOpen} onOpenChange={(open) => {
+                if (!open && !savingRole) resetRoleForm()
+              }}>
                 <DialogContent {...dialogProps}>
                   <div>
-                    <DialogTitle className="text-2xl! leading-8!">
-                      {editingUsername ? `Edit ${editingUsername}` : 'Create user'}
+                    <DialogTitle className="break-words text-2xl! leading-8!">
+                      {editingRole ? `Edit ${editingRole}` : 'Create role'}
                     </DialogTitle>
                     <DialogDescription className="mt-1 text-slate-500!">
-                      {editingUsername ? 'Manage account access and credentials.' : 'Provision an account and assign an initial role.'}
+                      {editingRole ? 'Update permissions for this role.' : 'Name the role and assign its permissions.'}
                     </DialogDescription>
                   </div>
-                  <form onSubmit={submitUser} className="grid gap-[21px]">
-                    {!editingUsername && (
+                  <form onSubmit={submitRole} className="grid gap-[21px]">
+                    {!editingRole && (
                       <label className="grid gap-1 text-sm font-medium">
-                        Username
+                        Role name
                         <input
                           required
-                          minLength={3}
+                          minLength={2}
                           maxLength={64}
-                          pattern="[a-zA-Z0-9._\-]+"
-                          placeholder="Enter username"
-                          value={form.username}
-                          onChange={(event) => setForm({ ...form, username: event.target.value })}
+                          pattern="[a-z][a-z0-9._\-]*"
+                          placeholder="Enter role name"
+                          value={roleName}
+                          onChange={(event) => setRoleName(event.target.value)}
                           className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
                         />
                       </label>
                     )}
                     <label className="grid gap-1 text-sm font-medium">
-                      {editingUsername ? 'New password (optional)' : 'Password'}
+                      Permissions (comma separated)
                       <input
-                        required={!editingUsername}
-                        minLength={12}
-                        type="password"
-                        autoComplete="new-password"
-                        placeholder="Enter password"
-                        value={form.password}
-                        onChange={(event) => setForm({ ...form, password: event.target.value })}
+                        placeholder="reports:read, reports:write"
+                        value={rolePermissions}
+                        onChange={(event) => setRolePermissions(event.target.value)}
                         className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
                       />
                     </label>
-                    <label className="grid gap-1 text-sm font-medium">
-                      Role
-                      <select
-                        value={form.role}
-                        onChange={(event) => setForm({ ...form, role: event.target.value })}
-                        className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
-                      >
-                        {[...roleOptions].map((role) => <option key={role}>{role}</option>)}
-                      </select>
-                    </label>
-                    {editingUsername && (
-                      <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-600">
-                        <input
-                          type="checkbox"
-                          checked={form.disabled}
-                          onChange={(event) => setForm({ ...form, disabled: event.target.checked })}
-                        />
-                        Disabled
-                      </label>
-                    )}
-                    {mutationError && <p role="alert" className="text-sm text-red-700">{mutationError}</p>}
+                    {roleMutationError && <p role="alert" className="text-sm text-red-700">{roleMutationError}</p>}
                     <div className="flex justify-end gap-3 text-sm font-medium">
-                      <button type="button" disabled={saving} onClick={resetForm} className="rounded-md border border-slate-200 px-4 py-2 hover:bg-slate-50 sm:px-6">
+                      <button type="button" disabled={savingRole} onClick={resetRoleForm} className="rounded-md border border-slate-200 px-4 py-2 hover:bg-slate-50 sm:px-6">
                         Cancel
                       </button>
-                      <button type="submit" disabled={saving} className="rounded-md bg-slate-900 px-4 py-2.5 text-white hover:bg-slate-800 disabled:opacity-60 sm:px-6">
-                        {saving ? 'Saving...' : editingUsername ? 'Save changes' : 'Create user'}
+                      <button type="submit" disabled={savingRole} className="rounded-md bg-slate-900 px-4 py-2.5 text-white hover:bg-slate-800 disabled:opacity-60 sm:px-6">
+                        {savingRole ? 'Saving...' : editingRole ? 'Save role' : 'Create role'}
                       </button>
                     </div>
                   </form>
                 </DialogContent>
               </Dialog>
             )}
-
-            {activeTab === 'roles' && (
-              <section role="tabpanel" aria-labelledby="roles-tab" className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-              <h2 id="roles-heading" className="text-2xl font-semibold text-slate-950">
-                Roles and permissions
-              </h2>
-              {canManageAccess && (
-                <Dialog open={roleDialogOpen} onOpenChange={(open) => {
-                  if (!open && !savingRole) resetRoleForm()
-                }}>
-                  <DialogContent {...dialogProps}>
-                    <div>
-                      <DialogTitle className="break-words text-2xl! leading-8!">
-                        {editingRole ? `Edit ${editingRole}` : 'Create role'}
-                      </DialogTitle>
-                      <DialogDescription className="mt-1 text-slate-500!">
-                        {editingRole ? 'Update permissions for this role.' : 'Name the role and assign its permissions.'}
-                      </DialogDescription>
-                    </div>
-                    <form onSubmit={submitRole} className="grid gap-[21px]">
-                      {!editingRole && (
-                        <label className="grid gap-1 text-sm font-medium">
-                          Role name
-                          <input
-                            required
-                            minLength={2}
-                            maxLength={64}
-                            pattern="[a-z][a-z0-9._\-]*"
-                            placeholder="Enter role name"
-                            value={roleName}
-                            onChange={(event) => setRoleName(event.target.value)}
-                            className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
-                          />
-                        </label>
+            {!roleDialogOpen && roleMutationError && <p role="alert" className="text-sm text-red-700">{roleMutationError}</p>}
+            {roles.length === 0 && <p className="text-sm text-slate-600">No roles or permissions found.</p>}
+            {roles.map(({ role, permissions: rolePermissions }) => (
+              <section key={role} className="rounded-2xl border border-slate-200 p-5">
+                <div className="flex items-center justify-between gap-4">
+                  <h3 className="text-lg font-semibold text-slate-950">{role}</h3>
+                  {canManageAccess && (
+                    <span className="flex gap-2">
+                      <button type="button" onClick={(event) => openRoleDialog(event.currentTarget, { role, permissions: rolePermissions })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">
+                        Edit
+                      </button>
+                      {role !== 'admin' && (
+                        <button type="button" onClick={() => deleteRole(role)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700">
+                          Delete
+                        </button>
                       )}
-                      <label className="grid gap-1 text-sm font-medium">
-                        Permissions (comma separated)
-                        <input
-                          placeholder="reports:read, reports:write"
-                          value={rolePermissions}
-                          onChange={(event) => setRolePermissions(event.target.value)}
-                          className="h-10 min-w-0 rounded-lg border border-slate-200 px-3 font-normal placeholder:text-slate-500"
-                        />
-                      </label>
-                      {roleMutationError && <p role="alert" className="text-sm text-red-700">{roleMutationError}</p>}
-                      <div className="flex justify-end gap-3 text-sm font-medium">
-                        <button type="button" disabled={savingRole} onClick={resetRoleForm} className="rounded-md border border-slate-200 px-4 py-2 hover:bg-slate-50 sm:px-6">
-                          Cancel
-                        </button>
-                        <button type="submit" disabled={savingRole} className="rounded-md bg-slate-900 px-4 py-2.5 text-white hover:bg-slate-800 disabled:opacity-60 sm:px-6">
-                          {savingRole ? 'Saving...' : editingRole ? 'Save role' : 'Create role'}
-                        </button>
-                      </div>
-                    </form>
-                  </DialogContent>
-                </Dialog>
-              )}
-              {!roleDialogOpen && roleMutationError && <p role="alert" className="text-sm text-red-700">{roleMutationError}</p>}
-              {roles.length === 0 && <p className="text-sm text-slate-600">No roles or permissions found.</p>}
-              {roles.map(({ role, permissions: rolePermissions }) => (
-                <section key={role} className="rounded-2xl border border-slate-200 p-5">
-                  <div className="flex items-center justify-between gap-4">
-                    <h3 className="text-lg font-semibold text-slate-950">{role}</h3>
-                    {canManageAccess && (
-                      <span className="flex gap-2">
-                        <button type="button" onClick={(event) => openRoleDialog(event.currentTarget, { role, permissions: rolePermissions })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">
-                          Edit
-                        </button>
-                        {role !== 'admin' && (
-                          <button type="button" onClick={() => deleteRole(role)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700">
-                            Delete
-                          </button>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                  <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
-                    {rolePermissions.map((permission) => <li key={permission}>{permission}</li>)}
-                  </ul>
-                </section>
-              ))}
-              </section>
-            )}
-
-            {activeTab === 'users' && (
-              <section role="tabpanel" aria-labelledby="users-tab" className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 id="users-heading" className="text-xl font-semibold">Users</h2>
-                  <p className="mt-1 text-sm text-slate-600">View accounts and manage their access.</p>
+                    </span>
+                  )}
                 </div>
-                <span className="shrink-0 text-sm text-slate-600">{users.length} {users.length === 1 ? 'user' : 'users'}</span>
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                  {rolePermissions.map((permission) => <li key={permission}>{permission}</li>)}
+                </ul>
+              </section>
+            ))}
+            </section>
+          )}
+
+          {activeTab === 'users' && (
+            <section role="tabpanel" aria-labelledby="users-tab" className="page-card space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 id="users-heading" className="text-xl font-semibold">Users</h2>
+                <p className="mt-1 text-sm text-slate-600">View accounts and manage their access.</p>
               </div>
-              {mutationStatus && <p role="status" className="text-sm text-green-700">{mutationStatus}</p>}
-              <div className="flex flex-wrap items-center gap-4">
-                <label className="grid min-w-0 grow basis-64 text-sm sm:max-w-[79%]">
-                  <span className="sr-only">Search by username</span>
-                  <input
-                    type="search"
-                    placeholder="Search by username"
-                    value={userSearch}
-                    onChange={(event) => { setUserSearch(event.target.value); setPage(1) }}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={activeUsersOnly}
-                    onChange={(event) => { setActiveUsersOnly(event.target.checked); setPage(1) }}
-                  />
-                  Active users only
-                </label>
-              </div>
-              {users.length === 0 ? (
-                <p className="text-sm text-slate-600">No users found.</p>
-              ) : filteredUsers.length === 0 ? (
-                <p className="text-sm text-slate-600">
-                  {activeUsersOnly && !userSearch.trim()
-                    ? 'No active users found.'
-                    : 'No users match the current filters.'}
-                </p>
-              ) : (
-                <div className="min-h-[360px] overflow-auto rounded-lg border border-slate-200">
-                  <table className="min-w-full text-left text-sm">
-                    <thead className="bg-slate-100 text-sm text-slate-600">
-                      <tr>
-                        <th scope="col" className="w-[30%] px-4 py-3 font-semibold">Username</th>
-                        <th scope="col" className="w-[25%] px-4 py-3 font-semibold">Roles</th>
-                        <th scope="col" className="w-[22%] px-4 py-3 font-semibold">Status</th>
+              <span className="shrink-0 text-sm text-slate-600">{users.length} {users.length === 1 ? 'user' : 'users'}</span>
+            </div>
+            {mutationStatus && <p role="status" className="text-sm text-green-700">{mutationStatus}</p>}
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="grid min-w-0 grow basis-64 text-sm sm:max-w-[79%]">
+                <span className="sr-only">Search by username</span>
+                <input
+                  type="search"
+                  placeholder="Search by username"
+                  value={userSearch}
+                  onChange={(event) => { setUserSearch(event.target.value); setPage(1) }}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-slate-950"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={activeUsersOnly}
+                  onChange={(event) => { setActiveUsersOnly(event.target.checked); setPage(1) }}
+                />
+                Active users only
+              </label>
+            </div>
+            {users.length === 0 ? (
+              <p className="text-sm text-slate-600">No users found.</p>
+            ) : filteredUsers.length === 0 ? (
+              <p className="text-sm text-slate-600">
+                {activeUsersOnly && !userSearch.trim()
+                  ? 'No active users found.'
+                  : 'No users match the current filters.'}
+              </p>
+            ) : (
+              <div className="min-h-[360px] overflow-auto rounded-lg border border-slate-200">
+                <table className="min-w-full text-left text-sm">
+                  <thead className="bg-slate-100 text-sm text-slate-600">
+                    <tr>
+                      <th scope="col" className="w-[30%] px-4 py-3 font-semibold">Username</th>
+                      <th scope="col" className="w-[25%] px-4 py-3 font-semibold">Roles</th>
+                      <th scope="col" className="w-[22%] px-4 py-3 font-semibold">Status</th>
+                      {canManageUsers && (
+                        <th scope="col" className="px-4 py-3 font-semibold">Actions</th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {visibleUsers.map((user) => (
+                      <tr key={user.username} className="bg-white">
+                        <th scope="row" className="whitespace-nowrap px-4 py-4 font-medium text-slate-950">
+                          {user.username}
+                        </th>
+                        <td className="px-4 py-4 text-slate-600">
+                          {user.roles.length > 0 ? user.roles.join(', ') : 'No roles'}
+                        </td>
+                        <td className="px-4 py-4 text-slate-600">
+                          <span className={`rounded-full px-3 py-1.5 text-xs font-medium ${user.disabled ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-800'}`}>
+                            {user.disabled ? 'Inactive' : 'Active'}
+                          </span>
+                        </td>
                         {canManageUsers && (
-                          <th scope="col" className="px-4 py-3 font-semibold">Actions</th>
+                          <td className="px-4 py-4">
+                            <button type="button" onClick={(event) => { opener.current = event.currentTarget; startEditing(user) }} className="rounded-lg border border-slate-200 px-4 py-2 font-medium hover:bg-slate-50">
+                              Manage
+                            </button>
+                          </td>
                         )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <footer className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+              <span>Showing {visibleUsers.length} of {filteredUsers.length} users</span>
+              <div className="flex items-center gap-3">
+                {pageCount > 1 && (
+                  <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button>
+                )}
+                <span aria-live="polite">Page {currentPage} of {pageCount}</span>
+                {pageCount > 1 && (
+                  <button type="button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button>
+                )}
+              </div>
+            </footer>
+            </section>
+          )}
+
+          {activeTab === 'audit' && (
+            <section role="tabpanel" aria-labelledby="audit-tab" className="page-card space-y-4">
+              <h2 id="audit-heading" className="text-2xl font-semibold text-slate-950">
+                Audit log
+              </h2>
+              {auditStatus === 'loading' && (
+                <p role="status" className="text-sm text-slate-600">Loading audit events...</p>
+              )}
+              {auditStatus === 'error' && (
+                <p role="alert" className="text-sm text-red-700">Unable to load audit events.</p>
+              )}
+              {auditStatus === 'ready' && auditEvents.length === 0 && (
+                <p className="text-sm text-slate-600">No audit events found.</p>
+              )}
+              {auditStatus === 'ready' && auditEvents.length > 0 && (
+                <div className="max-h-96 overflow-auto rounded-2xl border border-slate-200">
+                  <table className="min-w-full text-left text-sm">
+                    <thead className="sticky top-0 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                      <tr>
+                        <th scope="col" className="px-5 py-3 font-semibold">Event</th>
+                        <th scope="col" className="px-5 py-3 font-semibold">Actor</th>
+                        <th scope="col" className="px-5 py-3 font-semibold">Target</th>
+                        <th scope="col" className="px-5 py-3 font-semibold">Time</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {visibleUsers.map((user) => (
-                        <tr key={user.username} className="bg-white">
-                          <th scope="row" className="whitespace-nowrap px-4 py-4 font-medium text-slate-950">
-                            {user.username}
-                          </th>
-                          <td className="px-4 py-4 text-slate-600">
-                            {user.roles.length > 0 ? user.roles.join(', ') : 'No roles'}
+                      {auditEvents.map((event) => (
+                        <tr key={event.id}>
+                          <td className="px-5 py-4 font-medium text-slate-950">{event.event_type}</td>
+                          <td className="px-5 py-4 text-slate-600">{event.actor_username || 'System'}</td>
+                          <td className="px-5 py-4 text-slate-600">{event.target_username || '-'}</td>
+                          <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                            {new Date(event.created_at).toLocaleString()}
                           </td>
-                          <td className="px-4 py-4 text-slate-600">
-                            <span className={`rounded-full px-3 py-1.5 text-xs font-medium ${user.disabled ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-800'}`}>
-                              {user.disabled ? 'Inactive' : 'Active'}
-                            </span>
-                          </td>
-                          {canManageUsers && (
-                            <td className="px-4 py-4">
-                              <button type="button" onClick={(event) => { opener.current = event.currentTarget; startEditing(user) }} className="rounded-lg border border-slate-200 px-4 py-2 font-medium hover:bg-slate-50">
-                                Manage
-                              </button>
-                            </td>
-                          )}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               )}
-              <footer className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-                <span>Showing {visibleUsers.length} of {filteredUsers.length} users</span>
-                <div className="flex items-center gap-3">
-                  {pageCount > 1 && (
-                    <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button>
-                  )}
-                  <span aria-live="polite">Page {currentPage} of {pageCount}</span>
-                  {pageCount > 1 && (
-                    <button type="button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button>
-                  )}
-                </div>
-              </footer>
-              </section>
-            )}
-
-            {activeTab === 'audit' && (
-              <section role="tabpanel" aria-labelledby="audit-tab" className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-                <h2 id="audit-heading" className="text-2xl font-semibold text-slate-950">
-                  Audit log
-                </h2>
-                {auditStatus === 'loading' && (
-                  <p role="status" className="text-sm text-slate-600">Loading audit events...</p>
-                )}
-                {auditStatus === 'error' && (
-                  <p role="alert" className="text-sm text-red-700">Unable to load audit events.</p>
-                )}
-                {auditStatus === 'ready' && auditEvents.length === 0 && (
-                  <p className="text-sm text-slate-600">No audit events found.</p>
-                )}
-                {auditStatus === 'ready' && auditEvents.length > 0 && (
-                  <div className="max-h-96 overflow-auto rounded-2xl border border-slate-200">
-                    <table className="min-w-full text-left text-sm">
-                      <thead className="sticky top-0 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-                        <tr>
-                          <th scope="col" className="px-5 py-3 font-semibold">Event</th>
-                          <th scope="col" className="px-5 py-3 font-semibold">Actor</th>
-                          <th scope="col" className="px-5 py-3 font-semibold">Target</th>
-                          <th scope="col" className="px-5 py-3 font-semibold">Time</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {auditEvents.map((event) => (
-                          <tr key={event.id}>
-                            <td className="px-5 py-4 font-medium text-slate-950">{event.event_type}</td>
-                            <td className="px-5 py-4 text-slate-600">{event.actor_username || 'System'}</td>
-                            <td className="px-5 py-4 text-slate-600">{event.target_username || '-'}</td>
-                            <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                              {new Date(event.created_at).toLocaleString()}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-            )}
-          </div>
-        )}
-      </section>
-    </PageShell>
+            </section>
+          )}
+        </div>
+      )}
+    </>
   )
 }
 

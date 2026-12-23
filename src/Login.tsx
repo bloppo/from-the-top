@@ -37,8 +37,8 @@ export default function Login() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f5f6fb] px-4 py-6 text-slate-600 sm:px-8">
-      <div className="w-full max-w-md rounded-[2rem] border border-slate-200/80 bg-white px-6 py-10 shadow-[0_24px_80px_-40px_rgba(30,41,59,0.28)] sm:px-10">
+    <main className="grid min-h-dvh place-items-center bg-slate-50 p-4 text-slate-900">
+      <div className="page-card w-full max-w-md">
         <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
           Login
         </h1>
@@ -56,7 +56,7 @@ export default function Login() {
               autoFocus
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-950 focus:outline-2 focus:outline-offset-2 focus:outline-violet-600"
+              className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm focus:outline-slate-700"
             />
           </div>
           <div>
@@ -69,7 +69,7 @@ export default function Login() {
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-950 focus:outline-2 focus:outline-offset-2 focus:outline-violet-600"
+              className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm focus:outline-slate-700"
             />
           </div>
           {(error || storageError) && (
@@ -79,7 +79,7 @@ export default function Login() {
           )}
           <button
             type="submit"
-            className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+            className="action-primary w-full"
           >
             Login
           </button>

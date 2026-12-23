@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { ErrorBoundary } from 'react-error-boundary'
 import type { Mesh } from 'three'
-import PageShell from './PageShell'
+import { PageHeading } from './PageShell'
 
 function SceneErrorFallback() {
   return (
@@ -34,40 +34,36 @@ function RotatingCube() {
 
 function Page3() {
   return (
-    <PageShell>
-      <section className="px-6 py-10 sm:px-10 sm:py-14 lg:px-16">
-              <h1 className="text-4xl font-semibold tracking-[-0.06em] text-slate-950 sm:text-5xl">
-                3D cube
-              </h1>
-              <p id="cube-instructions" className="mt-4 text-base leading-7 text-slate-600">
-                Drag to orbit around the cube. Scroll or pinch to zoom.
+    <>
+      <PageHeading
+        title="3D cube"
+        description={<span id="cube-instructions">Drag to orbit around the cube. Scroll or pinch to zoom.</span>}
+      />
+      <div className="page-card mt-7 flex h-80 items-center justify-center overflow-hidden sm:h-[32rem]">
+        <ErrorBoundary
+          FallbackComponent={SceneErrorFallback}
+          onError={(error, info) => {
+            console.error('Unable to render the 3D scene:', error, info)
+          }}
+        >
+          <Canvas
+            aria-label="A rotating purple 3D cube"
+            aria-describedby="cube-instructions"
+            camera={{ position: [4, 3, 5], fov: 45 }}
+            fallback={
+              <p role="alert" className="p-6 text-center text-sm text-slate-700">
+                Your browser does not support the canvas element.
               </p>
-              <div className="mt-8 flex h-80 items-center justify-center overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-cyan-50 sm:h-[32rem]">
-                <ErrorBoundary
-                  FallbackComponent={SceneErrorFallback}
-                  onError={(error, info) => {
-                    console.error('Unable to render the 3D scene:', error, info)
-                  }}
-                >
-                  <Canvas
-                    aria-label="A rotating purple 3D cube"
-                    aria-describedby="cube-instructions"
-                    camera={{ position: [4, 3, 5], fov: 45 }}
-                    fallback={
-                      <p role="alert" className="p-6 text-center text-sm text-slate-700">
-                        Your browser does not support the canvas element.
-                      </p>
-                    }
-                  >
-                    <ambientLight intensity={1.2} />
-                    <directionalLight position={[4, 5, 6]} intensity={3} />
-                    <RotatingCube />
-                    <OrbitControls enablePan={false} minDistance={3} maxDistance={12} />
-                  </Canvas>
-                </ErrorBoundary>
-              </div>
-      </section>
-    </PageShell>
+            }
+          >
+            <ambientLight intensity={1.2} />
+            <directionalLight position={[4, 5, 6]} intensity={3} />
+            <RotatingCube />
+            <OrbitControls enablePan={false} minDistance={3} maxDistance={12} />
+          </Canvas>
+        </ErrorBoundary>
+      </div>
+    </>
   )
 }
 

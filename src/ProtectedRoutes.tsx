@@ -1,4 +1,5 @@
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
+import PageShell from './PageShell'
 import { useAuth } from './auth'
 
 function ProtectedRoutes() {
@@ -7,7 +8,7 @@ function ProtectedRoutes() {
 
   if (loading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f5f6fb] text-slate-600">
+      <main className="grid min-h-dvh place-items-center bg-slate-50 text-sm text-slate-600">
         Checking session…
       </main>
     )
@@ -23,7 +24,7 @@ function ProtectedRoutes() {
     )
   }
 
-  return <Outlet />
+  return <PageShell />
 }
 
 export default ProtectedRoutes

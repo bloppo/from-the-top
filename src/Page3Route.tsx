@@ -4,7 +4,7 @@ const Page3 = lazy(() => import('./Page3.tsx'))
 
 function Page3Route() {
   return (
-    <Suspense fallback={<p role="status">Loading 3D scene...</p>}>
+    <Suspense fallback={<p role="status" className="page-card text-sm text-slate-600">Loading 3D scene...</p>}>
       <Page3 />
     </Suspense>
   )

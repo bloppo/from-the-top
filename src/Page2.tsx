@@ -1,5 +1,5 @@
-import { StarterPage } from './App'
-import { Button } from '@/components/ui/button'
+import { StarterContent } from './App'
+import { PageHeading } from './PageShell'
 import {
   Dialog,
   DialogClose,
@@ -89,58 +89,51 @@ function Page2() {
   }
 
   return (
-    <StarterPage layout="flex">
-      <button
-        type="button"
-        className="ml-3 mt-8 rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-        onClick={() =>
-          setNotice({
-            title: 'Hello',
-            description: 'Hello from Codex',
-          })
-        }
-      >
-        Click Me
-      </button>
-      <Button
-        type="button"
-        variant="outline"
-        className="ml-3 mt-8"
-        onClick={handleGoodbye}
-      >
-        Goodbye
-      </Button>
-      {usersState === 'loading' && (
-        <p role="status" className="ml-3 mt-8 text-sm text-slate-600">
-          Loading users...
-        </p>
-      )}
-      {usersState === 'empty' && (
-        <p className="ml-3 mt-8 text-sm text-slate-600">No users found.</p>
-      )}
-      {usersState === 'error' && (
-        <p role="alert" className="ml-3 mt-8 text-sm text-red-700">
-          Unable to load users.
-        </p>
-      )}
-      {usersState === 'ready' && (
-        <div className="ml-3 mt-8 space-y-3">
-          <h2 className="text-sm font-semibold text-slate-950">Users</h2>
-          <ul className="space-y-2">
-            {users.map((user) => (
-              <li
-                key={user.username}
-                className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600"
-              >
-                <span className="font-medium text-slate-950">
-                  {user.name}
-                </span>{' '}
-                ({user.username}) — {user.position}, age {user.age}
-              </li>
-            ))}
-          </ul>
+    <>
+      <PageHeading title="Page 2" description="View users and their details.">
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="action-primary"
+            onClick={() => setNotice({ title: 'Hello', description: 'Hello from Codex' })}
+          >
+            Click Me
+          </button>
+          <button type="button" className="action-secondary" onClick={handleGoodbye}>
+            Goodbye
+          </button>
         </div>
-      )}
+      </PageHeading>
+      <section className="page-card mt-7 space-y-4">
+        <h2 className="text-xl font-semibold">Users</h2>
+        {usersState === 'loading' && <p role="status" className="text-sm text-slate-600">Loading users...</p>}
+        {usersState === 'empty' && <p className="text-sm text-slate-600">No users found.</p>}
+        {usersState === 'error' && <p role="alert" className="text-sm text-red-700">Unable to load users.</p>}
+        {usersState === 'ready' && (
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <table aria-label="Users" className="min-w-full text-left text-sm text-slate-600">
+              <thead className="bg-slate-100">
+                <tr>
+                  {['Name', 'Username', 'Position', 'Age'].map((label) => (
+                    <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {users.map((user) => (
+                  <tr key={user.username}>
+                    <th scope="row" className="px-4 py-4 font-medium text-slate-900">{user.name}</th>
+                    <td className="px-4 py-4">{user.username}</td>
+                    <td className="px-4 py-4">{user.position}</td>
+                    <td className="px-4 py-4">{user.age}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <StarterContent />
       <Dialog
         open={notice !== null}
         onOpenChange={(open) => {
@@ -149,17 +142,17 @@ function Page2() {
           }
         }}
       >
-        <DialogContent>
-          <DialogTitle>{notice?.title}</DialogTitle>
+        <DialogContent overlayClassName="bg-slate-900/[0.36]!" className="max-w-[480px]! border-slate-200!">
+          <DialogTitle className="text-2xl! leading-8!">{notice?.title}</DialogTitle>
           <DialogDescription>{notice?.description}</DialogDescription>
           <div className="flex justify-end">
             <DialogClose asChild>
-              <Button type="button">Close</Button>
+              <button type="button" className="action-primary">Close</button>
             </DialogClose>
           </div>
         </DialogContent>
       </Dialog>
-    </StarterPage>
+    </>
   )
 }
 

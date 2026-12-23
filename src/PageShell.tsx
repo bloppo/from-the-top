@@ -1,38 +1,33 @@
 import type { ReactNode } from 'react'
+import { Outlet, useLocation } from 'react-router'
 import PageHeader from './PageHeader'
 
-type PageShellProps = {
-  fullWidth?: boolean
-  children: ReactNode
-  contentClassName?: string
+type PageHeadingProps = {
+  title: string
+  description: ReactNode
+  children?: ReactNode
 }
 
-function PageShell({ children, contentClassName, fullWidth = false }: PageShellProps) {
-  if (fullWidth) {
-    return (
-      <main className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 lg:h-dvh lg:flex-row">
-        <PageHeader fullWidth />
-        <div className="min-w-0 flex-1 lg:overflow-y-auto">{children}</div>
-      </main>
-    )
-  }
-
+export function PageHeading({ title, description, children }: PageHeadingProps) {
   return (
-    <main className="h-screen overflow-hidden bg-[#f5f6fb] px-4 py-6 text-slate-600 sm:px-8 sm:py-10">
-      <div className="mx-auto h-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-40px_rgba(30,41,59,0.28)]">
-        <div className="flex h-full min-h-0 flex-col lg:flex-row">
-          <PageHeader />
-          <div
-            className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${
-              contentClassName ?? ''
-            }`}
-          >
-            {children}
-          </div>
-        </div>
+    <header className="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+        <p className="mt-1 text-sm text-slate-600">{description}</p>
       </div>
-    </main>
+      {children}
+    </header>
   )
 }
 
-export default PageShell
+export default function PageShell() {
+  const { pathname } = useLocation()
+  return (
+    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 lg:h-dvh lg:flex-row">
+      <PageHeader />
+      <main key={pathname} className="min-w-0 flex-1 p-4 sm:p-8 lg:overflow-y-auto">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
