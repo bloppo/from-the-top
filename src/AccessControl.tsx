@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './components/ui/dialog'
 import { PageHeading } from './PageShell'
 import PermissionSelector from './PermissionSelector'
-import { requiredAdminPermissions } from './permissions'
+import { builtInRoles, requiredAdminPermissions } from './permissions'
 import { useAuth } from './auth'
 
 type RolePermissions = {
@@ -95,11 +95,17 @@ function AccessControl() {
 
   function withinScope(name: string) {
     if (currentRole === 'admin') return true
-    if (name === 'admin') return false
+    if (currentRole === 'manager' && name !== 'user') return false
+    if (builtInRoles.includes(name) && name !== 'user') return false
     const target = roles.find((item) => item.role === name)
     return !target || target.permissions.every((grant) => permissions.includes(grant))
   }
-  const roleOptions = new Set(['user', 'admin', ...roles.map(({ role }) => role), form.role].filter(withinScope))
+  const roleOptions = new Set(['user', ...roles.map(({ role }) => role), form.role].filter(withinScope))
+
+  function canManageAccount(user: ManagedUser) {
+    if (currentRole === 'manager' && user.roles.length === 0) return false
+    return user.roles.every(withinScope)
+  }
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     const [rolesResponse, usersResponse] = await Promise.all([
@@ -438,7 +444,9 @@ function AccessControl() {
                     {editingUsername ? `Edit ${editingUsername}` : 'Create user'}
                   </DialogTitle>
                   <DialogDescription className="mt-1 text-slate-500!">
-                    {editingUsername ? 'Manage account access and credentials.' : 'Provision an account and assign an initial role.'}
+                    {editingUsername
+                      ? 'Manage account access and credentials.'
+                      : canAssign ? 'Provision an account and assign an initial role.' : 'Create a standard user account.'}
                   </DialogDescription>
                 </div>
                 <form onSubmit={submitUser} className="grid gap-[21px]">
@@ -581,7 +589,7 @@ function AccessControl() {
                       <button type="button" onClick={(event) => openRoleDialog(event.currentTarget, { role, permissions: rolePermissions })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">
                         Edit
                       </button>
-                      {role !== 'admin' && role !== 'user' && (
+                      {!builtInRoles.includes(role) && (
                         <button type="button" onClick={() => deleteRole(role)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700">
                           Delete
                         </button>
@@ -664,7 +672,7 @@ function AccessControl() {
                         </td>
                         {canManageUsers && (
                           <td className="px-4 py-2">
-                            {user.roles.every(withinScope) && (
+                            {canManageAccount(user) && (
                               <button type="button" onClick={(event) => { opener.current = event.currentTarget; startEditing(user) }} className="rounded-lg border border-slate-200 bg-blue-200 px-4 py-2 font-medium hover:bg-blue-300">
                                 Manage
                               </button>

@@ -1,4 +1,4 @@
-import { permissionGroups, requiredAdminPermissions, standardPermissions } from './permissions'
+import { permissionGroups, permissionLimit, requiredAdminPermissions, standardPermissions } from './permissions'
 
 type PermissionSelectorProps = {
   role: string | null
@@ -24,7 +24,9 @@ export default function PermissionSelector({
   }
 
   const required = role === 'admin' ? requiredAdminPermissions : []
+  const limit = permissionLimit(role)
   const editable = [...standardPermissions, ...custom].filter((key) =>
+    (!limit || limit.includes(key)) &&
     !required.includes(key) && (actorRole === 'admin' || (role !== 'admin' && grants.includes(key))),
   )
   const editableCount = editable.filter((key) => selected.includes(key)).length
@@ -53,6 +55,13 @@ export default function PermissionSelector({
           </button>
         </div>
       </div>
+      {limit && (
+        <p className="text-xs text-slate-600">
+          {role === 'manager'
+            ? 'Managers can manage standard user accounts only. They cannot assign roles.'
+            : 'Auditors have read-only access.'}
+        </p>
+      )}
       {actorRole !== 'admin' && (
         <p className="text-xs text-slate-600">You can grant only permissions you have.</p>
       )}

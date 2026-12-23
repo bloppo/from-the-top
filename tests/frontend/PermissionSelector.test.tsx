@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PermissionSelector from '../../src/PermissionSelector'
-import { requiredAdminPermissions, standardPermissions } from '../../src/permissions'
+import { permissionLimit, requiredAdminPermissions, standardPermissions } from '../../src/permissions'
 
 function Selector({
   role = 'editor', original = [], actorRole = 'admin', grants = [],
@@ -22,6 +22,8 @@ function Selector({
 
 it('matches the server catalog and required admin grants', () => {
   const backend = jest.requireActual('../../backend/permissions')
+  expect(permissionLimit('manager')).toEqual(backend.managerPermissions)
+  expect(permissionLimit('auditor')).toEqual(backend.auditorPermissions)
   expect(standardPermissions).toEqual(backend.standardPermissions)
   expect(requiredAdminPermissions).toEqual(backend.requiredAdminPermissions)
 })
@@ -61,4 +63,14 @@ it('preserves custom grants and permits undoing removal before saving', async ()
   expect(custom).not.toBeChecked()
   await user.click(custom)
   expect(custom).toBeChecked()
+})
+
+it.each(['manager', 'auditor'])('limits bulk selection for %s', async (role) => {
+  const user = userEvent.setup()
+  render(<Selector role={role} />)
+  await user.click(screen.getByRole('button', { name: 'Select all' }))
+  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(role === 'manager' ? 8 : 4)
+  expect(screen.getByRole('checkbox', { name: 'Assign roles' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: 'Manage roles' })).toBeDisabled()
+  if (role === 'auditor') expect(screen.getByRole('checkbox', { name: 'Edit users' })).toBeDisabled()
 })

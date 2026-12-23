@@ -5,7 +5,18 @@ const requiredAdminPermissions = [
   'roles:read', 'roles:manage', 'audit:read',
 ]
 const standardPermissions = [...pagePermissions, ...requiredAdminPermissions]
-const builtInRoles = ['admin', 'user']
+const managerPermissions = [
+  ...pagePermissions, 'users:read', 'users:create', 'users:update',
+  'users:disable', 'users:reset-password',
+]
+const auditorPermissions = ['home:read', 'users:read', 'roles:read', 'audit:read']
+const builtInRoles = ['admin', 'user', 'manager', 'auditor']
+
+function effectivePermissions(role, grants) {
+  if (role === 'manager') return grants.filter((grant) => managerPermissions.includes(grant))
+  if (role === 'auditor') return grants.filter((grant) => auditorPermissions.includes(grant))
+  return grants
+}
 
 function userUpdatePermissions({ password, disabled, role }) {
   const required = ['users:update']
@@ -16,15 +27,20 @@ function userUpdatePermissions({ password, disabled, role }) {
 }
 
 function canManageRole(actor, role, grants) {
-  return actor.role === 'admin' || (
-    role !== 'admin' && grants.every((grant) => actor.permissions.includes(grant))
-  )
+  if (actor.role === 'admin') return true
+  if (actor.role === 'auditor') return false
+  if (actor.role === 'manager' && role !== 'user') return false
+  if (builtInRoles.includes(role) && role !== 'user') return false
+  return grants.every((grant) => actor.permissions.includes(grant))
 }
 
 module.exports = {
   standardPermissions,
   requiredAdminPermissions,
   builtInRoles,
+  managerPermissions,
+  auditorPermissions,
+  effectivePermissions,
   userUpdatePermissions,
   canManageRole,
 }

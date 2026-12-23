@@ -1,10 +1,13 @@
 const request = require('supertest')
 const { readMigrations, getMigrationVariables } = require('../../backend/migrate')
 
-const { standardPermissions, requiredAdminPermissions } = require('../../backend/permissions')
+const {
+  standardPermissions, requiredAdminPermissions, managerPermissions, auditorPermissions,
+} = require('../../backend/permissions')
 let mockRole
 let mockPermissions
 let mockAdminCount
+let mockAccountRoles
 let mockGrants
 const mockQueries = []
 
@@ -29,7 +32,7 @@ jest.mock('neo4j-driver', () => ({
           if (query.includes('count(DISTINCT admin)')) return row({ count: mockAdminCount })
           if (query.includes('count(user)')) return row({ count: 0 })
           if (query.includes('RETURN user.disabled AS disabled')) {
-            return row({ disabled: false, roles: [parameters.username === 'demo' ? 'admin' : 'user'] })
+            return row({ disabled: false, roles: mockAccountRoles[parameters.username] ?? ['user'] })
           }
           if (query.includes('user.username AS username')) {
             return row({ username: parameters.username ?? 'demo', roles: ['admin'], disabled: false })
@@ -73,7 +76,13 @@ describe('backend API', () => {
   beforeEach(() => {
     mockRole = 'admin'
     mockPermissions = standardPermissions
+    mockAccountRoles = {
+      demo: ['admin'], supervisor: ['manager'], inspector: ['auditor'],
+      custom: ['editor'], mixed: ['user', 'manager'], unassigned: [],
+    }
     mockGrants = {
+      manager: managerPermissions,
+      auditor: auditorPermissions,
       admin: standardPermissions,
       user: ['home:read', 'page2:read', 'page3:read'],
       reviewer: ['audit:read'],
@@ -95,6 +104,61 @@ describe('backend API', () => {
     const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
     expect(names.sort()).toEqual([...standardPermissions].sort())
     expect(names).toHaveLength(12)
+  })
+
+  it('provisions the V011 role grants without assigning accounts', async () => {
+    const migration = (await readMigrations()).find(({ version }) => version === 11)
+    expect(migration.statements).toHaveLength(1)
+    const [query] = migration.statements
+    expect(query).not.toContain('HAS_ROLE')
+    expect(query).toContain('AS migrationTarget')
+    for (const name of ['manager', 'auditor']) {
+      const list = query.split(`name: '${name}', grants: [`)[1].split(']')[0]
+      const grants = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1])
+      expect(grants).toEqual(mockGrants[name])
+    }
+  })
+
+  it('allows managers to create and maintain standard users only', async () => {
+    const agent = await signedIn('manager', managerPermissions)
+    await agent.get('/api/users/manage').expect(200)
+    await agent.get('/api/access-control').expect(403)
+    await agent.get('/api/audit-log').expect(403)
+    const account = { username: 'example', password: 'Example12345!' }
+    await agent.post('/api/users/manage').send(account).expect(201, { username: 'example', role: 'user' })
+    await agent.post('/api/users/manage').send({ ...account, role: 'manager' }).expect(403)
+    await agent.patch('/api/users/manage/other').send({ role: 'user' }).expect(403)
+    await agent.patch('/api/users/manage/other').send({ disabled: true, password: 'Example12345!' }).expect(200)
+    for (const target of ['demo', 'supervisor', 'inspector', 'custom', 'mixed', 'unassigned']) {
+      await agent.patch('/api/users/manage/' + target).send({ disabled: true }).expect(403)
+    }
+    await agent.patch('/api/users/manage/supervisor').send({ password: 'Example12345!' }).expect(403)
+  })
+
+  it('keeps auditors read-only even if stored grants are too broad', async () => {
+    const agent = await signedIn('auditor', standardPermissions)
+    const session = await agent.get('/api/session').expect(200)
+    expect(session.body.permissions).toEqual(auditorPermissions)
+    for (const path of ['/api/users/manage', '/api/access-control', '/api/audit-log']) {
+      await agent.get(path).expect(200)
+    }
+    await agent.post('/api/users/manage').send({}).expect(403)
+    await agent.patch('/api/users/manage/other').send({ disabled: true }).expect(403)
+    await agent.delete('/api/access-control/roles/editor').expect(403)
+    await agent.post('/api/access-control/roles').send({ role: 'editor' }).expect(403)
+    await agent.patch('/api/access-control/roles/editor').send({ permissions: [] }).expect(403)
+  })
+
+  it('allows admins to assign both roles and blocks excess grants', async () => {
+    const agent = await signedIn()
+    for (const role of ['manager', 'auditor']) {
+      await agent.patch('/api/users/manage/example').send({ role }).expect(200)
+      await agent.post('/api/access-control/roles').send({ role }).expect(409)
+      await agent.patch('/api/access-control/roles/' + role)
+        .send({ permissions: [...mockGrants[role], 'users:assign-role'] }).expect(409)
+      await agent.patch('/api/access-control/roles/' + role)
+        .send({ permissions: mockGrants[role] }).expect(200)
+    }
   })
 
   it('separates audit, role and user reads', async () => {
@@ -148,7 +212,7 @@ describe('backend API', () => {
 
   it('protects built-in roles, essential grants and the permission catalog', async () => {
     const agent = await signedIn()
-    for (const role of ['admin', 'user']) {
+    for (const role of ['admin', 'user', 'manager', 'auditor']) {
       await agent.delete('/api/access-control/roles/' + role).expect(400)
     }
     for (const grant of requiredAdminPermissions) {

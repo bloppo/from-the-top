@@ -80,3 +80,15 @@ export const standardPermissions = permissionGroups.flatMap((group) => group.opt
 export const requiredAdminPermissions = permissionGroups
   .filter((group) => group.requiredForAdmin)
   .flatMap((group) => group.options.map(([key]) => key))
+
+export const builtInRoles = ['admin', 'user', 'manager', 'auditor']
+
+export function permissionLimit(role: string | null): string[] | undefined {
+  if (role === 'manager') {
+    return [
+      'home:read', 'page2:read', 'page3:read', 'users:read',
+      'users:create', 'users:update', 'users:disable', 'users:reset-password',
+    ]
+  }
+  if (role === 'auditor') return ['home:read', 'users:read', 'roles:read', 'audit:read']
+}

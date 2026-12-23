@@ -15,7 +15,7 @@ const {
 
 const {
   standardPermissions, requiredAdminPermissions, builtInRoles,
-  userUpdatePermissions, canManageRole,
+  userUpdatePermissions, canManageRole, effectivePermissions,
 } = require('./permissions')
 
 const app = express()
@@ -215,7 +215,8 @@ async function getAuthenticatedSession(request) {
 
   const expiresAt = Date.now() + sessionTtlMs
   await sessionStore.touch(sessionId, storedSession.data, expiresAt)
-  return { id: sessionId, ...storedSession.data }
+  const { role, permissions } = storedSession.data
+  return { id: sessionId, ...storedSession.data, permissions: effectivePermissions(role, permissions) }
 }
 
 async function requireAuthentication(request, response, next) {
@@ -447,7 +448,9 @@ async function getUserAuthorization(username) {
     passwordSalt: authorization.get('passwordSalt'),
     disabled: authorization.get('disabled') === true,
     role: authorization.get('role'),
-    permissions: authorization.get('permissions').filter(Boolean),
+    permissions: effectivePermissions(
+      authorization.get('role'), authorization.get('permissions').filter(Boolean),
+    ),
   }
 }
 
@@ -620,6 +623,10 @@ app.post(
   requirePermission('roles:manage'),
   async (request, response) => {
     const { role, permissions = [] } = request.body || {}
+    if (builtInRoles.includes(role)) {
+      response.status(409).json({ error: 'Built-in role names are reserved.' })
+      return
+    }
     if (!isValidRole(role) || !isValidPermissionList(permissions)) {
       response.status(400).json({ error: 'Invalid role or permissions.' })
       return
@@ -666,6 +673,11 @@ app.patch(
     const { permissions } = request.body || {}
     if (!isValidRole(role) || !isValidPermissionList(permissions)) {
       response.status(400).json({ error: 'Invalid role or permissions.' })
+      return
+    }
+
+    if (effectivePermissions(role, permissions).length !== permissions.length) {
+      response.status(409).json({ error: 'These permissions exceed the limits for this built-in role.' })
       return
     }
 
@@ -907,6 +919,9 @@ app.patch(
         }
 
         const currentRoles = current.get('roles').filter(Boolean)
+        if (request.session.role === 'manager' && currentRoles.length === 0) {
+          throw new UserManagementError(403, 'Managers can only update standard user accounts.')
+        }
         for (const name of currentRoles) {
           await checkTargetRole(transaction, request.session, name)
         }

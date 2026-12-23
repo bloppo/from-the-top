@@ -1,19 +1,21 @@
 import userEvent from '@testing-library/user-event'
 import { within, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import { permissionLimit, pages, canAccess } from '../../src/permissions'
 import AccessControl from '../../src/AccessControl'
 
 const adminPermissions = [
   'users:read', 'users:create', 'users:update', 'users:disable', 'users:reset-password',
   'users:assign-role', 'roles:read', 'roles:manage', 'audit:read',
 ]
+let mockRole = 'admin'
 let mockPermissions = adminPermissions
 const mockLogout = jest.fn()
 
 jest.mock('../../src/auth', () => ({
   useAuth: () => ({
     authenticated: true,
-    role: 'admin',
+    role: mockRole,
     permissions: mockPermissions,
     loading: false,
     storageError: null,
@@ -25,9 +27,68 @@ jest.mock('../../src/auth', () => ({
 describe('Access Control', () => {
   afterEach(() => {
     jest.useRealTimers()
+    mockRole = 'admin'
     mockPermissions = adminPermissions
     jest.clearAllMocks()
     jest.restoreAllMocks()
+  })
+
+  function renderAccounts(role: string) {
+    mockRole = role
+    mockPermissions = permissionLimit(role) ?? adminPermissions
+    const names = ['admin', 'manager', 'auditor', 'user', 'custom']
+    jest.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+      ok: true,
+      status: 200,
+      json: async () => input === '/api/users/manage'
+        ? [
+            ...names.map((name) => ({ username: name + '-account', roles: [name] })),
+            { username: 'unassigned', roles: [] },
+            { username: 'mixed', roles: ['user', 'manager'] },
+          ]
+        : names.map((name) => ({ role: name, permissions: permissionLimit(name) ?? [] })),
+    }))
+    render(<MemoryRouter><AccessControl /></MemoryRouter>)
+    return userEvent.setup()
+  }
+
+  it('gives managers controls for standard accounts only', async () => {
+    const user = renderAccounts('manager')
+    const manage = await screen.findByRole('button', { name: 'Manage' })
+    expect(manage.closest('tr')).toHaveTextContent('user-account')
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    expect(pages.filter((page) => canAccess(page, mockPermissions))).toHaveLength(4)
+    await user.click(manage)
+    expect(screen.getByLabelText(/New password/)).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: 'Disabled' })).toBeEnabled()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Create user' }))
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('gives auditors all three read-only tabs and only two sidebar pages', async () => {
+    const user = renderAccounts('auditor')
+    await screen.findByRole('table')
+    expect(pages.filter((page) => canAccess(page, mockPermissions)).map((page) => page.path))
+      .toEqual(['/', '/access-control'])
+    expect(screen.getAllByRole('tab')).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /Manage|Create user/ })).toBeNull()
+    await user.click(screen.getByRole('tab', { name: 'Roles & Permissions' }))
+    expect(screen.getByRole('heading', { name: 'manager' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Edit|Delete|Create role/ })).toBeNull()
+  })
+
+  it('exposes provisioned roles to admins and protects all four built-ins from deletion', async () => {
+    const user = renderAccounts('admin')
+    await user.click(await screen.findByRole('button', { name: 'Create user' }))
+    for (const name of ['manager', 'auditor']) {
+      expect(screen.getByRole('option', { name })).toBeInTheDocument()
+    }
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('tab', { name: 'Roles & Permissions' }))
+    const remove = screen.getByRole('button', { name: 'Delete' })
+    expect(remove.closest('section')).toHaveTextContent('custom')
   })
 
   it('displays roles and permissions from the backend', async () => {

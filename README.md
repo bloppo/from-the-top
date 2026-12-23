@@ -13,7 +13,7 @@ role-based authorization.
 - **Database:** Neo4j accessed through `neo4j-driver`.
 - **Sessions:** PostgreSQL-backed session records with a 15-minute sliding
   expiration.
-- **Authorization:** `admin` and `user` roles with migration-managed
+- **Authorization:** `admin`, `manager`, `user` and `auditor` roles with migration-managed
   permissions.
 
 ## Requirements
@@ -87,13 +87,19 @@ Current migrations:
   and permission management to the admin role.
 - `V010__Establish_granular_permissions.cypher` seeds the permission catalog,
   expands legacy grants and protects access to administration.
+- `V011__Add_manager_and_auditor_roles.cypher` provisions the two roles and
+  their grants in one statement. It does not assign roles or modify users.
 
-Deploy V010 with the matching API and frontend. Stop older API instances,
+Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
 then start the updated application. Existing sessions require a new login.
 Verify that a non-demo administrator can sign in before resuming traffic.
 The migration runner records completion after all statements succeed.
-V010 can be retried if interrupted.
+V011 requires the V010 permission catalog. If either role name already
+belongs to a custom role, or a required permission is missing or duplicated,
+the migration returns no target and the runner stops. Review conflicts before
+deployment and resolve them through a migration. The current runner reports
+a missing configured user for any empty migration target, including V011.
 
 Use migrations for schema, bootstrap roles and permission definitions.
 Authenticated APIs handle runtime user accounts, role assignments and
@@ -200,6 +206,27 @@ cookie and permission middleware contracts.
 
 ## Roles and permissions
 
+### Built-in roles after V011
+
+| Role | Default pages | Access Control |
+| --- | --- | --- |
+| `admin` | Home, Page 2, Page 3 | All sections and actions, including assigning built-in roles |
+| `manager` | Home, Page 2, Page 3 | View the user list, create standard users, reset their passwords and enable or disable their accounts |
+| `user` | Home, Page 2, Page 3 | None |
+| `auditor` | Home | Read users, roles, permissions and audit events |
+
+Administrators can assign the new roles from **Access Control / Users**
+using **Create user** or **Manage**. An affected user signs in again after
+a role change. All four built-in roles are protected from deletion.
+
+The manager and auditor defaults are also their permission ceilings.
+Administrators can remove and restore grants within those limits. Managers
+cannot assign roles or edit accounts with no role or any role other than
+`user`. Managers cannot manage roles or view the audit log. Auditors have
+no write actions. The API enforces these restrictions on every request.
+
+### Permission catalog
+
 The standard catalog contains 12 grants. V010 assigns all 12 to `admin`.
 The nine user, role and audit grants are mandatory for administrators.
 
@@ -221,7 +248,7 @@ to role management. Separate read grants are needed to open the corresponding
 administration sections. Existing custom grants can be retained or removed.
 New assignments must use the standard catalog in `backend/permissions.js`.
 
-In **Access Control ? Roles & Permissions**, choose **Create role** or
+In **Access Control / Roles & Permissions**, choose **Create role** or
 **Edit**. Checkboxes group permissions by page access, user management,
 role management and auditing. **Select all** and **Clear all** affect only
 editable permissions. Required admin grants stay checked. Existing custom
@@ -230,8 +257,7 @@ added again through this dialog. Cancel discards unsaved changes.
 
 The API checks permissions independently of the UI. Delegated administrators
 can only manage or assign roles whose grants they already hold, and cannot
-manage the admin role or accounts assigned to it. Neither built-in role can
-be deleted. Management transactions acquire a shared serialization point by
+manage the admin, manager or auditor roles or accounts assigned to them. Management transactions acquire a shared serialization point by
 writing to the admin role before checking live grants and counting distinct
 active admins. The demo account does not count in production.
 User updates invalidate that user's sessions. Role edits invalidate sessions
