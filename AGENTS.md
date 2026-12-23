@@ -9,6 +9,9 @@ Before editing any code, explain your plan, list files to change, and wait for m
   assignments through authenticated service endpoints. They must be
   permission-protected, validated, transactional, audited where supported,
   covered by mocked-Neo4j tests, and must preserve the last active admin.
+- Runtime role and permission administration may use authenticated service
+  endpoints with the same requirements. Schema and bootstrap authorization
+  changes remain migration-managed.
 
 ## Testing conventions
 

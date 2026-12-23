@@ -38,6 +38,13 @@ function createMemorySessionStore() {
         }
       }
     },
+    async destroyByRole(role) {
+      for (const [id, session] of sessions.entries()) {
+        if (session.data.role === role) {
+          sessions.delete(id)
+        }
+      }
+    },
     async close() {},
   }
 }
@@ -94,6 +101,11 @@ function createPostgresSessionStore(pool, sessionTtlMs) {
         "DELETE FROM app_sessions WHERE data->>'username' = $1",
         [username],
       )
+    },
+    async destroyByRole(role) {
+      await pool.query("DELETE FROM app_sessions WHERE data->>'role' = $1", [
+        role,
+      ])
     },
     async close() {
       await pool.end()

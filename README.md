@@ -83,6 +83,8 @@ Current migrations:
   user’s password from environment variables without committing credentials.
 - `V008__Reset_existing_user_credentials.cypher`: retries a password reset and
   fails if the configured username does not exist.
+- `V009__Add_access_control_management_permission.cypher`: grants runtime role
+  and permission management to the admin role.
 
 Role and permission changes must be delivered through new migrations. Runtime
 user creation, password changes, role assignment, and disabling are handled by
@@ -154,12 +156,17 @@ Unknown authenticated routes display the protected 404 page.
 | `POST /api/users/manage` | `users:manage` | Create a user |
 | `PATCH /api/users/manage/:username` | `users:manage` | Change password, role, or disabled state |
 | `GET /api/access-control` | `access-control:read` | Read roles and permissions |
+| `POST /api/access-control/roles` | `access-control:manage` | Create a role and permissions |
+| `PATCH /api/access-control/roles/:role` | `access-control:manage` | Replace a role’s permissions |
+| `DELETE /api/access-control/roles/:role` | `access-control:manage` | Delete an unassigned role |
+| `GET /api/audit-log` | `access-control:read` | Read recent audit events |
 
 The session is assigned its role and permissions from Neo4j. Password hashes
 and salts are also read from Neo4j; plaintext passwords are never stored. The
 backend stores session records in PostgreSQL. The `app_sessions` table is
-created automatically when the backend connects; production readiness checks
-require both PostgreSQL and Neo4j.
+created automatically when the backend connects. Audit events are stored in the
+PostgreSQL `audit_events` table and exclude passwords. Production readiness
+checks require PostgreSQL and Neo4j.
 
 ## Production readiness
 
@@ -180,7 +187,8 @@ cookie and permission middleware contracts.
 
 The initial model includes:
 
-- `admin`: `users:read`, `users:manage`, `access-control:read`
+- `admin`: `users:read`, `users:manage`, `access-control:read`,
+  `access-control:manage`
 - `user`: no initial permissions
 
 Authorization is enforced by backend middleware; hiding a navigation item is
@@ -206,6 +214,9 @@ Neo4j mocked. Tests do not require a running database.
   page does not create new roles or permissions.
 - Runtime user mutations require `users:manage` and invalidate the affected
   user's active sessions.
+- Runtime role and permission mutations require `access-control:manage`;
+  deleting the built-in admin role and removing its required permissions are
+  blocked.
 - Authentication and user-management events are emitted as structured logs;
   passwords are never included.
 - Production still requires operational PostgreSQL/Neo4j readiness checks and

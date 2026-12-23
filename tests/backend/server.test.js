@@ -36,7 +36,7 @@ jest.mock('neo4j-driver', () => ({
                       ? 'aa74a994b49d3cabd60d85b68cf9ffec'
                       : key === 'role'
                         ? 'admin'
-                        : ['users:read', 'users:manage', 'access-control:read'],
+                        : ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
                 ),
               },
             ],
@@ -50,7 +50,7 @@ jest.mock('neo4j-driver', () => ({
                 get: jest.fn((key) =>
                   key === 'role'
                     ? 'admin'
-                    : ['users:read', 'users:manage', 'access-control:read'],
+                    : ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
                 ),
               },
             ],
@@ -139,7 +139,7 @@ describe('backend API', () => {
     expect(response.body).toEqual({
       username: 'demo',
       role: 'admin',
-      permissions: ['users:read', 'users:manage', 'access-control:read'],
+      permissions: ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
     })
 
     expect(response.headers['set-cookie'][0]).toContain(
@@ -216,9 +216,54 @@ describe('backend API', () => {
     expect(response.body).toEqual([
       {
         role: 'admin',
-        permissions: ['users:read', 'users:manage', 'access-control:read'],
+        permissions: ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
       },
     ])
+  })
+
+  it('allows admins to create roles', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.post('/api/access-control/roles').send({
+      role: 'reports',
+      permissions: ['reports:read'],
+    })
+
+    expect(response.status).toBe(201)
+    expect(response.body).toEqual({
+      role: 'reports',
+      permissions: ['reports:read'],
+    })
+  })
+
+  it('protects the admin role from losing required permissions', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent
+      .patch('/api/access-control/roles/admin')
+      .send({ permissions: ['users:read'] })
+
+    expect(response.status).toBe(409)
+  })
+
+  it('returns persisted audit events to access-control readers', async () => {
+    const agent = request.agent(app)
+    await agent.post('/api/login').send({
+      username: 'demo',
+      password: 'demo',
+    })
+
+    const response = await agent.get('/api/audit-log')
+    expect(response.status).toBe(200)
+    expect(Array.isArray(response.body)).toBe(true)
   })
 
   it('returns managed users to admins', async () => {
@@ -296,7 +341,7 @@ describe('backend API', () => {
     expect(sessionResponse.body).toEqual({
       username: 'demo',
       role: 'admin',
-      permissions: ['users:read', 'users:manage', 'access-control:read'],
+      permissions: ['users:read', 'users:manage', 'access-control:read', 'access-control:manage'],
     })
     expect(sessionResponse.headers['set-cookie'][0]).toContain('Max-Age=900')
     expect((await agent.post('/api/logout')).status).toBe(204)

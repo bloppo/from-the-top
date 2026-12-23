@@ -8,6 +8,10 @@ const {
   createMemorySessionStore,
   createPostgresSessionStore,
 } = require('./sessionStore')
+const {
+  createMemoryAuditLogStore,
+  createPostgresAuditLogStore,
+} = require('./auditLog')
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
@@ -41,6 +45,10 @@ const sessionStore = postgresPool
   ? createPostgresSessionStore(postgresPool, sessionTtlMs)
   : createMemorySessionStore()
 const sessionStoreReady = sessionStore.initialize()
+const auditStore = postgresPool
+  ? createPostgresAuditLogStore(postgresPool)
+  : createMemoryAuditLogStore()
+const auditStoreReady = auditStore.initialize()
 const failedLogins = new Map()
 const neo4jConfigured = Boolean(process.env.NEO4J_PASSWORD)
 const neo4jDriver = neo4jConfigured
@@ -69,6 +77,7 @@ app.get('/api/health/ready', async (request, response) => {
   try {
     await neo4jDriver.verifyConnectivity()
     await sessionStoreReady
+    await auditStoreReady
     response.json({ status: 'ready', neo4j: 'ready', postgres: 'ready' })
   } catch (error) {
     console.error('Readiness check failed:', error)
@@ -122,6 +131,31 @@ function auditLog(event, details = {}) {
       at: new Date().toISOString(),
     }),
   )
+  const {
+    actor,
+    username,
+    role,
+    changedPassword,
+    changedRole,
+    disabled,
+  } = details
+  void auditStoreReady
+    .then(() =>
+      auditStore.record({
+        eventType: event,
+        actorUsername: actor || null,
+        targetUsername: username || null,
+        metadata: {
+          ...(role === undefined ? {} : { role }),
+          ...(changedPassword === undefined ? {} : { changedPassword }),
+          ...(changedRole === undefined ? {} : { changedRole }),
+          ...(disabled === undefined ? {} : { disabled }),
+        },
+      }),
+    )
+    .catch((error) => {
+      console.error('Unable to persist audit event:', error)
+    })
 }
 
 function clearSessionCookie(response) {
@@ -265,7 +299,25 @@ function isValidUsername(username) {
 }
 
 function isValidRole(role) {
-  return role === 'admin' || role === 'user'
+  return (
+    typeof role === 'string' &&
+    /^[a-z][a-z0-9._-]{1,63}$/.test(role)
+  )
+}
+
+function isValidPermission(permission) {
+  return (
+    typeof permission === 'string' &&
+    /^[a-z][a-z0-9._-]{1,63}:[a-z][a-z0-9._-]{1,63}$/.test(permission)
+  )
+}
+
+function isValidPermissionList(permissions) {
+  return (
+    Array.isArray(permissions) &&
+    permissions.length <= 100 &&
+    permissions.every(isValidPermission)
+  )
 }
 
 function isValidPassword(password) {
@@ -461,6 +513,203 @@ app.get(
       response.json(roles)
     } catch (error) {
       console.error('Unable to query access control data:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
+
+app.get(
+  '/api/audit-log',
+  requireAuthentication,
+  requirePermission('access-control:read'),
+  async (request, response) => {
+    const requestedLimit = Number(request.query.limit || 100)
+    const limit = Number.isInteger(requestedLimit)
+      ? Math.min(Math.max(requestedLimit, 1), 200)
+      : 100
+    try {
+      await auditStoreReady
+      response.json(await auditStore.list(limit))
+    } catch (error) {
+      console.error('Unable to query audit log:', error)
+      response.status(503).json({ error: 'Audit log is unavailable' })
+    }
+  },
+)
+
+app.post(
+  '/api/access-control/roles',
+  requireAuthentication,
+  requirePermission('access-control:manage'),
+  async (request, response) => {
+    const { role, permissions = [] } = request.body || {}
+    if (!isValidRole(role) || !isValidPermissionList(permissions)) {
+      response.status(400).json({ error: 'Invalid role or permissions.' })
+      return
+    }
+
+    try {
+      await runNeo4jTransaction(async (transaction) => {
+        const roleResult = await transaction.run(
+          `OPTIONAL MATCH (existing:Role {name: $role})
+           WITH existing
+           WHERE existing IS NULL
+           CREATE (role:Role {name: $role})
+           RETURN role`,
+          { role },
+        )
+        if (roleResult.records.length === 0) {
+          throw new UserManagementError(409, 'Role already exists.')
+        }
+        for (const permission of permissions) {
+          await transaction.run(
+            `MATCH (role:Role {name: $role})
+             MERGE (permission:Permission {name: $permission})
+             MERGE (role)-[:GRANTS]->(permission)`,
+            { role, permission },
+          )
+        }
+      })
+      auditLog('role_created', {
+        actor: request.session.username,
+        username: null,
+        role,
+      })
+      response.status(201).json({ role, permissions })
+    } catch (error) {
+      if (error instanceof UserManagementError) {
+        response.status(error.status).json({ error: error.message })
+        return
+      }
+      console.error('Unable to create role:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
+
+app.patch(
+  '/api/access-control/roles/:role',
+  requireAuthentication,
+  requirePermission('access-control:manage'),
+  async (request, response) => {
+    const role = request.params.role
+    const { permissions } = request.body || {}
+    if (!isValidRole(role) || !isValidPermissionList(permissions)) {
+      response.status(400).json({ error: 'Invalid role or permissions.' })
+      return
+    }
+
+    const requiredAdminPermissions = [
+      'access-control:read',
+      'access-control:manage',
+      'users:manage',
+    ]
+    if (
+      role === 'admin' &&
+      !requiredAdminPermissions.every((permission) =>
+        permissions.includes(permission),
+      )
+    ) {
+      response.status(409).json({
+        error: 'The admin role must retain its required management permissions.',
+      })
+      return
+    }
+
+    try {
+      await runNeo4jTransaction(async (transaction) => {
+        const roleResult = await transaction.run(
+          'MATCH (role:Role {name: $role}) RETURN role',
+          { role },
+        )
+        if (roleResult.records.length === 0) {
+          throw new UserManagementError(404, 'Role not found.')
+        }
+        await transaction.run(
+          `MATCH (role:Role {name: $role})
+           OPTIONAL MATCH (role)-[grant:GRANTS]->()
+           DELETE grant`,
+          { role },
+        )
+        for (const permission of permissions) {
+          await transaction.run(
+            `MATCH (role:Role {name: $role})
+             MERGE (permission:Permission {name: $permission})
+             MERGE (role)-[:GRANTS]->(permission)`,
+            { role, permission },
+          )
+        }
+      })
+      await sessionStore.destroyByRole(role)
+      auditLog('role_updated', {
+        actor: request.session.username,
+        username: null,
+        role,
+        changedRole: true,
+      })
+      response.json({ role, permissions })
+    } catch (error) {
+      if (error instanceof UserManagementError) {
+        response.status(error.status).json({ error: error.message })
+        return
+      }
+      console.error('Unable to update role:', error)
+      response.status(503).json({ error: 'Neo4j is unavailable' })
+    }
+  },
+)
+
+app.delete(
+  '/api/access-control/roles/:role',
+  requireAuthentication,
+  requirePermission('access-control:manage'),
+  async (request, response) => {
+    const role = request.params.role
+    if (!isValidRole(role) || role === 'admin') {
+      response.status(400).json({ error: 'The admin role cannot be deleted.' })
+      return
+    }
+
+    try {
+      await runNeo4jTransaction(async (transaction) => {
+        const assignedResult = await transaction.run(
+          `MATCH (user:USER)-[:HAS_ROLE]->(role:Role {name: $role})
+           RETURN count(user) AS count`,
+          { role },
+        )
+        const assignedCount = assignedResult.records[0].get('count')
+        const count =
+          typeof assignedCount === 'number'
+            ? assignedCount
+            : assignedCount.toNumber()
+        if (count > 0) {
+          throw new UserManagementError(
+            409,
+            'Role cannot be deleted while assigned to users.',
+          )
+        }
+        const roleResult = await transaction.run(
+          `MATCH (role:Role {name: $role})
+           DETACH DELETE role
+           RETURN count(role) AS deleted`,
+          { role },
+        )
+        if (roleResult.records.length === 0) {
+          throw new UserManagementError(404, 'Role not found.')
+        }
+      })
+      auditLog('role_deleted', {
+        actor: request.session.username,
+        username: null,
+        role,
+      })
+      response.status(204).end()
+    } catch (error) {
+      if (error instanceof UserManagementError) {
+        response.status(error.status).json({ error: error.message })
+        return
+      }
+      console.error('Unable to delete role:', error)
       response.status(503).json({ error: 'Neo4j is unavailable' })
     }
   },
