@@ -11,8 +11,10 @@ const adminPermissions = [
 let mockRole = 'admin'
 let mockPermissions = adminPermissions
 const mockLogout = jest.fn()
+const mockEndSession = jest.fn()
 
 jest.mock('../../src/auth', () => ({
+  ...jest.requireActual('../../src/auth'),
   useAuth: () => ({
     authenticated: true,
     role: mockRole,
@@ -21,6 +23,7 @@ jest.mock('../../src/auth', () => ({
     storageError: null,
     login: jest.fn(),
     logout: mockLogout,
+    endSession: mockEndSession,
   }),
 }))
 
@@ -177,6 +180,70 @@ describe('Access Control', () => {
     expect(screen.getByText('disabled-user')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Active users only' }))
     expect(screen.queryByText('disabled-user')).not.toBeInTheDocument()
+  })
+
+  it('filters audit events and displays permission changes and IP address', async () => {
+    mockPermissions = ['audit:read']
+    const user = userEvent.setup()
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true, status: 200, json: async () => [{
+        id: '1', event_type: 'role_updated', actor_username: 'demo', target_username: null,
+        created_at: '2026-01-02T10:00:00Z', ip_address: '127.0.0.1',
+        metadata: { role: 'editor', added: ['audit:read'], removed: ['roles:read'], revokedCount: 2 },
+      }],
+    })
+    render(<MemoryRouter><AccessControl /></MemoryRouter>)
+    await user.type(await screen.findByRole('searchbox'), 'editor')
+    await user.selectOptions(screen.getByLabelText('Event type'), 'role_updated')
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('Through'), { target: { value: '2026-01-02' } })
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    const path = String(fetchMock.mock.calls.at(-1)?.[0])
+    const params = new URL(path, 'http://localhost').searchParams
+    expect(params.get('search')).toBe('editor')
+    expect(params.get('type')).toBe('role_updated')
+    expect(params.get('from')).toBe(new Date(2026, 0, 1).toISOString())
+    expect(params.get('until')).toBe(new Date(2026, 0, 3).toISOString())
+    await user.click(await screen.findByRole('button', { name: 'Details' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('127.0.0.1')).toBeVisible()
+    expect(dialog.getByText('audit:read')).toBeVisible()
+    expect(dialog.getByText('roles:read')).toBeVisible()
+  })
+
+  function renderSessions(canRevoke = true) {
+    mockPermissions = canRevoke ? ['sessions:read', 'sessions:revoke'] : ['sessions:read']
+    const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (_, options) => ({
+      ok: true, status: 200,
+      json: async () => options?.method === 'DELETE' ? { current: true, revokedCount: 1 } : [{
+        username: 'demo', role: 'admin', current: true, reference: 'public-ref',
+        loggedInAt: 500, expiresAt: 10000,
+      }],
+    }))
+    render(<MemoryRouter><AccessControl /></MemoryRouter>)
+    return fetchMock
+  }
+
+  it('lists the current session without write controls for read-only access', async () => {
+    renderSessions(false)
+    expect(await screen.findByText('Current')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull()
+  })
+
+  it.each([
+    ['Revoke', '/api/sessions/public-ref'],
+    ['Revoke all', '/api/sessions/user/demo'],
+  ])('confirms %s and ends the current session', async (label, path) => {
+    const user = userEvent.setup()
+    const fetchMock = renderSessions()
+    await user.click(await screen.findByRole('button', { name: label }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('includes your current session')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: label }))
+    await user.click(screen.getByRole('button', { name: 'Confirm revocation' }))
+    expect(fetchMock).toHaveBeenCalledWith(path, { method: 'DELETE', credentials: 'include' })
+    expect(mockEndSession).toHaveBeenCalledTimes(1)
   })
 
   it('loads audit events when the audit tab is selected', async () => {

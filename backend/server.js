@@ -20,7 +20,7 @@ const {
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
-const authorizationVersion = 10
+const authorizationVersion = 12
 const sessionTtlMs = 15 * 60_000
 const sessionCookieName = 'from_the_top_session'
 const loginWindowMs = 15 * 60_000
@@ -129,39 +129,28 @@ function setSessionCookie(response, sessionId) {
   )
 }
 
-function auditLog(event, details = {}) {
-  console.info(
-    JSON.stringify({
-      event,
-      ...details,
-      at: new Date().toISOString(),
-    }),
-  )
-  const {
-    actor,
-    username,
-    role,
-    changedPassword,
-    changedRole,
-    disabled,
-  } = details
-  void auditStoreReady
-    .then(() =>
-      auditStore.record({
-        eventType: event,
-        actorUsername: actor || null,
-        targetUsername: username || null,
-        metadata: {
-          ...(role === undefined ? {} : { role }),
-          ...(changedPassword === undefined ? {} : { changedPassword }),
-          ...(changedRole === undefined ? {} : { changedRole }),
-          ...(disabled === undefined ? {} : { disabled }),
-        },
-      }),
-    )
-    .catch((error) => {
-      console.error('Unable to persist audit event:', error)
-    })
+async function auditLog(request, eventType, details = {}) {
+  const metadata = {}
+  for (const key of [
+    'role', 'changedPassword', 'changedRole', 'disabled', 'previousRoles', 'newRoles',
+    'previousDisabled', 'added', 'removed', 'revokedCount',
+  ]) {
+    if (details[key] !== undefined) metadata[key] = details[key]
+  }
+  const entry = {
+    eventType,
+    actorUsername: details.actor ?? request.session?.username ?? null,
+    targetUsername: typeof details.username === 'string' ? details.username : null,
+    ipAddress: request.ip,
+    metadata,
+  }
+  console.info(JSON.stringify({ ...entry, at: new Date().toISOString() }))
+  try {
+    await auditStoreReady
+    await auditStore.record(entry)
+  } catch {
+    console.error('Unable to persist audit event:', eventType)
+  }
 }
 
 function clearSessionCookie(response) {
@@ -208,15 +197,16 @@ async function getAuthenticatedSession(request) {
     return null
   }
 
-  const storedSession = await sessionStore.get(sessionId)
+  const passive = request.path === '/api/session' && request.query.check === '1'
+  const storedSession = await sessionStore.get(
+    sessionId, passive ? undefined : Date.now() + sessionTtlMs, authorizationVersion,
+  )
   if (!storedSession || storedSession.data.authorizationVersion !== authorizationVersion) {
     return null
   }
 
-  const expiresAt = Date.now() + sessionTtlMs
-  await sessionStore.touch(sessionId, storedSession.data, expiresAt)
   const { role, permissions } = storedSession.data
-  return { id: sessionId, ...storedSession.data, permissions: effectivePermissions(role, permissions) }
+  return { id: sessionId, expiresAt: storedSession.expiresAt, ...storedSession.data, permissions: effectivePermissions(role, permissions) }
 }
 
 async function requireAuthentication(request, response, next) {
@@ -409,6 +399,9 @@ async function checkTargetRole(transaction, actor, role, missingStatus = 400) {
 
 async function grantPermissions(transaction, actor, role, permissions, existing = []) {
   checkScope(actor, role, permissions)
+  if (role !== 'admin' && permissions.some((key) => key.startsWith('sessions:'))) {
+    throw new UserManagementError(403, 'Session permissions are reserved for administrators.')
+  }
   if (permissions.some((name) => !standardPermissions.includes(name) && !existing.includes(name))) {
     throw new UserManagementError(400, 'Unknown permission. Use a permission from the catalog.')
   }
@@ -471,7 +464,7 @@ app.post('/api/login', async (request, response) => {
 
   response.setHeader('Cache-Control', 'no-store')
   if (isLoginThrottled(loginKey)) {
-    auditLog('login_throttled', { username })
+    await auditLog(request, 'login_throttled', { username })
     response.setHeader('Retry-After', String(loginWindowMs / 1000))
     response.status(429).json({ error: 'Too many login attempts' })
     return
@@ -479,7 +472,7 @@ app.post('/api/login', async (request, response) => {
 
   if (typeof username !== 'string' || typeof password !== 'string') {
     recordFailedLogin(loginKey)
-    auditLog('login_failed', { username: typeof username === 'string' ? username : null })
+    await auditLog(request, 'login_failed', { username: typeof username === 'string' ? username : null })
     response.status(401).json({ error: 'Invalid username or password' })
     return
   }
@@ -487,7 +480,7 @@ app.post('/api/login', async (request, response) => {
   try {
     if (isProductionDemoLogin(username)) {
       recordFailedLogin(loginKey)
-      auditLog('login_rejected_seeded_account', { username })
+      await auditLog(request, 'login_rejected_seeded_account', { username })
       response.status(401).json({ error: 'Invalid username or password' })
       return
     }
@@ -503,7 +496,7 @@ app.post('/api/login', async (request, response) => {
       )
     ) {
       recordFailedLogin(loginKey)
-      auditLog('login_failed', { username })
+      await auditLog(request, 'login_failed', { username })
       response.status(401).json({ error: 'Invalid username or password' })
       return
     }
@@ -511,6 +504,8 @@ app.post('/api/login', async (request, response) => {
     failedLogins.delete(loginKey)
     const sessionData = {
       authorizationVersion,
+      reference: crypto.randomUUID(),
+      loggedInAt: Date.now(),
       username,
       role: authorization.role,
       permissions: authorization.permissions,
@@ -520,7 +515,7 @@ app.post('/api/login', async (request, response) => {
       Date.now() + sessionTtlMs,
     )
     setSessionCookie(response, sessionId)
-    auditLog('login_succeeded', { username, role: authorization.role })
+    await auditLog(request, 'login_succeeded', { actor: username, username, role: authorization.role })
     response.json({
       username,
       role: authorization.role,
@@ -543,7 +538,9 @@ app.get('/api/session', async (request, response) => {
       return
     }
 
-    setSessionCookie(response, sessionId)
+    if (request.query.check !== '1') setSessionCookie(response, sessionId)
+    response.setHeader('X-Session-Expires-At', String(session.expiresAt))
+    response.setHeader('X-Session-Remaining-Ms', String(Math.max(0, session.expiresAt - Date.now())))
     response.json({
       username: session.username,
       role: session.role,
@@ -561,7 +558,8 @@ app.post('/api/logout', async (request, response) => {
   try {
     await sessionStoreReady
     if (sessionId) {
-      await sessionStore.destroy(sessionId)
+      const username = await sessionStore.destroy(sessionId)
+      if (username) await auditLog(request, 'logout', { actor: username, username })
     }
   } catch (error) {
     console.error('Unable to destroy session:', error)
@@ -569,6 +567,52 @@ app.post('/api/logout', async (request, response) => {
   clearSessionCookie(response)
   response.status(204).end()
 })
+
+app.get('/api/sessions', requireAuthentication, requirePermission('sessions:read'),
+  async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store')
+    try {
+      response.json(await sessionStore.list(request.session.id, authorizationVersion))
+    } catch {
+      response.status(503).json({ error: 'Session list unavailable.' })
+    }
+  },
+)
+
+app.delete('/api/sessions/:reference', requireAuthentication, requirePermission('sessions:revoke'),
+  async (request, response) => {
+    const { reference } = request.params
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(reference)) {
+      return response.status(400).json({ error: 'Invalid session reference.' })
+    }
+    try {
+      const username = await sessionStore.revoke(reference)
+      if (!username) return response.status(404).json({ error: 'Session is no longer active.' })
+      const current = reference === request.session.reference
+      if (current) clearSessionCookie(response)
+      await auditLog(request, 'session_revoked', { username, revokedCount: 1 })
+      response.json({ current, revokedCount: 1 })
+    } catch {
+      response.status(503).json({ error: 'Unable to revoke session.' })
+    }
+  },
+)
+
+app.delete('/api/sessions/user/:username', requireAuthentication, requirePermission('sessions:revoke'),
+  async (request, response) => {
+    const { username } = request.params
+    if (!isValidUsername(username)) return response.status(400).json({ error: 'Invalid username.' })
+    try {
+      const revokedCount = await sessionStore.destroyByUsername(username)
+      const current = username === request.session.username
+      if (current) clearSessionCookie(response)
+      await auditLog(request, 'sessions_revoked', { username, revokedCount })
+      response.json({ current, revokedCount })
+    } catch {
+      response.status(503).json({ error: 'Unable to revoke sessions.' })
+    }
+  },
+)
 
 app.get('/api/hello', requireAuthentication, (request, response) => {
   response.json({ message: 'Hello World!' })
@@ -609,7 +653,17 @@ app.get(
       : 100
     try {
       await auditStoreReady
-      response.json(await auditStore.list(limit))
+      const { search, type, from, until } = request.query
+      const validDate = (value) => typeof value === 'string' && value.length <= 30 &&
+        Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value
+      if ((search !== undefined && (typeof search !== 'string' || search.length > 128)) ||
+          (type !== undefined && (typeof type !== 'string' || !/^[a-z_]{1,64}$/.test(type))) ||
+          (from !== undefined && !validDate(from)) || (until !== undefined && !validDate(until)) ||
+          (from && until && from >= until)) {
+        return response.status(400).json({ error: 'Invalid audit filters.' })
+      }
+      response.setHeader('Cache-Control', 'no-store')
+      response.json(await auditStore.list(limit, { search, type, from, until }))
     } catch (error) {
       console.error('Unable to query audit log:', error)
       response.status(503).json({ error: 'Audit log is unavailable' })
@@ -647,7 +701,8 @@ app.post(
         }
         await grantPermissions(transaction, request.session, role, permissions)
       })
-      auditLog('role_created', {
+      await auditLog(request, 'role_created', {
+        added: permissions,
         actor: request.session.username,
         username: null,
         role,
@@ -694,7 +749,7 @@ app.patch(
     }
 
     try {
-      await runManagementWrite(request.session, async (transaction) => {
+      const before = await runManagementWrite(request.session, async (transaction) => {
         const existing = await checkTargetRole(transaction, request.session, role, 404)
         await transaction.run(
           `MATCH (role:Role {name: $role})
@@ -703,9 +758,13 @@ app.patch(
           { role },
         )
         await grantPermissions(transaction, request.session, role, permissions, existing)
+        return existing
       })
-      await sessionStore.destroyByRole(role)
-      auditLog('role_updated', {
+      const revokedCount = await sessionStore.destroyByRole(role)
+      await auditLog(request, 'role_updated', {
+        added: permissions.filter((name) => !before.includes(name)),
+        removed: before.filter((name) => !permissions.includes(name)),
+        revokedCount,
         actor: request.session.username,
         username: null,
         role,
@@ -738,8 +797,8 @@ app.delete(
     }
 
     try {
-      await runManagementWrite(request.session, async (transaction) => {
-        await checkTargetRole(transaction, request.session, role, 404)
+      const removed = await runManagementWrite(request.session, async (transaction) => {
+        const existing = await checkTargetRole(transaction, request.session, role, 404)
         const assignedResult = await transaction.run(
           `MATCH (user:USER)-[:HAS_ROLE]->(role:Role {name: $role})
            RETURN count(user) AS count`,
@@ -765,8 +824,10 @@ app.delete(
         if (roleResult.records.length === 0) {
           throw new UserManagementError(404, 'Role not found.')
         }
+        return existing
       })
-      auditLog('role_deleted', {
+      await auditLog(request, 'role_deleted', {
+        removed,
         actor: request.session.username,
         username: null,
         role,
@@ -863,7 +924,8 @@ app.post(
         }
       })
 
-      auditLog('user_created', {
+      await auditLog(request, 'user_created', {
+        newRoles: [role], disabled: false,
         actor: request.session.username,
         username,
         role,
@@ -906,7 +968,7 @@ app.patch(
     }
     const credentials = password === undefined ? null : hashPassword(password)
     try {
-      await runManagementWrite(request.session, async (transaction) => {
+      const before = await runManagementWrite(request.session, async (transaction) => {
         const currentResult = await transaction.run(
           `MATCH (user:USER {username: $username})
            OPTIONAL MATCH (user)-[:HAS_ROLE]->(role:Role)
@@ -985,15 +1047,20 @@ app.patch(
           )
         }
 
+        return { roles: currentRoles, disabled: current.get('disabled') === true }
       })
 
-      await sessionStore.destroyByUsername(username)
-      auditLog('user_updated', {
+      const revokedCount = await sessionStore.destroyByUsername(username)
+      await auditLog(request, 'user_updated', {
+        revokedCount,
+        previousRoles: before.roles,
+        newRoles: role === undefined ? before.roles : [role],
+        previousDisabled: before.disabled,
         actor: request.session.username,
         username,
         changedPassword: credentials !== null,
         changedRole: role !== undefined,
-        disabled: disabled === undefined ? undefined : disabled,
+        disabled: disabled ?? before.disabled,
       })
       response.json({ username, role, disabled })
     } catch (error) {

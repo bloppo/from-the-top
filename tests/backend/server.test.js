@@ -102,7 +102,7 @@ describe('backend API', () => {
   it('seeds exactly the standard admin catalog in V010', async () => {
     const migration = (await readMigrations()).find(({ version }) => version === 10)
     const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
-    expect(names.sort()).toEqual([...standardPermissions].sort())
+    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('sessions:')).sort())
     expect(names).toHaveLength(12)
   })
 
@@ -479,6 +479,117 @@ describe('backend API', () => {
     })
 
     expect(response.status).toBe(400)
+  })
+
+  it('reserves session permissions for admin and provisions them through V012', async () => {
+    const migration = (await readMigrations()).find(({ version }) => version === 12)
+    expect(migration.statements[0]).toContain("MATCH (admin:Role {name: 'admin'})")
+    expect(migration.statements[0]).toContain("['sessions:read', 'sessions:revoke']")
+    await request(app).get('/api/sessions').expect(401)
+    const operator = await signedIn('operator', standardPermissions)
+    await operator.get('/api/sessions').expect(403)
+    await operator.delete('/api/sessions/user/demo').expect(403)
+    await operator.delete('/api/sessions/invalid').expect(403)
+    const admin = await signedIn()
+    await admin.post('/api/access-control/roles')
+      .send({ role: 'delegated', permissions: ['sessions:revoke'] }).expect(403)
+    await admin.delete('/api/sessions/invalid').expect(400)
+    await admin.delete('/api/sessions/user/x').expect(400)
+  })
+
+  it('revokes one session without exposing cookies or invalidating the other', async () => {
+    const first = await signedIn()
+    const second = await signedIn()
+    const firstList = await first.get('/api/sessions').expect(200)
+    const current = firstList.body.find((row) => row.current)
+    expect(current).toEqual({
+      username: 'demo', role: 'admin', reference: expect.any(String), current: true,
+      loggedInAt: expect.any(Number), expiresAt: expect.any(Number),
+    })
+    expect(current.expiresAt).toBeGreaterThan(current.loggedInAt)
+    const cookie = firstList.headers['set-cookie'][0].split(';')[0].split('=')[1]
+    expect(JSON.stringify(firstList.body)).not.toContain(cookie)
+    const path = '/api/sessions/' + current.reference
+    await second.delete(path).expect(200, { current: false, revokedCount: 1 })
+    await second.delete(path).expect(404)
+    await first.get('/api/session').expect(401)
+    const events = await second.get('/api/audit-log?type=session_revoked').expect(200)
+    expect(events.body[0]).toMatchObject({
+      actor_username: 'demo', target_username: 'demo', metadata: { revokedCount: 1 },
+    })
+    expect(JSON.stringify(events.body)).not.toContain(current.reference)
+    expect(JSON.stringify(events.body)).not.toContain(cookie)
+    const result = await second.delete('/api/sessions/user/demo').expect(200)
+    expect(result.body.current).toBe(true)
+    expect(result.body.revokedCount).toBeGreaterThan(0)
+    await second.get('/api/session').expect(401)
+  })
+
+  it('renews on activity and can revoke the current session by reference', async () => {
+    const agent = await signedIn()
+    const start = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start + 14 * 60_000)
+    try {
+      await agent.get('/api/session').expect(200)
+      clock.mockReturnValue(start + 16 * 60_000)
+      const list = await agent.get('/api/sessions').expect(200)
+      const current = list.body.find((row) => row.current)
+      await agent.delete('/api/sessions/' + current.reference).expect(200, { current: true, revokedCount: 1 })
+      await agent.get('/api/session').expect(401)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('expires idle sessions even when a passive status check runs', async () => {
+    const agent = await signedIn()
+    const start = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start + 14 * 60_000)
+    try {
+      const status = await agent.get('/api/session?check=1').expect(200)
+      expect(status.headers['set-cookie']).toBeUndefined()
+      expect(Number(status.headers['x-session-expires-at'])).toBeLessThanOrEqual(start + 15 * 60_000)
+      clock.mockReturnValue(start + 16 * 60_000)
+      await agent.get('/api/session?check=1').expect(401)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('records safe account changes and supports combined audit filters', async () => {
+    const agent = await signedIn()
+    const password = 'Private12345!'
+    await agent.patch('/api/users/manage/example').send({
+      role: 'auditor', disabled: true, password,
+    }).expect(200)
+    const response = await agent.get('/api/audit-log').query({
+      type: 'user_updated', search: 'EXAMPLE', from: new Date(Date.now() - 60000).toISOString(),
+      until: new Date(Date.now() + 60000).toISOString(),
+    }).expect(200)
+    expect(response.body[0]).toMatchObject({
+      actor_username: 'demo', target_username: 'example', ip_address: expect.any(String),
+      metadata: {
+        previousRoles: ['user'], newRoles: ['auditor'], previousDisabled: false,
+        disabled: true, changedPassword: true,
+      },
+    })
+    expect(JSON.stringify(response.body)).not.toContain(password)
+    await agent.get('/api/audit-log?from=bad').expect(400)
+    await agent.get('/api/audit-log?type=bad%20type').expect(400)
+    await agent.get('/api/audit-log?search=no_such_account').expect(200, [])
+  })
+
+  it('logs permission changes and logout without recording credentials', async () => {
+    const agent = await signedIn()
+    await agent.patch('/api/access-control/roles/reviewer').send({ permissions: ['users:read'] }).expect(200)
+    const response = await agent.get('/api/audit-log?type=role_updated&search=reviewer').expect(200)
+    expect(response.body[0].metadata).toMatchObject({
+      added: ['users:read'], removed: ['audit:read'], role: 'reviewer',
+    })
+    await agent.post('/api/logout').expect(204)
+    const reader = await signedIn('auditor', auditorPermissions)
+    const logouts = await reader.get('/api/audit-log?type=logout').expect(200)
+    expect(logouts.body[0].actor_username).toBe('demo')
   })
 
   it('expires inactive sessions', async () => {

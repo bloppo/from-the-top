@@ -3,7 +3,16 @@ import type { ReactNode } from 'react'
 import { AuthContext } from './auth'
 
 const inactivityTimeoutMs = 15 * 60_000
-const inactivityWarningMs = inactivityTimeoutMs - 20_000
+const syncKey = 'from-the-top:session'
+const refreshIntervalMs = 15_000
+
+function notifyTabs(action: 'logout' | 'login' | 'activity') {
+  try {
+    localStorage.setItem(syncKey, JSON.stringify({ action, time: Date.now() }))
+  } catch {
+    // The passive server check still works when storage is blocked.
+  }
+}
 
 function parseRole(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
@@ -65,6 +74,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         loading: false,
         storageError: null,
       })
+      notifyTabs('login')
       return true
     } catch (error) {
       console.error('Unable to contact authentication server:', error)
@@ -78,25 +88,27 @@ function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const logout = useCallback(async () => {
+  const resetSession = useCallback(() => {
+    initialSessionCheck.current?.abort()
     setWarningSeconds(null)
+    setSession({
+      authenticated: false, role: null, permissions: [], loading: false, storageError: null,
+    })
+  }, [])
 
+  const endSession = useCallback(() => {
+    resetSession()
+    notifyTabs('logout')
+  }, [resetSession])
+
+  const logout = useCallback(async () => {
     try {
-      await fetch('/api/logout', {
-        method: 'POST',
-        credentials: 'include',
-      })
+      await fetch('/api/logout', { method: 'POST', credentials: 'include' })
     } catch (error) {
       console.error('Unable to contact authentication server during logout:', error)
     }
-    setSession({
-      authenticated: false,
-      role: null,
-      permissions: [],
-      loading: false,
-      storageError: null,
-    })
-  }, [])
+    endSession()
+  }, [endSession])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -158,71 +170,114 @@ function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!session.authenticated) {
-      return
-    }
+    if (!session.authenticated) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let deadline = Date.now() + inactivityTimeoutMs
+    let lastRefresh = 0
+    let pending = false
+    let warning: number
+    let countdown: number | undefined
+    let expiry: number
+    let trailing: number | undefined
 
-    let timeoutId = window.setTimeout(logout, inactivityTimeoutMs)
-    let warningTimeoutId: number
-    let countdownIntervalId: number | undefined
-
-    function startWarningCountdown() {
-      setWarningSeconds(20)
-      countdownIntervalId = window.setInterval(() => {
-        setWarningSeconds((seconds) => {
-          if (seconds === null || seconds <= 1) {
-            return 0
-          }
-          return seconds - 1
-        })
-      }, 1_000)
-    }
-
-    warningTimeoutId = window.setTimeout(
-      startWarningCountdown,
-      inactivityWarningMs,
-    )
-
-    function resetInactivityTimer() {
-      window.clearTimeout(timeoutId)
-      window.clearTimeout(warningTimeoutId)
-      if (countdownIntervalId !== undefined) {
-        window.clearInterval(countdownIntervalId)
-      }
+    function schedule(until: number) {
+      deadline = until
+      window.clearTimeout(warning)
+      window.clearTimeout(expiry)
+      window.clearInterval(countdown)
       setWarningSeconds(null)
-      timeoutId = window.setTimeout(logout, inactivityTimeoutMs)
-      warningTimeoutId = window.setTimeout(
-        startWarningCountdown,
-        inactivityWarningMs,
-      )
+      const remaining = deadline - Date.now()
+      warning = window.setTimeout(() => {
+        const update = () => setWarningSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+        update()
+        countdown = window.setInterval(update, 1000)
+      }, Math.max(0, remaining - 20_000))
+      expiry = window.setTimeout(() => void logout(), Math.max(0, remaining))
     }
 
-    const activityEvents = [
-      'mousemove',
-      'mousedown',
-      'keydown',
-      'touchstart',
-      'scroll',
-    ] as const
-
-    activityEvents.forEach((eventName) => {
-      window.addEventListener(eventName, resetInactivityTimer, { passive: true })
-    })
-
-    return () => {
-      window.clearTimeout(timeoutId)
-      window.clearTimeout(warningTimeoutId)
-      if (countdownIntervalId !== undefined) {
-        window.clearInterval(countdownIntervalId)
+    async function check(refresh: boolean) {
+      if (signal.aborted || pending) return
+      if (refresh) {
+        lastRefresh = Date.now()
+        pending = true
       }
-      activityEvents.forEach((eventName) => {
-        window.removeEventListener(eventName, resetInactivityTimer)
-      })
+      const started = Date.now()
+      try {
+        const response = await fetch(refresh ? '/api/session' : '/api/session?check=1', {
+          credentials: 'include', signal,
+        })
+        if (signal.aborted) return
+        if (response.status === 401) {
+          endSession()
+          return
+        }
+        if (!response.ok) return
+        const remaining = response.headers?.get('X-Session-Remaining-Ms')
+        const until = remaining != null
+          ? started + Math.min(Number(remaining), inactivityTimeoutMs)
+          : refresh ? started + inactivityTimeoutMs : 0
+        if (until > deadline) schedule(until)
+        if (refresh) notifyTabs('activity')
+      } catch {
+        // A failed check never extends the local deadline.
+      } finally {
+        if (refresh) pending = false
+      }
     }
-  }, [logout, session.authenticated])
+
+    function activity() {
+      if (Date.now() >= deadline) return
+      const wait = lastRefresh + refreshIntervalMs - Date.now()
+      if (wait <= 0) {
+        window.clearTimeout(trailing)
+        trailing = undefined
+        void check(true)
+      } else if (trailing === undefined) {
+        trailing = window.setTimeout(() => {
+          trailing = undefined
+          void check(true)
+        }, wait)
+      }
+    }
+
+    function sync(event: StorageEvent) {
+      if (event.key !== syncKey || !event.newValue) return
+      try {
+        const { action, time } = JSON.parse(event.newValue)
+        if (action === 'logout') resetSession()
+        if (action === 'login') window.location.reload()
+        if (action === 'activity' && Number.isFinite(time) && time <= Date.now() &&
+          time + inactivityTimeoutMs > deadline) schedule(time + inactivityTimeoutMs)
+      } catch {
+        // Ignore invalid storage messages.
+      }
+    }
+
+    function onVisibility() {
+      if (!document.hidden) void check(false)
+    }
+
+    schedule(deadline)
+    const poll = window.setInterval(() => void check(false), 30_000)
+    for (const name of ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll']) {
+      window.addEventListener(name, activity, { passive: true, capture: true, signal })
+    }
+    document.addEventListener('visibilitychange', onVisibility, { signal })
+    window.addEventListener('storage', sync, { signal })
+    window.addEventListener('session-expired', endSession, { signal })
+    return () => {
+      controller.abort()
+      window.clearInterval(poll)
+      window.clearTimeout(trailing)
+      window.clearTimeout(expiry)
+      window.clearTimeout(warning)
+      window.clearInterval(countdown)
+    }
+  }, [logout, resetSession, endSession, session.authenticated])
 
   return (
-    <AuthContext.Provider value={{ ...session, login, logout }}>
+    <AuthContext.Provider value={{ ...session, login, logout, endSession }}>
       {children}
       {warningSeconds !== null && session.authenticated && (
         <div

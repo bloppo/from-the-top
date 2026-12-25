@@ -89,6 +89,9 @@ Current migrations:
   expands legacy grants and protects access to administration.
 - `V011__Add_manager_and_auditor_roles.cypher` provisions the two roles and
   their grants in one statement. It does not assign roles or modify users.
+- `V012__Add_session_permissions.cypher` grants session listing and revocation
+  to administrators. Deploy the matching API and frontend together. Version
+  12 sessions use new management references, so everyone must sign in again.
 
 Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
@@ -153,7 +156,7 @@ The Vite development server proxies `/api` requests to
 | `/` | `home:read` | 3D cube page |
 | `/page2` | `page2:read` | API demo. The directory also requires `users:read`. |
 | `/page3` | `page3:read` | 3D cube page |
-| `/access-control` | Any of `users:read`, `roles:read`, `audit:read` | Each grant enables its own section. |
+| `/access-control` | Any of `users:read`, `roles:read`, `audit:read`, `sessions:read` | Each grant enables its own section. |
 | `/starter` | Authenticated | Original starter page |
 
 The sidebar and route guards share the ordered page definitions in
@@ -170,6 +173,10 @@ Unknown authenticated routes display the protected 404 page.
 | --- | --- | --- |
 | `POST /api/login` | Public | Create a session |
 | `GET /api/session` | Authenticated | Read and refresh the current session |
+| `GET /api/session?check=1` | Authenticated | Check validity without extending the expiration |
+| `GET /api/sessions` | `sessions:read` | List active sessions and identify the current one |
+| `DELETE /api/sessions/:reference` | `sessions:revoke` | Revoke one session by its public reference |
+| `DELETE /api/sessions/user/:username` | `sessions:revoke` | Sign out a user on every device |
 | `POST /api/logout` | Public | Invalidate the current session |
 | `GET /api/hello` | Authenticated | Return a sample response |
 | `GET /api/users` | `users:read` | Read Neo4j users |
@@ -188,6 +195,35 @@ backend stores session records in PostgreSQL. The `app_sessions` table is
 created automatically when the backend connects. Audit events are stored in the
 PostgreSQL `audit_events` table and exclude passwords. Production readiness
 checks require PostgreSQL and Neo4j.
+
+### Sessions and audit history
+
+In **Access Control / Sessions**, administrators can refresh the list, check
+sign-in and expiry times, and revoke one session or all sessions for a user.
+Confirming a revocation that includes the current session signs you out.
+Public references are independent of the private HTTP-only cookie value.
+The list excludes expired sessions and sessions created before V012.
+
+Activity refreshes are throttled to one request per 15 seconds. Passive checks
+run every 30 seconds and when a tab becomes visible. These checks never renew
+an idle session. The browser warns 20 seconds before the 15-minute timeout.
+Tabs share activity and sign-out notifications using local storage without
+storing credentials. If storage is blocked, tabs rely on the server checks.
+Revocation takes effect on the server immediately. An open tab can take until
+its next check or authenticated request to display the login page.
+
+In **Access Control / Audit Log**, use **Apply** to search by account,
+role or action and filter by event type and local date range. The end date
+is inclusive. API filters are `search`, `type`, `from` (inclusive) and
+`until` (exclusive). Supply UTC ISO timestamps with milliseconds. The UI
+shows the latest 100 matches. API `limit` is capped at 200.
+
+**Details** shows recorded actor, target, time, network peer IP, permission
+changes, account roles and status, password reset flags and revocation counts
+where available. Older records may lack some fields. Passwords, password
+hashes, salts, cookie values and session references are excluded. The API
+records the connecting peer, which may be a proxy. Persistence failures are
+logged separately and cannot roll back an already committed Neo4j change.
 
 ## Production readiness
 
@@ -227,8 +263,8 @@ no write actions. The API enforces these restrictions on every request.
 
 ### Permission catalog
 
-The standard catalog contains 12 grants. V010 assigns all 12 to `admin`.
-The nine user, role and audit grants are mandatory for administrators.
+The standard catalog contains 14 grants after V012. Administrators must
+retain the 11 user, role, audit and session grants.
 
 | Grants | Effect |
 | --- | --- |
@@ -241,6 +277,7 @@ The nine user, role and audit grants are mandatory for administrators.
 | `users:assign-role` | Change role or select a non-default role during creation. |
 | `roles:read`, `roles:manage` | Read roles and grants, or administer them, respectively. |
 | `audit:read` | View the audit log independently of role access. |
+| `sessions:read`, `sessions:revoke` | List and revoke sessions. Reserved for admin. |
 
 V010 maps `users:manage` to all five user write grants,
 `access-control:read` to role and audit reads, and `access-control:manage`
@@ -250,7 +287,7 @@ New assignments must use the standard catalog in `backend/permissions.js`.
 
 In **Access Control / Roles & Permissions**, choose **Create role** or
 **Edit**. Checkboxes group permissions by page access, user management,
-role management and auditing. **Select all** and **Clear all** affect only
+role management, auditing and sessions. **Select all** and **Clear all** affect only
 editable permissions. Required admin grants stay checked. Existing custom
 grants appear in a separate group. Once removed and saved, they cannot be
 added again through this dialog. Cancel discards unsaved changes.

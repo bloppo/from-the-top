@@ -9,7 +9,7 @@ export const pages = [
     path: '/access-control',
     label: 'Access Control',
     icon: ShieldCheck,
-    anyOf: ['users:read', 'roles:read', 'audit:read'],
+    anyOf: ['users:read', 'roles:read', 'audit:read', 'sessions:read'],
   },
 ] as const
 
@@ -73,6 +73,14 @@ export const permissionGroups: PermissionGroup[] = [
     title: 'Audit',
     requiredForAdmin: true,
     options: [['audit:read', 'View audit logs']],
+  },
+  {
+    title: 'Sessions',
+    requiredForAdmin: true,
+    options: [
+      ['sessions:read', 'View active sessions'],
+      ['sessions:revoke', 'Revoke sessions'],
+    ],
   },
 ]
 

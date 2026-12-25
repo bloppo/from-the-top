@@ -4,10 +4,24 @@ function createMemoryAuditLogStore() {
   return {
     async initialize() {},
     async record(event) {
-      events.unshift(event)
+      events.unshift({
+        id: events.length + 1,
+        event_type: event.eventType,
+        actor_username: event.actorUsername,
+        target_username: event.targetUsername,
+        metadata: event.metadata,
+        ip_address: event.ipAddress,
+        created_at: new Date().toISOString(),
+      })
     },
-    async list(limit = 100) {
-      return events.slice(0, limit)
+    async list(limit = 100, { search = '', type, from, until } = {}) {
+      return events.filter((event) =>
+        (!type || event.event_type === type) &&
+        (!from || event.created_at >= from) &&
+        (!until || event.created_at < until) &&
+        [event.event_type, event.actor_username, event.target_username, event.metadata.role]
+          .some((field) => field?.toLowerCase().includes(search.toLowerCase())),
+      ).slice(0, limit)
     },
   }
 }
@@ -52,14 +66,19 @@ function createPostgresAuditLogStore(pool) {
         ],
       )
     },
-    async list(limit = 100) {
+    async list(limit = 100, { search = '', type, from, until } = {}) {
       const result = await pool.query(
         `SELECT id, event_type, actor_username, target_username, metadata,
                 ip_address, created_at
          FROM audit_events
-         ORDER BY created_at DESC
+         WHERE ($2::text IS NULL OR event_type = $2)
+           AND ($3::timestamptz IS NULL OR created_at >= $3)
+           AND ($4::timestamptz IS NULL OR created_at < $4)
+           AND ($5 = '' OR strpos(lower(concat_ws(' ', event_type, actor_username,
+             target_username, metadata->>'role')), lower($5)) > 0)
+         ORDER BY created_at DESC, id DESC
          LIMIT $1`,
-        [limit],
+        [limit, type ?? null, from ?? null, until ?? null, search],
       )
       return result.rows
     },

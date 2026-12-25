@@ -4,7 +4,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './compone
 import { PageHeading } from './PageShell'
 import PermissionSelector from './PermissionSelector'
 import { builtInRoles, requiredAdminPermissions } from './permissions'
-import { useAuth } from './auth'
+import { authenticatedFetch, useAuth } from './auth'
+import AuditLog from './AuditLog'
+import SessionManagement from './SessionManagement'
 
 type RolePermissions = {
   role: string
@@ -17,15 +19,6 @@ type ManagedUser = {
   disabled?: boolean
 }
 
-type AuditEvent = {
-  id: number
-  event_type: string
-  actor_username: string | null
-  target_username: string | null
-  metadata: Record<string, unknown>
-  created_at: string
-}
-
 type UserForm = {
   username: string
   password: string
@@ -33,7 +26,7 @@ type UserForm = {
   disabled: boolean
 }
 
-type AccessControlTab = 'users' | 'roles' | 'audit'
+type AccessControlTab = 'users' | 'roles' | 'audit' | 'sessions'
 
 const initialForm: UserForm = {
   username: '',
@@ -67,6 +60,7 @@ function AccessControl() {
   if (canReadUsers) tabs.push(['users', 'Users'])
   if (canReadRoles) tabs.push(['roles', 'Roles & Permissions'])
   if (canReadAudit) tabs.push(['audit', 'Audit Log'])
+  if (permissions.includes('sessions:read')) tabs.push(['sessions', 'Sessions'])
   const [roles, setRoles] = useState<RolePermissions[]>([])
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -77,14 +71,13 @@ function AccessControl() {
   const [userSearch, setUserSearch] = useState('')
   const [activeUsersOnly, setActiveUsersOnly] = useState(false)
   const [activeTab, setActiveTab] = useState<AccessControlTab | undefined>(tabs[0]?.[0])
+  const hasSection = Boolean(activeTab)
   const [roleDialogOpen, setRoleDialogOpen] = useState(false)
   const [savingRole, setSavingRole] = useState(false)
   const [editingRole, setEditingRole] = useState<string | null>(null)
   const [roleName, setRoleName] = useState('')
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
   const [roleMutationError, setRoleMutationError] = useState<string | null>(null)
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([])
-  const [auditStatus, setAuditStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const opener = useRef<HTMLButtonElement>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -109,8 +102,8 @@ function AccessControl() {
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     const [rolesResponse, usersResponse] = await Promise.all([
-      canReadRoles ? fetch('/api/access-control', { credentials: 'include', signal }) : null,
-      canReadUsers ? fetch('/api/users/manage', { credentials: 'include', signal }) : null,
+      canReadRoles ? authenticatedFetch('/api/access-control', { credentials: 'include', signal }) : null,
+      canReadUsers ? authenticatedFetch('/api/users/manage', { credentials: 'include', signal }) : null,
     ])
     if (rolesResponse?.ok === false || usersResponse?.ok === false) {
       throw new Error('Unable to load access control data')
@@ -122,7 +115,7 @@ function AccessControl() {
   }, [canReadRoles, canReadUsers])
 
   useEffect(() => {
-    if (!canReadRoles && !canReadUsers && !canReadAudit) return
+    if (!hasSection) return
     const controller = new AbortController()
     loadData(controller.signal)
       .then((data) => {
@@ -138,40 +131,7 @@ function AccessControl() {
         setStatus('error')
       })
     return () => controller.abort()
-  }, [loadData, canReadRoles, canReadUsers, canReadAudit])
-
-  useEffect(() => {
-    if (!canReadAudit || activeTab !== 'audit') {
-      return
-    }
-
-    let active = true
-    fetch('/api/audit-log?limit=100', { credentials: 'include' })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error('Unable to load audit log')
-        }
-        return (await response.json()) as AuditEvent[]
-      })
-      .then((events) => {
-        if (!active) {
-          return
-        }
-        setAuditEvents(events)
-        setAuditStatus('ready')
-      })
-      .catch((error: unknown) => {
-        if (!active) {
-          return
-        }
-        console.error('Unable to load audit log:', error)
-        setAuditStatus('error')
-      })
-
-    return () => {
-      active = false
-    }
-  }, [activeTab, canReadAudit])
+  }, [loadData, hasSection])
 
   function startEditing(user: ManagedUser) {
     setEditingUsername(user.username)
@@ -224,7 +184,7 @@ function AccessControl() {
     const isEditing = editingRole !== null
 
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         isEditing
           ? `/api/access-control/roles/${encodeURIComponent(editingRole)}`
           : '/api/access-control/roles',
@@ -264,7 +224,7 @@ function AccessControl() {
     }
     setRoleMutationError(null)
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `/api/access-control/roles/${encodeURIComponent(role)}`,
         { method: 'DELETE', credentials: 'include' },
       )
@@ -305,7 +265,7 @@ function AccessControl() {
     }
     setSaving(true)
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         isEditing
           ? `/api/users/manage/${encodeURIComponent(editingUsername)}`
           : '/api/users/manage',
@@ -420,9 +380,6 @@ function AccessControl() {
                 aria-selected={activeTab === tab}
                 onClick={() => {
                   if (tab === activeTab) return
-                  if (tab === 'audit') {
-                    setAuditStatus('loading')
-                  }
                   setActiveTab(tab)
                 }}
                 className={`shrink-0 rounded-md px-4 py-2 text-sm font-medium sm:px-6 ${
@@ -688,48 +645,8 @@ function AccessControl() {
             </section>
           )}
 
-          {activeTab === 'audit' && (
-            <section role="tabpanel" aria-labelledby="audit-tab" className="page-card space-y-4">
-              <h2 id="audit-heading" className="text-2xl font-semibold text-slate-950">
-                Audit log
-              </h2>
-              {auditStatus === 'loading' && (
-                <p role="status" className="text-sm text-slate-600">Loading audit events...</p>
-              )}
-              {auditStatus === 'error' && (
-                <p role="alert" className="text-sm text-red-700">Unable to load audit events.</p>
-              )}
-              {auditStatus === 'ready' && auditEvents.length === 0 && (
-                <p className="text-sm text-slate-600">No audit events found.</p>
-              )}
-              {auditStatus === 'ready' && auditEvents.length > 0 && (
-                <div className="max-h-96 overflow-auto rounded-2xl border border-slate-200">
-                  <table className="min-w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-                      <tr>
-                        <th scope="col" className="px-5 py-3 font-semibold">Event</th>
-                        <th scope="col" className="px-5 py-3 font-semibold">Actor</th>
-                        <th scope="col" className="px-5 py-3 font-semibold">Target</th>
-                        <th scope="col" className="px-5 py-3 font-semibold">Time</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {auditEvents.map((event) => (
-                        <tr key={event.id} className="odd:bg-blue-50 even:bg-blue-100">
-                          <td className="px-5 py-4 font-medium text-slate-950">{event.event_type}</td>
-                          <td className="px-5 py-4 text-slate-600">{event.actor_username || 'System'}</td>
-                          <td className="px-5 py-4 text-slate-600">{event.target_username || '-'}</td>
-                          <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                            {new Date(event.created_at).toLocaleString()}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          )}
+          {activeTab === 'audit' && <AuditLog />}
+          {activeTab === 'sessions' && <SessionManagement />}
         </div>
       )}
     </div>

@@ -26,6 +26,7 @@ export default function PermissionSelector({
   const required = role === 'admin' ? requiredAdminPermissions : []
   const limit = permissionLimit(role)
   const editable = [...standardPermissions, ...custom].filter((key) =>
+    (!key.startsWith('sessions:') || role === 'admin') &&
     (!limit || limit.includes(key)) &&
     !required.includes(key) && (actorRole === 'admin' || (role !== 'admin' && grants.includes(key))),
   )
@@ -69,6 +70,9 @@ export default function PermissionSelector({
         <fieldset key={title} className="min-w-0 border-t border-slate-200">
           <legend className="pr-2 text-sm font-medium">
             {title}
+            {title === 'Sessions' && role !== 'admin' && (
+              <span className="ml-2 text-xs font-normal text-slate-500">Admin only</span>
+            )}
             {role === 'admin' && requiredForAdmin && (
               <span className="ml-2 text-xs font-normal text-slate-500">Required for admin</span>
             )}

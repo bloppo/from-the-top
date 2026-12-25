@@ -1,7 +1,23 @@
 const crypto = require('node:crypto')
 
+function sessionSummary(data, expiresAt, current) {
+  const { reference, username, role, loggedInAt } = data
+  return { reference, username, role, loggedInAt, expiresAt, current }
+}
+
 function createMemorySessionStore() {
   const sessions = new Map()
+
+  function removeMatching(matches) {
+    let count = 0
+    for (const [id, session] of sessions) {
+      if (matches(session.data)) {
+        sessions.delete(id)
+        if (session.expiresAt > Date.now()) count++
+      }
+    }
+    return count
+  }
 
   return {
     async initialize() {},
@@ -10,40 +26,45 @@ function createMemorySessionStore() {
       sessions.set(id, { data, expiresAt })
       return id
     },
-    async get(id) {
+    async get(id, renewUntil, version) {
       const session = sessions.get(id)
-      if (!session) {
-        return null
-      }
-
-      if (session.expiresAt <= Date.now()) {
+      if (!session || session.expiresAt <= Date.now()) {
         sessions.delete(id)
         return null
       }
-
+      if (version !== undefined && session.data.authorizationVersion !== version) return null
+      if (renewUntil) session.expiresAt = Math.max(session.expiresAt, renewUntil)
       return session
     },
-    async touch(id, data, expiresAt) {
-      if (sessions.has(id)) {
-        sessions.set(id, { data, expiresAt })
+    async list(currentId, version) {
+      const rows = []
+      for (const [id, { data, expiresAt }] of sessions) {
+        if (expiresAt <= Date.now()) sessions.delete(id)
+        else if (data.authorizationVersion === version) {
+          rows.push(sessionSummary(data, expiresAt, id === currentId))
+        }
       }
+      return rows.sort((a, b) => b.loggedInAt - a.loggedInAt)
+    },
+    async revoke(reference) {
+      for (const [id, { data, expiresAt }] of sessions) {
+        if (data.reference === reference && expiresAt > Date.now()) {
+          sessions.delete(id)
+          return data.username
+        }
+      }
+      return null
     },
     async destroy(id) {
+      const session = sessions.get(id)
       sessions.delete(id)
+      return session?.data.username
     },
     async destroyByUsername(username) {
-      for (const [id, session] of sessions.entries()) {
-        if (session.data.username === username) {
-          sessions.delete(id)
-        }
-      }
+      return removeMatching((data) => data.username === username)
     },
     async destroyByRole(role) {
-      for (const [id, session] of sessions.entries()) {
-        if (session.data.role === role) {
-          sessions.delete(id)
-        }
-      }
+      return removeMatching((data) => data.role === role)
     },
     async close() {},
   }
@@ -71,41 +92,57 @@ function createPostgresSessionStore(pool, sessionTtlMs) {
       )
       return id
     },
-    async get(id) {
-      const result = await pool.query(
-        'SELECT data, expires_at FROM app_sessions WHERE id = $1 AND expires_at > NOW()',
-        [id],
-      )
+    async get(id, renewUntil, version) {
+      const result = renewUntil
+        ? await pool.query(
+          `UPDATE app_sessions SET expires_at = GREATEST(expires_at, to_timestamp($2 / 1000.0))
+           WHERE id = $1 AND data->>'authorizationVersion' = $3 AND expires_at > NOW() RETURNING data, expires_at`,
+          [id, renewUntil, String(version)],
+        )
+        : await pool.query(
+          'SELECT data, expires_at FROM app_sessions WHERE id = $1 AND expires_at > NOW()',
+          [id],
+        )
       const row = result.rows[0]
-      if (!row) {
-        await this.destroy(id)
-        return null
-      }
-
-      return {
-        data: row.data,
-        expiresAt: new Date(row.expires_at).getTime(),
-      }
+      return row ? { data: row.data, expiresAt: new Date(row.expires_at).getTime() } : null
     },
-    async touch(id, data, expiresAt) {
-      await pool.query(
-        'UPDATE app_sessions SET data = $2::jsonb, expires_at = to_timestamp($3 / 1000.0) WHERE id = $1',
-        [id, JSON.stringify(data), expiresAt],
+    async list(currentId, version) {
+      const result = await pool.query(
+        `SELECT data, expires_at, id = $1 AS is_current FROM app_sessions
+         WHERE expires_at > NOW() AND data->>'authorizationVersion' = $2
+         ORDER BY data->>'loggedInAt' DESC`,
+        [currentId, String(version)],
       )
+      return result.rows.map((row) =>
+        sessionSummary(row.data, new Date(row.expires_at).getTime(), row.is_current))
+    },
+    async revoke(reference) {
+      const result = await pool.query(
+        `DELETE FROM app_sessions WHERE data->>'reference' = $1 AND expires_at > NOW()
+         RETURNING data->>'username' AS username`,
+        [reference],
+      )
+      return result.rows[0]?.username ?? null
     },
     async destroy(id) {
-      await pool.query('DELETE FROM app_sessions WHERE id = $1', [id])
+      const result = await pool.query(
+        "DELETE FROM app_sessions WHERE id = $1 RETURNING data->>'username' AS username", [id],
+      )
+      return result.rows[0]?.username
     },
     async destroyByUsername(username) {
-      await pool.query(
-        "DELETE FROM app_sessions WHERE data->>'username' = $1",
+      const result = await pool.query(
+        "DELETE FROM app_sessions WHERE data->>'username' = $1 RETURNING expires_at > NOW() AS active",
         [username],
       )
+      return result.rows.filter((row) => row.active).length
     },
     async destroyByRole(role) {
-      await pool.query("DELETE FROM app_sessions WHERE data->>'role' = $1", [
-        role,
-      ])
+      const result = await pool.query(
+        "DELETE FROM app_sessions WHERE data->>'role' = $1 RETURNING expires_at > NOW() AS active",
+        [role],
+      )
+      return result.rows.filter((row) => row.active).length
     },
     async close() {
       await pool.end()

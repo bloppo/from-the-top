@@ -3,6 +3,7 @@ const requiredAdminPermissions = [
   'users:read', 'users:create', 'users:update', 'users:disable',
   'users:reset-password', 'users:assign-role',
   'roles:read', 'roles:manage', 'audit:read',
+  'sessions:read', 'sessions:revoke',
 ]
 const standardPermissions = [...pagePermissions, ...requiredAdminPermissions]
 const managerPermissions = [
@@ -13,6 +14,7 @@ const auditorPermissions = ['home:read', 'users:read', 'roles:read', 'audit:read
 const builtInRoles = ['admin', 'user', 'manager', 'auditor']
 
 function effectivePermissions(role, grants) {
+  if (role !== 'admin') grants = grants.filter((grant) => !grant.startsWith('sessions:'))
   if (role === 'manager') return grants.filter((grant) => managerPermissions.includes(grant))
   if (role === 'auditor') return grants.filter((grant) => auditorPermissions.includes(grant))
   return grants
