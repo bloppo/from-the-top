@@ -1,10 +1,11 @@
-import { Box, FileText, Home, ShieldCheck } from 'lucide-react'
+import { Box, FileText, Home, PanelsTopLeft, ShieldCheck } from 'lucide-react'
 import { matchPath } from 'react-router'
 
 export const pages = [
   { path: '/', label: 'Home', icon: Home, anyOf: ['home:read'] },
   { path: '/page2', label: 'Page 2', icon: FileText, anyOf: ['page2:read'] },
   { path: '/page3', label: 'Page 3', icon: Box, anyOf: ['page3:read'] },
+  { path: '/page4', label: 'Page 4', icon: PanelsTopLeft, anyOf: ['page4:read'] },
   {
     path: '/access-control',
     label: 'Access Control',
@@ -47,6 +48,7 @@ export const permissionGroups: PermissionGroup[] = [
       ['home:read', 'Home'],
       ['page2:read', 'Page 2'],
       ['page3:read', 'Page 3'],
+      ['page4:read', 'Page 4'],
     ],
   },
   {
@@ -94,7 +96,7 @@ export const builtInRoles = ['admin', 'user', 'manager', 'auditor']
 export function permissionLimit(role: string | null): string[] | undefined {
   if (role === 'manager') {
     return [
-      'home:read', 'page2:read', 'page3:read', 'users:read',
+      'home:read', 'page2:read', 'page3:read', 'page4:read', 'users:read',
       'users:create', 'users:update', 'users:disable', 'users:reset-password',
     ]
   }

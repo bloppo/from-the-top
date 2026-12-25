@@ -93,6 +93,8 @@ Current migrations:
   to administrators. Deploy the matching API and frontend together. Version
   12 sessions use new management references, so everyone must sign in again.
 
+- `V013__Add_page4_permission.cypher` adds Page 4 for admin, manager and user.
+
 Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
 then start the updated application. Existing sessions require a new login.
@@ -156,6 +158,7 @@ The Vite development server proxies `/api` requests to
 | `/` | `home:read` | 3D cube page |
 | `/page2` | `page2:read` | API demo. The directory also requires `users:read`. |
 | `/page3` | `page3:read` | 3D cube page |
+| `/page4` | `page4:read` | Page 4 with an empty content card |
 | `/access-control` | Any of `users:read`, `roles:read`, `audit:read`, `sessions:read` | Each grant enables its own section. |
 | `/starter` | Authenticated | Original starter page |
 
@@ -242,13 +245,13 @@ cookie and permission middleware contracts.
 
 ## Roles and permissions
 
-### Built-in roles after V011
+### Built-in roles after V013
 
 | Role | Default pages | Access Control |
 | --- | --- | --- |
-| `admin` | Home, Page 2, Page 3 | All sections and actions, including assigning built-in roles |
-| `manager` | Home, Page 2, Page 3 | View the user list, create standard users, reset their passwords and enable or disable their accounts |
-| `user` | Home, Page 2, Page 3 | None |
+| `admin` | Home, Page 2, Page 3, Page 4 | All sections and actions, including assigning built-in roles |
+| `manager` | Home, Page 2, Page 3, Page 4 | View the user list, create standard users, reset their passwords and enable or disable their accounts |
+| `user` | Home, Page 2, Page 3, Page 4 | None |
 | `auditor` | Home | Read users, roles, permissions and audit events |
 
 Administrators can assign the new roles from **Access Control / Users**
@@ -263,12 +266,12 @@ no write actions. The API enforces these restrictions on every request.
 
 ### Permission catalog
 
-The standard catalog contains 14 grants after V012. Administrators must
+The standard catalog contains 15 grants after V013. Administrators must
 retain the 11 user, role, audit and session grants.
 
 | Grants | Effect |
 | --- | --- |
-| `home:read`, `page2:read`, `page3:read` | Seeded for admin and user. Each controls its route and sidebar link. |
+| `home:read`, `page2:read`, `page3:read`, `page4:read` | Seeded for admin, manager and user. Each controls its route and sidebar link. |
 | `users:read` | Read directory and account lists. |
 | `users:create` | Create an account with the default user role. |
 | `users:update` | Required for every user PATCH along with each applicable field permission. |

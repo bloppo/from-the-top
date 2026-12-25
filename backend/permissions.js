@@ -1,4 +1,4 @@
-const pagePermissions = ['home:read', 'page2:read', 'page3:read']
+const pagePermissions = ['home:read', 'page2:read', 'page3:read', 'page4:read']
 const requiredAdminPermissions = [
   'users:read', 'users:create', 'users:update', 'users:disable',
   'users:reset-password', 'users:assign-role',

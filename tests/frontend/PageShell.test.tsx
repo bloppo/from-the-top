@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import ProtectedRoutes from '../../src/ProtectedRoutes'
 import { PermissionRoute } from '../../src/ProtectedRoutes'
 import { pages } from '../../src/permissions'
+import Page4 from '../../src/Page4'
 import NotFound from '../../src/NotFound'
 
 const mockLogout = jest.fn()
@@ -16,7 +17,7 @@ jest.mock('react-router', () => ({
   Outlet: () => {
     const { pathname } = jest.requireActual('react-router').useLocation()
     const page = pages.find((entry) => entry.path === pathname)
-    if (page) return <PermissionRoute page={page}><h1>{page.label}</h1></PermissionRoute>
+    if (page) return <PermissionRoute page={page}>{pathname === '/page4' ? <Page4 /> : <h1>{page.label}</h1>}</PermissionRoute>
     return <NotFound />
   },
   Navigate: ({ to }: { to: string }) => <p>Redirect to {to}</p>,
@@ -66,4 +67,17 @@ it('shows only authorized links and rejects a direct URL for a custom role', () 
   expect(screen.queryByRole('link', { name: 'Page 2' })).toBeNull()
   expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
   expect(screen.getByRole('link', { name: 'Go to Access Control' })).toHaveAttribute('href', '/access-control')
+})
+
+it('guards Page 4 and places it immediately after Page 3', () => {
+  const session = { authenticated: true, loading: false, role: 'user', logout: mockLogout }
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['page3:read'] })
+  const { rerender } = render(route('/page4'))
+  expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
+  expect(screen.queryByRole('link', { name: 'Page 4' })).toBeNull()
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['page3:read', 'page4:read'] })
+  rerender(route('/page4'))
+  expect(screen.getByRole('heading', { name: 'Page 4' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Page 3' }).nextElementSibling)
+    .toBe(screen.getByRole('link', { name: 'Page 4' }))
 })

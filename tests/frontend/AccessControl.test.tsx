@@ -60,7 +60,7 @@ describe('Access Control', () => {
     const manage = await screen.findByRole('button', { name: 'Manage' })
     expect(manage.closest('tr')).toHaveTextContent('user-account')
     expect(screen.getAllByRole('tab')).toHaveLength(1)
-    expect(pages.filter((page) => canAccess(page, mockPermissions))).toHaveLength(4)
+    expect(pages.filter((page) => canAccess(page, mockPermissions))).toHaveLength(5)
     await user.click(manage)
     expect(screen.getByLabelText(/New password/)).toBeEnabled()
     expect(screen.getByRole('checkbox', { name: 'Disabled' })).toBeEnabled()
