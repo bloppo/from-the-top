@@ -77,7 +77,7 @@ it('guards Page 4 and places it immediately after Page 3', () => {
   expect(screen.queryByRole('link', { name: 'Page 4' })).toBeNull()
   mockUseAuth.mockReturnValue({ ...session, permissions: ['page3:read', 'page4:read'] })
   rerender(route('/page4'))
-  expect(screen.getByRole('heading', { name: 'Page 4' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Page 4 Ho !' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Page 3' }).nextElementSibling)
     .toBe(screen.getByRole('link', { name: 'Page 4' }))
 })

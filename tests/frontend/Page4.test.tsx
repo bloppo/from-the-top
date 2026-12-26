@@ -1,5 +1,66 @@
 import { act, render, screen } from '@testing-library/react'
 import Page4 from '../../src/Page4'
+import { authenticatedFetch, useAuth } from '../../src/auth'
+
+jest.mock('../../src/auth', () => ({
+  useAuth: jest.fn(),
+  authenticatedFetch: jest.fn(),
+}))
+
+function setPermissions(...permissions: string[]) {
+  jest.mocked(useAuth).mockReturnValue({
+    authenticated: true, role: 'user', permissions, loading: false, storageError: null,
+    login: jest.fn(), logout: jest.fn(), endSession: jest.fn(),
+  })
+}
+
+beforeEach(() => {
+  jest.mocked(authenticatedFetch).mockReset()
+  setPermissions('page4:read')
+})
+
+describe('Page 4 users', () => {
+  it('keeps the clock available without requesting restricted data', () => {
+    render(<Page4 />)
+    expect(screen.getByRole('time')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(authenticatedFetch).not.toHaveBeenCalled()
+  })
+
+  it('shows managed users and removes the table when access is revoked', async () => {
+    setPermissions('page4:read', 'users:read')
+    jest.mocked(authenticatedFetch).mockResolvedValue({
+      ok: true, json: async () => [
+        { username: 'alex', roles: ['admin', 'editor'], disabled: false },
+        { username: 'sam', roles: [], disabled: true },
+      ],
+    } as Response)
+    const { rerender } = render(<Page4 />)
+    expect(screen.getByRole('status')).toHaveTextContent('Loading users')
+    expect(await screen.findByRole('row', { name: 'alex admin, editor Active' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'sam Unassigned Inactive' })).toBeInTheDocument()
+    expect(authenticatedFetch).toHaveBeenCalledWith('/api/users/manage', { signal: expect.any(AbortSignal) })
+    const signal = jest.mocked(authenticatedFetch).mock.calls[0][1]?.signal
+    setPermissions('page4:read')
+    rerender(<Page4 />)
+    expect(signal?.aborted).toBe(true)
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('shows an empty state', async () => {
+    setPermissions('page4:read', 'users:read')
+    jest.mocked(authenticatedFetch).mockResolvedValue({ ok: true, json: async () => [] } as Response)
+    render(<Page4 />)
+    expect(await screen.findByText('No users found.')).toBeInTheDocument()
+  })
+
+  it('reports a failed request', async () => {
+    setPermissions('page4:read', 'users:read')
+    jest.mocked(authenticatedFetch).mockResolvedValue({ ok: false } as Response)
+    render(<Page4 />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load users.')
+  })
+})
 
 describe('Page 4 local clock', () => {
   beforeEach(() => {
