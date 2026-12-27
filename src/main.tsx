@@ -7,6 +7,7 @@ import NotFound from './NotFound.tsx'
 import Page2 from './Page2.tsx'
 import Page3Route from './Page3Route.tsx'
 import Page4 from './Page4.tsx'
+import Page5 from './Page5.tsx'
 import Login from './Login.tsx'
 import AuthProvider from './AuthProvider.tsx'
 import ProtectedRoutes, { PermissionRoute } from './ProtectedRoutes.tsx'
@@ -18,6 +19,7 @@ const screens = {
   '/page2': <Page2 />,
   '/page3': <Page3Route />,
   '/page4': <Page4 />,
+  '/page5': <Page5 />,
   '/access-control': <AccessControl />,
 } satisfies Record<Page['path'], React.ReactElement>
 

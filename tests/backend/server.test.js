@@ -84,7 +84,7 @@ describe('backend API', () => {
       manager: managerPermissions,
       auditor: auditorPermissions,
       admin: standardPermissions,
-      user: ['home:read', 'page2:read', 'page3:read', 'page4:read'],
+      user: ['home:read', 'page2:read', 'page3:read', 'page4:read', 'page5:read'],
       reviewer: ['audit:read'],
     }
     mockAdminCount = 1
@@ -102,7 +102,7 @@ describe('backend API', () => {
   it('seeds exactly the standard admin catalog in V010', async () => {
     const migration = (await readMigrations()).find(({ version }) => version === 10)
     const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
-    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('sessions:') && name !== 'page4:read').sort())
+    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('sessions:') && !['page4:read', 'page5:read'].includes(name)).sort())
     expect(names).toHaveLength(12)
   })
 
@@ -115,19 +115,19 @@ describe('backend API', () => {
     for (const name of ['manager', 'auditor']) {
       const list = query.split(`name: '${name}', grants: [`)[1].split(']')[0]
       const grants = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1])
-      expect(grants).toEqual(mockGrants[name].filter((grant) => grant !== 'page4:read'))
+      expect(grants).toEqual(mockGrants[name].filter((grant) => !['page4:read', 'page5:read'].includes(grant)))
     }
   })
 
-  it('grants Page 4 to admin, manager and user through V013', async () => {
-    const migration = (await readMigrations()).find(({ version }) => version === 13)
+  it.each([[13, 'page4:read'], [14, 'page5:read']])('checks migration %i grants %s', async (number, grant) => {
+    const migration = (await readMigrations()).find(({ version }) => version === number)
     const [query] = migration.statements
     expect(query).toContain("role.name IN ['admin', 'manager', 'user']")
-    expect(query).toContain("MERGE (permission:Permission {name: 'page4:read'})")
+    expect(query).toContain(`MERGE (permission:Permission {name: '${grant}'})`)
     for (const role of ['admin', 'manager', 'user', 'auditor']) {
       const agent = await signedIn(role, mockGrants[role])
       const { body } = await agent.get('/api/session').expect(200)
-      expect(body.permissions.includes('page4:read')).toBe(role !== 'auditor')
+      expect(body.permissions.includes(grant)).toBe(role !== 'auditor')
       await agent.post('/api/logout').expect(204)
     }
   })
