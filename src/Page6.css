@@ -1,0 +1,121 @@
+.checkers {
+  max-width: 1040px;
+  margin: auto;
+  color: #17372e;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.checkers header, .checkers h1, .ck-help, .ck-player, .ck-kings, .ck-last, .ck-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.checkers header, .ck-last { justify-content: space-between; }
+.checkers header { margin-bottom: 20px; }
+.checkers h1 { font: bold clamp(28px, 5cqw, 36px) Georgia, serif; letter-spacing: -1px; }
+.checkers h1 svg { width: 32px; height: 32px; }
+.checkers button:enabled { cursor: pointer; }
+.checkers button:focus-visible { outline: 3px solid #2595ef; outline-offset: 2px; z-index: 3; }
+.ck-help, .ck-info, .checkers dialog {
+  border: 1px solid #d7e1df;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 5px 18px #18382c08;
+}
+.ck-help { padding: 9px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.ck-layout {
+  display: grid;
+  grid-template-columns: minmax(0, clamp(420px, 100dvh - 156px, 680px)) minmax(258px, 310px);
+  justify-content: center;
+  align-items: start;
+  gap: clamp(16px, 3cqw, 32px);
+}
+.ck-frame {
+  padding: clamp(9px, 2cqw, 21px);
+  border-radius: 3%;
+  background: repeating-linear-gradient(94deg, #482819, #75442a 6px, #6c3f27 10px, #512b19 18px);
+  box-shadow: inset 0 2px 4px #ffffff50, 0 5px #3a2116, 0 12px 22px #41260d30;
+}
+.ck-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  aspect-ratio: 1;
+  background: repeating-linear-gradient(8deg, #f4dbac, #f0d2a1 5px, #f6deaf 11px);
+  box-shadow: 0 0 0 2px #311b13, 0 0 0 3px #cda267;
+}
+.ck-square {
+  position: relative;
+  background: repeating-linear-gradient(8deg, #855439, #895638 5px, #805035 11px);
+}
+.ck-square[data-last=true] { box-shadow: inset 0 0 0 3px #efc777; }
+.ck-square[aria-pressed=true], .ck-square[data-target=true] { background: #376a54; }
+.ck-square[data-target=true]::after {
+  content: '';
+  position: absolute;
+  inset: 35%;
+  background: #fff0b1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px #ffffff24;
+}
+.ck-square[data-target=true]:hover { background: #24845c; }
+.ck-move { position: absolute; inset: 0; display: grid; place-items: center; }
+.ck-token {
+  --rim: #121519;
+  --top: #50545a;
+  --bottom: #15171b;
+  width: 78%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #f8d887;
+  background: radial-gradient(circle at 40% 27%, var(--top), var(--bottom) 65%, var(--rim) 69%, var(--top) 72%);
+  box-shadow: inset 0 2px 2px #ffffff60, 0 3px var(--rim), 0 5px 5px #250e0a65;
+  position: relative;
+}
+.ck-token.black { box-sizing: border-box; border: 1px solid white; }
+.ck-token.red { --rim: #7f141a; --top: #ff6556; --bottom: #c22028; }
+.ck-token::before { content: ''; position: absolute; inset: 13%; border-radius: 50%; border: 1px solid #ffffff45; box-shadow: 0 1px 2px #0005; }
+.ck-square[data-source=true] .ck-token { outline: 2px solid #ffda86; outline-offset: 2px; }
+.ck-square[data-source=true]:hover .ck-token { transform: translateY(-4%); outline-color: white; }
+.ck-square[data-source=true][aria-pressed=true] .ck-token {
+  transform: translateY(-4%);
+  outline: 3px solid #65ffab;
+  outline-offset: 2px;
+}
+.ck-status { background: #123f35; color: white; padding: 22px; border-radius: 17px 17px 0 0; }
+.ck-status strong { font: bold 24px Georgia, serif; }
+.ck-status p { font-size: 14px; color: #d2ece1; margin-top: 5px; }
+.ck-details { padding: 0 20px 20px; font-size: 14px; }
+.ck-player { padding: 17px 0; border-bottom: 1px solid #e3ebe8; }
+.ck-player strong { margin-right: auto; }
+.ck-player .ck-token { width: 24px; }
+.ck-kings { gap: 4px; color: #815416; }
+.ck-last { padding: 14px 0; color: #53675f; }
+.ck-last b { color: #17372e; }
+.checkers legend { font-weight: 600; margin-bottom: 8px; }
+.ck-level { display: flex; background: #edf2ef; padding: 4px; border-radius: 11px; }
+.ck-level button { flex: 1; padding: 7px 4px; border-radius: 8px; font-size: 13px; }
+.ck-level button[aria-pressed=true] { background: white; font-weight: 700; box-shadow: 0 1px 4px #001e1b29; }
+.ck-new { width: 100%; justify-content: center; background: #155443; color: white; font-weight: 600; margin-top: 18px; padding: 12px; border-radius: 10px; }
+.ck-new:hover { background: #0e4133; }
+.checkers dialog { color: inherit; margin: auto; width: min(440px, 90vw); max-height: 85dvh; padding: 24px; }
+.checkers dialog::backdrop { background: #001e1bb3; }
+.checkers dialog button { float: right; }
+.checkers dialog h2 { font: bold 24px Georgia, serif; }
+.checkers dialog p { margin-top: 14px; font-size: 15px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ck-move[style] { animation: ck-slide .28s ease-out; }
+  @keyframes ck-slide {
+    from { transform: translate(var(--dx), var(--dy)); z-index: 2; }
+    to { transform: translate(0, 0); z-index: 2; }
+  }
+}
+@container (max-width: 700px) {
+  .ck-layout { grid-template-columns: minmax(0, 540px); gap: 20px; }
+  .ck-status { padding: 14px 18px; }
+  .ck-status strong { font-size: 20px; }
+  .ck-player { padding: 10px 0; }
+  .ck-details { padding: 0 14px 14px; }
+}

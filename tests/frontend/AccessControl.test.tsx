@@ -61,7 +61,7 @@ describe('Access Control', () => {
     expect(manage.closest('tr')).toHaveTextContent('user-account')
     expect(screen.getAllByRole('tab')).toHaveLength(1)
     expect(pages.filter((page) => canAccess(page, mockPermissions)).map(page => page.path))
-      .toEqual(['/', '/page2', '/page3', '/page4', '/page5', '/access-control'])
+      .toEqual(['/', '/page2', '/page3', '/page4', '/page5', '/page6', '/access-control'])
     await user.click(manage)
     expect(screen.getByLabelText(/New password/)).toBeEnabled()
     expect(screen.getByRole('checkbox', { name: 'Disabled' })).toBeEnabled()

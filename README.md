@@ -95,6 +95,7 @@ Current migrations:
 
 - `V013__Add_page4_permission.cypher` adds Page 4 for admin, manager and user.
 - `V014__Add_page5_permission.cypher` adds Page 5 for admin, manager and user.
+- `V015__Add_page6_permission.cypher` adds Checkers for admin, manager and user.
 
 Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
@@ -161,6 +162,7 @@ The Vite development server proxies `/api` requests to
 | `/page3` | `page3:read` | 3D cube page |
 | `/page4` | `page4:read` | Page 4 with an empty content card |
 | `/page5` | `page5:read` | Blackjack against a computer dealer. Virtual chips and stats reset on leaving the page. |
+| `/page6` | `page6:read` | Checkers against the computer with Easy, Medium and Hard levels. Leaving the page resets the game. |
 | `/access-control` | Any of `users:read`, `roles:read`, `audit:read`, `sessions:read` | Each grant enables its own section. |
 | `/starter` | Authenticated | Original starter page |
 
@@ -247,13 +249,13 @@ cookie and permission middleware contracts.
 
 ## Roles and permissions
 
-### Built-in roles after V014
+### Built-in roles after V015
 
 | Role | Default pages | Access Control |
 | --- | --- | --- |
-| `admin` | Home, Page 2, Page 3, Page 4, Page 5 | All sections and actions, including assigning built-in roles |
-| `manager` | Home, Page 2, Page 3, Page 4, Page 5 | View the user list, create standard users, reset their passwords and enable or disable their accounts |
-| `user` | Home, Page 2, Page 3, Page 4, Page 5 | None |
+| `admin` | Home, Page 2, Page 3, Page 4, Page 5, Checkers | All sections and actions, including assigning built-in roles |
+| `manager` | Home, Page 2, Page 3, Page 4, Page 5, Checkers | View the user list, create standard users, reset their passwords and enable or disable their accounts |
+| `user` | Home, Page 2, Page 3, Page 4, Page 5, Checkers | None |
 | `auditor` | Home | Read users, roles, permissions and audit events |
 
 Administrators can assign the new roles from **Access Control / Users**
@@ -268,12 +270,12 @@ no write actions. The API enforces these restrictions on every request.
 
 ### Permission catalog
 
-The standard catalog contains 16 grants after V014. Administrators must
+The standard catalog contains 17 grants after V015. Administrators must
 retain the 11 user, role, audit and session grants.
 
 | Grants | Effect |
 | --- | --- |
-| `home:read`, `page2:read`, `page3:read`, `page4:read`, `page5:read` | Seeded for admin, manager and user. Each controls its route and sidebar link. |
+| `home:read`, `page2:read`, `page3:read`, `page4:read`, `page5:read`, `page6:read` | Seeded for admin, manager and user. Each controls its route and sidebar link. |
 | `users:read` | Read directory and account lists. |
 | `users:create` | Create an account with the default user role. |
 | `users:update` | Required for every user PATCH along with each applicable field permission. |
