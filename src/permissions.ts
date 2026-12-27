@@ -6,7 +6,7 @@ export const pages = [
   { path: '/page2', label: 'Page 2', icon: FileText, anyOf: ['page2:read'] },
   { path: '/page3', label: 'Page 3', icon: Box, anyOf: ['page3:read'] },
   { path: '/page4', label: 'Page 4', icon: PanelsTopLeft, anyOf: ['page4:read'] },
-  { path: '/page5', label: 'Page 5', icon: Spade, anyOf: ['page5:read'] },
+  { path: '/page5', label: 'Blackjack', icon: Spade, anyOf: ['page5:read'] },
   {
     path: '/access-control',
     label: 'Access Control',

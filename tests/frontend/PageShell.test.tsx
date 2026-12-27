@@ -82,15 +82,15 @@ it('guards Page 4 and places it immediately after Page 3', () => {
     .toBe(screen.getByRole('link', { name: 'Page 4' }))
 })
 
-it('guards Page 5 and places it immediately after Page 4', () => {
+it('guards Blackjack and places it immediately after Page 4', () => {
   const session = { authenticated: true, loading: false, role: 'user', logout: mockLogout }
   mockUseAuth.mockReturnValue({ ...session, permissions: ['page4:read'] })
   const { rerender } = render(route('/page5'))
   expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
-  expect(screen.queryByRole('link', { name: 'Page 5' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Blackjack' })).toBeNull()
   mockUseAuth.mockReturnValue({ ...session, permissions: ['page4:read', 'page5:read'] })
   rerender(route('/page5'))
-  expect(screen.getByRole('heading', { name: 'Page 5' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Blackjack' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Page 4' }).nextElementSibling)
-    .toBe(screen.getByRole('link', { name: 'Page 5' }))
+    .toBe(screen.getByRole('link', { name: 'Blackjack' }))
 })

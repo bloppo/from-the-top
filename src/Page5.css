@@ -112,6 +112,26 @@
 .bj-face[data-red=true] { color: #be2442; }
 .bj-face b { position: absolute; top: 4%; left: 8%; font: bold calc(var(--card) * .25) Georgia, serif; }
 .bj-face b:last-child { inset: auto 8% 4% auto; transform: rotate(180deg); }
+.bj-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  --card: clamp(56px, 7vw, 82px);
+}
+.bj-split > div {
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: #00282055;
+  padding: 0 4px 10px;
+}
+.bj-split [aria-current="true"] { border-color: var(--gold); color: var(--gold); }
+.bj-split p { margin-top: 10px; font-size: 14px; font-weight: 600; }
+.bj-split .bj-card + .bj-card { margin-left: calc(var(--card) * -.35); }
+.bj-split .bj-cards[data-count=many] .bj-card + .bj-card { margin-left: calc(var(--card) * -.7); }
+@media (max-width: 640px) {
+  .bj-split { grid-template-columns: 1fr; }
+}
 .bj-band { margin: 17px auto 0; }
 .bj-band small { display: flex; gap: 12px; align-items: center; justify-content: center; }
 .bj-band small::before, .bj-band small::after { content: ''; background: #ffdc9177; width: 16%; height: 1px; }
@@ -142,7 +162,7 @@
 .bj-chip:nth-child(5) { background: #222938; }
 .bj-chips button:last-child { text-decoration: underline; padding: 8px; }
 .blackjack footer { justify-content: space-between; font-size: 13px; color: #475569; padding: 14px; }
-.bj-rules { margin: auto; width: min(440px, 90vw); border-radius: 18px; padding: 24px; color: #17322d; }
+.bj-rules { margin: auto; max-height: 85dvh; overflow: auto; width: min(440px, 90vw); border-radius: 18px; padding: 24px; color: #17322d; }
 .bj-rules::backdrop { background: #001e1bb3; }
 .bj-rules button { float: right; padding: 6px; }
 .bj-rules h2 { font: bold 26px Georgia, serif; }
