@@ -115,4 +115,55 @@ describe('Page 4 local clock', () => {
     })
     expect(clock).toHaveTextContent('12:00:02 PM')
   })
+
+  function play(cell: number) {
+    act(() => { screen.getByRole('button', { name: 'Cell ' + cell }).click() })
+    act(() => { jest.advanceTimersByTime(300) })
+  }
+
+  it('takes the center after a corner opening and blocks a winning row', () => {
+    render(<Page4 />)
+    expect(screen.getByText('Your turn')).toBeInTheDocument()
+    play(1)
+    expect(screen.getByRole('button', { name: 'Cell 1, X' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cell 5, O' })).toBeInTheDocument()
+    play(2)
+    expect(screen.getByRole('button', { name: 'Cell 3, O' })).toBeInTheDocument()
+  })
+
+  it('prevents an opposite-corner fork by playing an edge', () => {
+    render(<Page4 />)
+    play(1)
+    play(9)
+    expect(screen.getByRole('button', { name: /^Cell [2468], O$/ })).toBeInTheDocument()
+  })
+
+  it('takes an immediate diagonal win', () => {
+    render(<Page4 />)
+    play(1)
+    play(2)
+    play(4)
+    expect(screen.getByRole('button', { name: 'Cell 7, O' })).toBeInTheDocument()
+    expect(screen.getByText('Computer wins!')).toBeInTheDocument()
+  })
+
+  it('draws against perfect play', () => {
+    render(<Page4 />)
+    for (const cell of [1, 2, 7, 6, 9]) play(cell)
+    expect(screen.getByText('Draw game')).toBeInTheDocument()
+  })
+
+  it('resets the tic-tac-toe board', () => {
+    render(<Page4 />)
+    act(() => {
+      screen.getByRole('button', { name: 'Cell 1' }).click()
+    })
+    expect(screen.getByRole('button', { name: 'Cell 1, X' })).toBeInTheDocument()
+
+    act(() => {
+      screen.getByRole('button', { name: 'Reset' }).click()
+    })
+    expect(screen.getByRole('button', { name: 'Cell 1' })).toBeInTheDocument()
+    expect(screen.getByText('Your turn')).toBeInTheDocument()
+  })
 })
