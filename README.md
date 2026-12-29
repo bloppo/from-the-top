@@ -235,6 +235,28 @@ Remove children and references from custom attributes before deleting a model.
 Refresh the page to see changes made by other users. Model changes are audited
 by record ID and kind without storing model descriptions in the audit log.
 
+### Validation
+
+Open **Validation** to check the selected project's loaded records. The
+report recalculates after edits. **Validate** reruns the checks locally.
+Refresh the page to include changes made by other users.
+
+- **Errors** cover invalid ownership, aggregate roots, field definitions,
+  identifier placement and relationships outside the allowed scope.
+- **Warnings** flag empty aggregates, entities without identifiers,
+  commands without behaviors, behaviors without entities, unused rules,
+  events without producers and circular context dependencies.
+- **Suggestions** flag missing descriptions and recommend camelCase for
+  fields and PascalCase for model types, commands, behaviors, rules and events.
+
+Model health is the percentage of project records with no errors or warnings,
+rounded down. Each affected record counts once. Suggestions do not lower the
+score. The score covers these checks only and does not certify business logic.
+
+Filter by severity and choose **Go to item** to open the hierarchy. Fields
+open on their owner. Users with `designer:update` can also select **Edit**.
+Validation never changes records automatically.
+
 ### Documentation
 
 Choose a project and open **Documentation** to generate a specification from

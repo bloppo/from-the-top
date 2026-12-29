@@ -56,3 +56,18 @@ export const views = { domain: 'Domain Model', flow: 'Behavior Flow', contexts: 
 export type View = keyof typeof views
 export type Point = { x: number; y: number }
 export type DiagramPosition = Point & { id: string }
+
+export type Severity = 'Error' | 'Warning' | 'Suggestion'
+export type Finding = {
+  model: Model
+  path: string
+  severity: Severity
+  message: string
+  correction: string
+}
+export type ValidationReport = {
+  findings: Finding[]
+  counts: Record<Severity, number>
+  total: number
+  healthy: number
+}
