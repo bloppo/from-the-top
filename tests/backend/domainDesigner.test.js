@@ -104,3 +104,39 @@ it('blocks nonempty deletion, deletes only leaves and handles missing records', 
   mockRun.mockRejectedValueOnce(new Error('offline'))
   await agent.get(path).expect(503)
 })
+
+it('sets the first entity as root and transfers the root within a write transaction', async () => {
+  const agent = await login()
+  const model = { kind: 'entity', id: randomUUID(), parentId: randomUUID(), name: 'Piece' }
+  const root = { ...model, rootFor: model.parentId }
+  mockRun.mockResolvedValueOnce(row({ members: 0 })).mockResolvedValueOnce(row({ model }))
+    .mockResolvedValueOnce(row({})).mockResolvedValueOnce(row({ model: root }))
+  await agent.post(path).send(model).expect(201, root)
+  expect(mockRun.mock.calls.at(-1)[0]).toContain('CREATE (a)-[:HAS_ROOT]')
+  mockRun.mockResolvedValueOnce(row({ model })).mockResolvedValueOnce(row({ members: 2 }))
+    .mockResolvedValueOnce(row({ model })).mockResolvedValueOnce(row({})).mockResolvedValueOnce(row({ model: root }))
+  await agent.put(path + '/' + model.id).send({ name: model.name, makeRoot: true }).expect(200, root)
+  expect(mockRun.mock.calls.at(-2)[0]).toContain('REMOVE old.rootFor')
+  expect(mockWrite).toHaveBeenCalledTimes(2)
+  mockRun.mockResolvedValueOnce(row({ model: root })).mockResolvedValueOnce(row({ members: 2 }))
+  await agent.delete(path + '/' + model.id).expect(409)
+})
+
+it('validates attribute defaults, identity, type scope and references', async () => {
+  const agent = await login()
+  const field = { kind: 'attribute', parentId: randomUUID(), name: 'side', dataType: 'Enum', enumValues: 'red,black' }
+  for (const invalid of [
+    { enumValues: 'red,red' }, { defaultValue: 'blue' }, { required: 'true' },
+    { dataType: 'Integer', defaultValue: '2.5' }, { dataType: 'Date', defaultValue: '2026-02-30' },
+  ]) await agent.post(path).send({ ...field, ...invalid }).expect(400)
+  mockRun.mockResolvedValueOnce(row({ kind: 'valueObject' }))
+  await agent.post(path).send({ ...field, identifier: true }).expect(400)
+  mockRun.mockResolvedValueOnce(row({ kind: 'entity', contextId: 'one' })).mockResolvedValueOnce(row({ contextId: 'two' }))
+  await agent.post(path).send({ ...field, dataType: 'Custom', typeId: randomUUID() }).expect(400)
+  mockRun.mockResolvedValueOnce(row({ model: project, referenced: true }))
+  await agent.delete(path + '/' + project.id).expect(409)
+  mockRun.mockResolvedValueOnce(row({ kind: 'entity' }))
+    .mockImplementationOnce(async (_query, params) => row({ model: params.model }))
+  const result = await agent.post(path).send({ ...field, dataType: 'UUID', identifier: true }).expect(201)
+  expect(result.body).toMatchObject({ required: true, unique: true, identifier: true })
+})

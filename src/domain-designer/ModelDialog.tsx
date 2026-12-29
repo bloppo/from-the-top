@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
-import { classifications, labels } from './types'
-import type { Draft, Editor } from './types'
+import AttributeDialog from './AttributeDialog'
+import { classifications, dataTypes, labels } from './types'
+import type { Draft, Editor, Model } from './types'
 
 type Props = {
+  models: Model[]
   editor: Editor
   onClose: () => void
   onSave: (draft: Draft) => Promise<void>
@@ -12,11 +14,12 @@ type Props = {
 
 const input = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-normal'
 
-export default function ModelDialog({ editor, onClose, onSave }: Props) {
+export default function ModelDialog({ models, editor, onClose, onSave }: Props) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const model = editor.action === 'create' ? undefined : editor.model
   const kind = editor.action === 'create' ? editor.kind : editor.model.kind
+  const parent = editor.action === 'create' ? editor.parent : models.find(m => m.id === editor.model.parentId)
   const label = labels[kind].toLowerCase()
   const deleting = editor.action === 'delete'
   const title = (deleting ? 'Delete ' : model ? 'Edit ' : 'New ') + label
@@ -38,6 +41,12 @@ export default function ModelDialog({ editor, onClose, onSave }: Props) {
     setError('')
     try {
       await onSave({
+        ...(kind === 'attribute' && {
+          dataType: dataTypes.find(t => t === text('dataType')), defaultValue: text('defaultValue'),
+          enumValues: text('enumValues'), typeId: text('typeId'), identifier: values.has('identifier'),
+          required: values.has('required') || values.has('identifier'), unique: values.has('unique') || values.has('identifier'),
+        }),
+        ...(values.has('makeRoot') && { makeRoot: true }),
         name, description: text('description'),
         classification: classifications.find(value => value === values.get('classification')),
         responsibilities: kind === 'context' ? text('responsibilities') : undefined,
@@ -65,6 +74,10 @@ export default function ModelDialog({ editor, onClose, onSave }: Props) {
                 {classifications.map(value => <option key={value}>{value}</option>)}
               </select>
             </label>}
+            {kind === 'entity' && (model ? model.rootFor ? <p>Current aggregate root</p> :
+              <label><input name="makeRoot" type="checkbox" /> Make this entity the aggregate root</label> :
+              <p>The first entity becomes the aggregate root. Edit an entity to change the root.</p>)}
+            {kind === 'attribute' && parent && <AttributeDialog model={model} owner={parent} models={models} input={input} />}
             <label>Description<textarea name="description" maxLength={4000} rows={3} defaultValue={model?.description} className={input} /></label>
             {kind === 'context' && <label>Responsibilities
               <textarea name="responsibilities" maxLength={4000} rows={4} placeholder="One responsibility per line" defaultValue={model?.responsibilities} className={input} />

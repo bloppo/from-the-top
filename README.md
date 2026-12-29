@@ -98,6 +98,7 @@ Current migrations:
 - `V015__Add_page6_permission.cypher` adds Checkers for admin, manager and user.
 - `V016__Add_page7_permission.cypher` adds Solitaire for admin, manager and user.
 - `V017__Add_domain_designer.cypher` creates model constraints and grants Domain Designer permissions to admin.
+- `V018__Extend_domain_designer.cypher` limits each aggregate to one root and indexes parent and type references.
 
 Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
@@ -180,14 +181,27 @@ Unknown authenticated routes display the protected 404 page.
 
 ## Domain Designer
 
-After V017 and a backend restart, sign out and back in to load new grants.
+Apply migrations through V018, restart the backend and sign back in to load new grants.
 Open **Domain Designer** after Solitaire. Choose **New project**, add a Core,
 Supporting or Generic domain, then add bounded contexts to it. Use one line
 per responsibility. Select a record in the hierarchy to edit or delete it.
 
+Add aggregates and value objects inside a bounded context. The first entity
+in an aggregate becomes its root. Edit a different entity to transfer that
+role. An empty aggregate is a draft. Choose a replacement before deleting a
+root that has siblings.
+
+Select an entity or value object to manage its attributes. Entity identifiers
+are required and unique. Value objects have no identifiers. Choose String,
+Integer, Decimal, Boolean, Date, DateTime, UUID or Enum for scalar fields.
+Enter comma-separated Enum values and an optional matching default. Custom
+fields reference an entity or value object in the same bounded context and
+have no default. For example, a Checkers Move can use Position for both
+its from and to attributes.
+
 The workspace is shared across users with access. Grants apply to all projects.
 Names are unique among siblings after trimming and case normalization.
-Delete bounded contexts before their domain and domains before their project.
+Remove children and references from custom attributes before deleting a model.
 Refresh the page to see changes made by other users. Model changes are audited
 by record ID and kind without storing model descriptions in the audit log.
 
@@ -203,8 +217,8 @@ by record ID and kind without storing model descriptions in the audit log.
 | `DELETE /api/sessions/user/:username` | `sessions:revoke` | Sign out a user on every device |
 | `POST /api/logout` | Public | Invalidate the current session |
 | `GET /api/hello` | Authenticated | Return a sample response |
-| `GET /api/domain-designer` | `designer:read` | List projects, domains and bounded contexts |
-| `POST /api/domain-designer` | Read + `designer:create` | Create a project, domain or context |
+| `GET /api/domain-designer` | `designer:read` | List all models including attributes |
+| `POST /api/domain-designer` | Read + `designer:create` | Create a model under a valid parent or a top-level project |
 | `PUT /api/domain-designer/:id` | Read + `designer:update` | Replace the editable fields of a model |
 | `DELETE /api/domain-designer/:id` | Read + `designer:delete` | Delete a model without children |
 | `GET /api/users` | `users:read` | Read Neo4j users |

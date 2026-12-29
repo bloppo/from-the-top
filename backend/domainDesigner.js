@@ -4,9 +4,13 @@ const kinds = {
   project: { label: 'DDDProject' },
   domain: { label: 'DDDDomain', parent: 'DDDProject', relationship: 'HAS_DOMAIN' },
   context: { label: 'DDDBoundedContext', parent: 'DDDDomain', relationship: 'HAS_CONTEXT' },
+  aggregate: { label: 'DDDAggregate', parent: 'DDDBoundedContext', relationship: 'HAS_AGGREGATE' },
+  entity: { label: 'DDDEntity', parent: 'DDDAggregate', relationship: 'HAS_ENTITY' },
+  valueObject: { label: 'DDDValueObject', parent: 'DDDBoundedContext', relationship: 'HAS_VALUE_OBJECT' },
+  attribute: { label: 'DDDAttribute', parent: 'DDDModel', relationship: 'HAS_ATTRIBUTE' },
 }
 const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
-const projection = 'm { .id, .kind, .parentId, .name, .description, .classification, .responsibilities, .createdAt, .updatedAt } AS model'
+const projection = 'm { .id, .kind, .parentId, .name, .description, .classification, .responsibilities, .rootFor, .dataType, .typeId, .enumValues, .defaultValue, .identifier, .required, .unique, .createdAt, .updatedAt } AS model'
 
 class ModelError extends Error {
   constructor(status, message) {
@@ -14,6 +18,90 @@ class ModelError extends Error {
     this.status = status
   }
 }
+
+const types = ['String', 'Integer', 'Decimal', 'Boolean', 'Date', 'DateTime', 'UUID', 'Enum', 'Custom']
+const relationships = Object.values(kinds).map(k => k.relationship).filter(Boolean).join('|')
+
+function attributeFields(body, text) {
+  const dataType = text('dataType', 20)
+  if (!types.includes(dataType)) throw new ModelError(400, 'Choose a valid data type.')
+  for (const key of ['identifier', 'required', 'unique']) {
+    if (body[key] !== undefined && typeof body[key] !== 'boolean') throw new ModelError(400, 'Invalid attribute flag.')
+  }
+  const identifier = body.identifier === true
+  const defaultValue = text('defaultValue', 500)
+  const typeId = dataType === 'Custom' ? text('typeId', 36) : ''
+  const enumValues = dataType === 'Enum' ? text('enumValues', 2000).split(',').map(v => v.trim()) : []
+  if (dataType === 'Enum' && (enumValues.some(v => !v) || new Set(enumValues).size !== enumValues.length)) {
+    throw new ModelError(400, 'Enter distinct, comma-separated enum values.')
+  }
+  if (dataType === 'Custom' && !idPattern.test(typeId)) throw new ModelError(400, 'Choose a model type.')
+  if (defaultValue) {
+    const datePart = defaultValue.slice(0, 10)
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(datePart) && Number.isFinite(Date.parse(datePart)) &&
+      new Date(datePart).toISOString().startsWith(datePart)
+    const valid = {
+      String: true, Boolean: ['true', 'false'].includes(defaultValue),
+      Integer: /^-?\d+$/.test(defaultValue), Decimal: /^-?\d+(\.\d+)?$/.test(defaultValue),
+      UUID: idPattern.test(defaultValue), Enum: enumValues.includes(defaultValue),
+      Date: validDate && defaultValue.length === 10,
+      DateTime: validDate && defaultValue[10] === 'T' && Number.isFinite(Date.parse(defaultValue)),
+      Custom: false,
+    }
+    if (!valid[dataType]) throw new ModelError(400, 'Default value does not match the data type.')
+  }
+  return {
+    dataType, typeId, enumValues, defaultValue, identifier,
+    required: identifier || !!body.required, unique: identifier || !!body.unique,
+  }
+}
+
+async function validateAttribute(tx, parentId, data) {
+  const { records } = await tx.run(
+    `MATCH (owner:DDDModel {id: $parentId})
+     WHERE owner:DDDEntity OR owner:DDDValueObject
+     OPTIONAL MATCH (agg:DDDAggregate)-[:HAS_ENTITY]->(owner)
+     RETURN owner.kind AS kind, coalesce(agg.parentId, owner.parentId) AS contextId`, { parentId })
+  if (!records.length) throw new ModelError(400, 'Attributes belong to entities or value objects.')
+  if (data.identifier && records[0].get('kind') !== 'entity') {
+    throw new ModelError(400, 'Value objects cannot have identifiers.')
+  }
+  if (!data.typeId) return
+  const target = await tx.run(
+    `MATCH (t:DDDModel {id: $typeId})
+     WHERE t:DDDEntity OR t:DDDValueObject
+     SET t._lock = true REMOVE t._lock
+     WITH t OPTIONAL MATCH (a:DDDAggregate)-[:HAS_ENTITY]->(t)
+     RETURN coalesce(a.parentId, t.parentId) AS contextId`, { typeId: data.typeId })
+  if (!target.records.length || target.records[0].get('contextId') !== records[0].get('contextId')) {
+    throw new ModelError(400, 'Choose a type in this bounded context.')
+  }
+}
+
+// Serialize root changes on the aggregate. The unique rootFor constraint
+// also prevents a second root if another writer races this transaction.
+async function rootState(tx, parentId) {
+  const { records } = await tx.run(
+    `MATCH (a:DDDAggregate {id: $parentId})
+     SET a._lock = true REMOVE a._lock
+     WITH a OPTIONAL MATCH (a)-[:HAS_ENTITY]->(e)
+     RETURN count(e) AS members`, { parentId })
+  if (!records.length) throw new ModelError(404, 'Aggregate not found.')
+  return records[0].get('members')
+}
+
+async function setRoot(tx, model) {
+  await tx.run(
+    `MATCH (a:DDDAggregate {id: $parentId})-[link:HAS_ROOT]->(old)
+     DELETE link REMOVE old.rootFor SET old.updatedAt = $updatedAt`, model)
+  const { records } = await tx.run(
+    `MATCH (a:DDDAggregate {id: $parentId})-[:HAS_ENTITY]->(m:DDDEntity {id: $id})
+     CREATE (a)-[:HAS_ROOT]->(m)
+     SET m.rootFor = a.id RETURN ${projection}`, model)
+  if (!records.length) throw new ModelError(409, 'Entity is not in this aggregate.')
+  return records[0].get('model')
+}
+
 
 function fields(body, kind) {
   function text(key, max) {
@@ -36,6 +124,7 @@ function fields(body, kind) {
     data.classification = body.classification
   }
   if (kind === 'context') data.responsibilities = text('responsibilities', 4000)
+  if (kind === 'attribute') Object.assign(data, attributeFields(body, text))
   return data
 }
 
@@ -48,8 +137,10 @@ async function create(tx, body) {
     throw new ModelError(400, 'Invalid parent.')
   }
   const data = fields(body, kind)
+  if (kind === 'attribute') await validateAttribute(tx, parentId, data)
+  const first = kind === 'entity' && await rootState(tx, parentId) === 0
   // Only fixed labels and relationship types from kinds enter the query text.
-  const match = parent ? `MATCH (p:DDDModel:${parent} {id: $parentId})
+  const match = parent ? `MATCH (p:${parent} {id: $parentId})
     SET p._lock = true REMOVE p._lock` : ''
   const link = parent ? `CREATE (p)-[:${relationship}]->(m)` : ''
   const { records } = await tx.run(
@@ -60,7 +151,8 @@ async function create(tx, body) {
     { parentId, model: { id: randomUUID(), kind, parentId, ...data, createdAt: data.updatedAt } },
   )
   if (!records.length) throw new ModelError(404, 'Parent no longer exists.')
-  return records[0].get('model')
+  const model = records[0].get('model')
+  return first ? setRoot(tx, model) : model
 }
 
 async function change(tx, id, body, deleting) {
@@ -68,7 +160,8 @@ async function change(tx, id, body, deleting) {
   const current = await tx.run(
     `MATCH (m:DDDModel {id: $id})
      SET m._lock = true REMOVE m._lock
-     RETURN ${projection}, EXISTS { MATCH (m)-[:HAS_DOMAIN|HAS_CONTEXT]->() } AS hasChildren`,
+     RETURN ${projection}, EXISTS { MATCH (m)-[:${relationships}]->() } AS hasChildren,
+       EXISTS { MATCH (attr:DDDAttribute) WHERE attr.typeId = m.id } AS referenced`,
     { id },
   )
   const record = current.records[0]
@@ -76,18 +169,27 @@ async function change(tx, id, body, deleting) {
   const model = record.get('model')
   if (deleting) {
     if (record.get('hasChildren')) throw new ModelError(409, 'Remove the child records first.')
+    if (record.get('referenced')) throw new ModelError(409, 'This type is used by an attribute.')
+    if (model.rootFor && await rootState(tx, model.parentId) > 1) {
+      throw new ModelError(409, 'Choose another root first.')
+    }
     await tx.run(
       `MATCH (m:DDDModel {id: $id})
-       OPTIONAL MATCH (:DDDModel)-[link:HAS_DOMAIN|HAS_CONTEXT]->(m)
-       DELETE link, m`, { id },
+       OPTIONAL MATCH (:DDDModel)-[link:${relationships}|HAS_ROOT]->(m)
+       WITH m, collect(link) AS links FOREACH (r IN links | DELETE r) DELETE m`, { id },
     )
     return model
   }
+  const data = fields(body, model.kind)
+  if (model.kind === 'attribute') await validateAttribute(tx, model.parentId, data)
+  const promote = model.kind === 'entity' && body.makeRoot === true && !model.rootFor
+  if (promote) await rootState(tx, model.parentId)
   const { records } = await tx.run(
     `MATCH (m:DDDModel {id: $id}) SET m += $fields RETURN ${projection}`,
-    { id, fields: fields(body, model.kind) },
+    { id, fields: data },
   )
-  return records[0].get('model')
+  const updated = records[0].get('model')
+  return promote ? setRoot(tx, updated) : updated
 }
 
 module.exports = function registerDomainDesigner(app, services) {
