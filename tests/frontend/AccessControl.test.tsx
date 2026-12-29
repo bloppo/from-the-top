@@ -55,6 +55,12 @@ describe('Access Control', () => {
     return userEvent.setup()
   }
 
+  it('makes the designer a separately assignable workspace', () => {
+    const page = pages.find(item => item.path === '/page8')!
+    expect(canAccess(page, adminPermissions)).toBe(false)
+    expect(canAccess(page, ['designer:read'])).toBe(true)
+  })
+
   it('gives managers controls for standard accounts only', async () => {
     const user = renderAccounts('manager')
     const manage = await screen.findByRole('button', { name: 'Manage' })

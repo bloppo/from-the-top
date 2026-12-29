@@ -97,6 +97,7 @@ Current migrations:
 - `V014__Add_page5_permission.cypher` adds Page 5 for admin, manager and user.
 - `V015__Add_page6_permission.cypher` adds Checkers for admin, manager and user.
 - `V016__Add_page7_permission.cypher` adds Solitaire for admin, manager and user.
+- `V017__Add_domain_designer.cypher` creates model constraints and grants Domain Designer permissions to admin.
 
 Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
@@ -162,9 +163,10 @@ The Vite development server proxies `/api` requests to
 | `/page2` | `page2:read` | API demo. The directory also requires `users:read`. |
 | `/page3` | `page3:read` | 3D cube page |
 | `/page4` | `page4:read` | Page 4 with an empty content card |
-| `/page5` | `page5:read` | Blackjack against a computer dealer. Virtual chips and stats reset on leaving the page. |
+| `/page5` | `demo` with `page5:read` | Blackjack against a computer dealer. Virtual chips and stats reset on leaving the page. |
 | `/page6` | `page6:read` | Checkers against the computer with Easy, Medium and Hard levels. Leaving the page resets the game. |
 | `/page7` | `page7:read` | Draw-one Klondike Solitaire with unlimited redeals, hints and undo. Leaving the page resets the game. |
+| `/page8` | `designer:read` | Domain Designer project hierarchy and model details |
 | `/access-control` | Any of `users:read`, `roles:read`, `audit:read`, `sessions:read` | Each grant enables its own section. |
 | `/starter` | Authenticated | Original starter page |
 
@@ -175,6 +177,19 @@ permitted sidebar page. Direct visits to restricted pages show Access Denied.
 If no sidebar pages are available, the user can still log out.
 The standalone starter demo remains available to signed-in users by URL.
 Unknown authenticated routes display the protected 404 page.
+
+## Domain Designer
+
+After V017 and a backend restart, sign out and back in to load new grants.
+Open **Domain Designer** after Solitaire. Choose **New project**, add a Core,
+Supporting or Generic domain, then add bounded contexts to it. Use one line
+per responsibility. Select a record in the hierarchy to edit or delete it.
+
+The workspace is shared across users with access. Grants apply to all projects.
+Names are unique among siblings after trimming and case normalization.
+Delete bounded contexts before their domain and domains before their project.
+Refresh the page to see changes made by other users. Model changes are audited
+by record ID and kind without storing model descriptions in the audit log.
 
 ## API endpoints
 
@@ -188,6 +203,10 @@ Unknown authenticated routes display the protected 404 page.
 | `DELETE /api/sessions/user/:username` | `sessions:revoke` | Sign out a user on every device |
 | `POST /api/logout` | Public | Invalidate the current session |
 | `GET /api/hello` | Authenticated | Return a sample response |
+| `GET /api/domain-designer` | `designer:read` | List projects, domains and bounded contexts |
+| `POST /api/domain-designer` | Read + `designer:create` | Create a project, domain or context |
+| `PUT /api/domain-designer/:id` | Read + `designer:update` | Replace the editable fields of a model |
+| `DELETE /api/domain-designer/:id` | Read + `designer:delete` | Delete a model without children |
 | `GET /api/users` | `users:read` | Read Neo4j users |
 | `GET /api/users/manage` | `users:read` | Read users and assigned roles |
 | `POST /api/users/manage` | `users:create` | Create a user. Non-default roles also require `users:assign-role` |
@@ -251,14 +270,19 @@ cookie and permission middleware contracts.
 
 ## Roles and permissions
 
-### Built-in roles after V016
+### Built-in roles after V017
 
 | Role | Default pages | Access Control |
 | --- | --- | --- |
-| `admin` | Home, Page 2, Page 3, Page 4, Page 5, Checkers, Solitaire | All sections and actions, including assigning built-in roles |
-| `manager` | Home, Page 2, Page 3, Page 4, Page 5, Checkers, Solitaire | View the user list, create standard users, reset their passwords and enable or disable their accounts |
-| `user` | Home, Page 2, Page 3, Page 4, Page 5, Checkers, Solitaire | None |
+| `admin` | Home, Page 2, Page 3, Page 4, Checkers, Solitaire, Domain Designer | All sections and actions, including assigning built-in roles |
+| `manager` | Home, Page 2, Page 3, Page 4, Checkers, Solitaire | View the user list, create standard users, reset their passwords and enable or disable their accounts |
+| `user` | Home, Page 2, Page 3, Page 4, Checkers, Solitaire | None |
 | `auditor` | Home | Read users, roles, permissions and audit events |
+
+Blackjack requires both the exact username `demo` and the Page 5 role grant.
+The backend filters that grant from login and session responses for everyone
+else, including other administrators. Production rejects demo logins, so
+Blackjack is unavailable there.
 
 Administrators can assign the new roles from **Access Control / Users**
 using **Create user** or **Manage**. An affected user signs in again after
@@ -272,12 +296,13 @@ no write actions. The API enforces these restrictions on every request.
 
 ### Permission catalog
 
-The standard catalog contains 18 grants after V016. Administrators must
+The standard catalog contains 22 grants after V017. Administrators must
 retain the 11 user, role, audit and session grants.
 
 | Grants | Effect |
 | --- | --- |
-| `home:read`, `page2:read`, `page3:read`, `page4:read`, `page5:read`, `page6:read`, `page7:read` | Seeded for admin, manager and user. Each controls its route and sidebar link. |
+| `home:read`, `page2:read`, `page3:read`, `page4:read`, `page5:read`, `page6:read`, `page7:read` | Seeded for admin, manager and user. Each controls its route and sidebar link, subject to the demo-only Blackjack restriction. |
+| `designer:read`, `designer:create`, `designer:update`, `designer:delete` | Shared workspace access. Every write also requires read. Granted to admin by default and assignable to custom roles. |
 | `users:read` | Read directory and account lists. |
 | `users:create` | Create an account with the default user role. |
 | `users:update` | Required for every user PATCH along with each applicable field permission. |

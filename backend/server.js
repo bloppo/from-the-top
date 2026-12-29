@@ -2,6 +2,7 @@ require('dotenv').config({ quiet: true })
 
 const crypto = require('node:crypto')
 const express = require('express')
+const registerDomainDesigner = require('./domainDesigner')
 const neo4j = require('neo4j-driver')
 const { Pool } = require('pg')
 const {
@@ -15,7 +16,7 @@ const {
 
 const {
   standardPermissions, requiredAdminPermissions, builtInRoles,
-  userUpdatePermissions, canManageRole, effectivePermissions,
+  userUpdatePermissions, canManageRole, effectivePermissions, sessionPermissions,
 } = require('./permissions')
 
 const app = express()
@@ -133,7 +134,7 @@ async function auditLog(request, eventType, details = {}) {
   const metadata = {}
   for (const key of [
     'role', 'changedPassword', 'changedRole', 'disabled', 'previousRoles', 'newRoles',
-    'previousDisabled', 'added', 'removed', 'revokedCount',
+    'previousDisabled', 'added', 'removed', 'revokedCount', 'modelId', 'modelKind',
   ]) {
     if (details[key] !== undefined) metadata[key] = details[key]
   }
@@ -205,8 +206,12 @@ async function getAuthenticatedSession(request) {
     return null
   }
 
-  const { role, permissions } = storedSession.data
-  return { id: sessionId, expiresAt: storedSession.expiresAt, ...storedSession.data, permissions: effectivePermissions(role, permissions) }
+  const { username, role, permissions } = storedSession.data
+  const roleGrants = effectivePermissions(role, permissions)
+  return {
+    id: sessionId, expiresAt: storedSession.expiresAt, ...storedSession.data,
+    roleGrants, permissions: sessionPermissions(username, roleGrants),
+  }
 }
 
 async function requireAuthentication(request, response, next) {
@@ -369,7 +374,7 @@ async function runManagementWrite(actor, callback) {
       { username: actor.username, role: actor.role },
     )
     const grants = live.records[0]?.get('liveGrants') ?? []
-    if (!actor.permissions.every((permission) => grants.includes(permission))) {
+    if (!actor.roleGrants.every((permission) => grants.includes(permission))) {
       throw new UserManagementError(403, 'Authorization changed. Please sign in again.')
     }
     return callback(transaction)
@@ -519,7 +524,7 @@ app.post('/api/login', async (request, response) => {
     response.json({
       username,
       role: authorization.role,
-      permissions: authorization.permissions,
+      permissions: sessionPermissions(username, authorization.permissions),
     })
   } catch (error) {
     console.error('Unable to load user authorization:', error)
@@ -566,6 +571,10 @@ app.post('/api/logout', async (request, response) => {
   }
   clearSessionCookie(response)
   response.status(204).end()
+})
+
+registerDomainDesigner(app, {
+  requireAuthentication, requirePermission, runNeo4jQuery, runNeo4jTransaction, auditLog,
 })
 
 app.get('/api/sessions', requireAuthentication, requirePermission('sessions:read'),

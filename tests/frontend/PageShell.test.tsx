@@ -6,6 +6,7 @@ import { PermissionRoute } from '../../src/ProtectedRoutes'
 import { pages } from '../../src/permissions'
 import Page7 from '../../src/Page7'
 import Page6 from '../../src/Page6'
+import Page5 from '../../src/Page5'
 import Page4 from '../../src/Page4'
 import NotFound from '../../src/NotFound'
 
@@ -19,6 +20,7 @@ jest.mock('react-router', () => ({
   Outlet: () => {
     const { pathname } = jest.requireActual('react-router').useLocation()
     const page = pages.find((entry) => entry.path === pathname)
+    if (page?.path === '/page5') return <PermissionRoute page={page}><Page5 /></PermissionRoute>
     if (page?.path === '/page6') return <PermissionRoute page={page}><Page6 /></PermissionRoute>
     if (page?.path === '/page7') return <PermissionRoute page={page}><Page7 /></PermissionRoute>
     if (page) return <PermissionRoute page={page}>{pathname === '/page4' ? <Page4 /> : <h1>{page.label}</h1>}</PermissionRoute>
@@ -87,14 +89,16 @@ it('guards Page 4 and places it immediately after Page 3', () => {
 })
 
 it('guards Blackjack and places it immediately after Page 4', () => {
-  const session = { authenticated: true, loading: false, role: 'user', logout: mockLogout }
+  const session = { authenticated: true, loading: false, role: 'admin', logout: mockLogout }
   mockUseAuth.mockReturnValue({ ...session, permissions: ['page4:read'] })
   const { rerender } = render(route('/page5'))
   expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
   expect(screen.queryByRole('link', { name: 'Blackjack' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Deal $50' })).toBeNull()
   mockUseAuth.mockReturnValue({ ...session, permissions: ['page4:read', 'page5:read'] })
   rerender(route('/page5'))
   expect(screen.getByRole('heading', { name: 'Blackjack' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Deal $50' })).toBeEnabled()
   expect(screen.getByRole('link', { name: 'Page 4' }).nextElementSibling)
     .toBe(screen.getByRole('link', { name: 'Blackjack' }))
 })
@@ -123,4 +127,17 @@ it('guards Solitaire and places it immediately after Checkers', () => {
   expect(screen.getByRole('heading', { name: 'Solitaire' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Checkers' }).nextElementSibling)
     .toBe(screen.getByRole('link', { name: 'Solitaire' }))
+})
+
+it('guards Domain Designer and lists it immediately after Solitaire', () => {
+  const session = { authenticated: true, loading: false, role: 'editor', logout: mockLogout }
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['designer:create'] })
+  const { rerender } = render(route('/page8'))
+  expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
+  expect(screen.queryByRole('link', { name: 'Domain Designer' })).toBeNull()
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['page7:read', 'designer:read'] })
+  rerender(route('/page8'))
+  expect(screen.getByRole('heading', { name: 'Domain Designer' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Solitaire' }).nextElementSibling)
+    .toBe(screen.getByRole('link', { name: 'Domain Designer' }))
 })

@@ -91,18 +91,43 @@ describe('backend API', () => {
     mockQueries.length = 0
   })
 
-  async function signedIn(role = 'admin', permissions = standardPermissions) {
+  async function signedIn(role = 'admin', permissions = standardPermissions, username = 'demo') {
     mockRole = role
     mockPermissions = permissions
     const agent = request.agent(app)
-    await agent.post('/api/login').send({ username: 'demo', password: 'demo' }).expect(200)
+    await agent.post('/api/login').send({ username, password: 'demo' }).expect(200)
     return agent
   }
+
+  it.each([
+    ['demo', 'admin'], ['Demo', 'admin'], ['another-admin', 'admin'],
+    ['supervisor', 'manager'], ['player', 'user'], ['custom', 'editor'],
+  ])('limits Blackjack for %s (%s) at login and on session reads', async (username, role) => {
+    mockRole = role
+    mockPermissions = mockGrants[role] ?? ['page5:read', 'page6:read']
+    const expected = mockPermissions.filter(grant => grant !== 'page5:read' || username === 'demo')
+    const agent = request.agent(app)
+    const login = await agent.post('/api/login').send({ username, password: 'demo' }).expect(200)
+    expect(login.body.permissions).toEqual(expected)
+    for (const path of ['/api/session', '/api/session?check=1']) {
+      const { body } = await agent.get(path).expect(200)
+      expect(body.permissions).toEqual(expected)
+      expect(body).not.toHaveProperty('roleGrants')
+    }
+    await agent.post('/api/logout').expect(204)
+  })
+
+  it('does not give demo Blackjack if the role lacks the grant', async () => {
+    const agent = await signedIn('user', ['home:read'])
+    const { body } = await agent.get('/api/session').expect(200)
+    expect(body.permissions).toEqual(['home:read'])
+    await agent.post('/api/logout').expect(204)
+  })
 
   it('seeds exactly the standard admin catalog in V010', async () => {
     const migration = (await readMigrations()).find(({ version }) => version === 10)
     const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
-    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('sessions:') && !['page4:read', 'page5:read', 'page6:read', 'page7:read'].includes(name)).sort())
+    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('designer:') && !name.startsWith('sessions:') && !['page4:read', 'page5:read', 'page6:read', 'page7:read'].includes(name)).sort())
     expect(names).toHaveLength(12)
   })
 
@@ -133,7 +158,7 @@ describe('backend API', () => {
   })
 
   it('allows managers to create and maintain standard users only', async () => {
-    const agent = await signedIn('manager', managerPermissions)
+    const agent = await signedIn('manager', managerPermissions, 'supervisor')
     await agent.get('/api/users/manage').expect(200)
     await agent.get('/api/access-control').expect(403)
     await agent.get('/api/audit-log').expect(403)

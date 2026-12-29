@@ -1,4 +1,4 @@
-import { Box, Club, Crown, FileText, Home, PanelsTopLeft, ShieldCheck, Spade } from 'lucide-react'
+import { Box, Club, Crown, FileText, Home, Network, PanelsTopLeft, ShieldCheck, Spade } from 'lucide-react'
 import { matchPath } from 'react-router'
 
 export const pages = [
@@ -9,6 +9,7 @@ export const pages = [
   { path: '/page5', label: 'Blackjack', icon: Spade, anyOf: ['page5:read'] },
   { path: '/page6', label: 'Checkers', icon: Crown, anyOf: ['page6:read'] },
   { path: '/page7', label: 'Solitaire', icon: Club, anyOf: ['page7:read'] },
+  { path: '/page8', label: 'Domain Designer', icon: Network, anyOf: ['designer:read'] },
   {
     path: '/access-control',
     label: 'Access Control',
@@ -88,6 +89,16 @@ export const permissionGroups: PermissionGroup[] = [
     options: [
       ['sessions:read', 'View active sessions'],
       ['sessions:revoke', 'Revoke sessions'],
+    ],
+  },
+  {
+    title: 'Domain Designer',
+    requiredForAdmin: false,
+    options: [
+      ['designer:read', 'View models'],
+      ['designer:create', 'Create models'],
+      ['designer:update', 'Edit models'],
+      ['designer:delete', 'Delete models'],
     ],
   },
 ]
