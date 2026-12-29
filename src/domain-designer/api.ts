@@ -1,5 +1,5 @@
 import { authenticatedFetch } from '../auth'
-import type { Draft, Editor, Model } from './types'
+import type { DiagramPosition, Draft, Editor, Model, View } from './types'
 
 const path = '/api/domain-designer'
 
@@ -32,4 +32,15 @@ export async function saveModel(editor: Editor, draft: Draft): Promise<Model | n
     body: JSON.stringify(body),
   })
   return response.json()
+}
+
+export async function loadLayout(project: string, view: View, signal: AbortSignal): Promise<DiagramPosition[]> {
+  const response = await request(path + '/layouts/' + project + '/' + view, { signal, cache: 'no-store' })
+  return response.json()
+}
+
+export async function saveLayout(project: string, view: View, positions: DiagramPosition[]) {
+  await request(path + '/layouts/' + project + '/' + view, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ positions }),
+  })
 }

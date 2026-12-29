@@ -16,6 +16,7 @@ const kinds = {
 }
 const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
 const linkTypes = {
+  context: { context: 'DEPENDS_ON' },
   command: { behavior: 'INVOKES' },
   behavior: { entity: 'OPERATES_ON', rule: 'GOVERNED_BY', event: 'EMITS' },
 }
@@ -26,14 +27,19 @@ async function saveLinks(tx, model, links) {
   const allowed = linkTypes[model.kind]
   if (!allowed || !Array.isArray(links) || links.some(id => typeof id !== 'string' || !idPattern.test(id)) ||
       new Set(links).size !== links.length) throw new ModelError(400, 'Invalid relationships.')
+  const context = model.kind === 'context'
+  if (links.includes(model.id)) throw new ModelError(400, 'Cannot link a record to itself.')
+  const scope = context
+    ? 'MATCH (:DDDDomain {id: $parentId})<-[:HAS_DOMAIN]-(project:DDDProject) WITH project, id MATCH (project)-[:HAS_DOMAIN]->(:DDDDomain)-[:HAS_CONTEXT]->(t:DDDBoundedContext {id: id})'
+    : 'MATCH (t:DDDModel {id: id, parentId: $parentId})'
   const { records } = await tx.run(
     `UNWIND $links AS id
-     MATCH (t:DDDModel {id: id, parentId: $parentId})
+     ${scope}
      WITH t ORDER BY t.id
      SET t._lock = true REMOVE t._lock
      RETURN t.id AS id, t.kind AS kind`, { links, parentId: model.parentId })
   if (records.length !== links.length || records.some(r => !Object.hasOwn(allowed, r.get('kind')))) {
-    throw new ModelError(400, 'Choose valid relationships within this aggregate.')
+    throw new ModelError(400, context ? 'Choose contexts in this project.' : 'Choose valid relationships within this aggregate.')
   }
   await tx.run(`MATCH (:DDDModel {id: $id})-[r:${edges}]->() DELETE r`, { id: model.id })
   for (const [kind, edge] of Object.entries(allowed)) {
@@ -218,6 +224,7 @@ async function change(tx, id, body, deleting) {
     if (model.rootFor && await rootState(tx, model.parentId) > 1) {
       throw new ModelError(409, 'Choose another root first.')
     }
+    await tx.run('MATCH (p:DDDPosition {modelId: $id}) DELETE p', { id })
     await tx.run(
       `MATCH (m:DDDModel {id: $id})
        OPTIONAL MATCH (:DDDModel)-[link:${relationships}|HAS_ROOT]->(m)
@@ -251,6 +258,56 @@ module.exports = function registerDomainDesigner(app, services) {
       res.json(records.map(record => record.get('model')))
     } catch {
       res.status(503).json({ error: 'Unable to load Domain Designer.' })
+    }
+  })
+
+  const layoutPath = path + '/layouts/:projectId/:view'
+  const views = {
+    domain: ['context', 'aggregate', 'entity', 'valueObject'],
+    flow: ['aggregate', 'command', 'behavior', 'rule', 'event', 'entity'],
+    contexts: ['context'],
+  }
+  app.get(layoutPath, async (req, res) => {
+    const { projectId, view } = req.params
+    if (!idPattern.test(projectId) || !Object.hasOwn(views, view)) return res.status(400).json({ error: 'Invalid diagram.' })
+    try {
+      const records = await runNeo4jQuery(
+        `MATCH (p:DDDPosition {projectId: $projectId, view: $view})
+         RETURN p { id: p.modelId, .x, .y } AS position`, { projectId, view })
+      res.json(records.map(r => r.get('position')))
+    } catch {
+      res.status(503).json({ error: 'Unable to load diagram positions.' })
+    }
+  })
+
+  app.put(layoutPath, requirePermission('designer:update'), async (req, res) => {
+    const { projectId, view } = req.params
+    const positions = req.body?.positions
+    const coordinate = n => Number.isFinite(n) && Math.abs(n) <= 1000000
+    if (!idPattern.test(projectId) || !Object.hasOwn(views, view) ||
+        !Array.isArray(positions) || !positions.length ||
+        positions.some(p => typeof p?.id !== 'string' || !idPattern.test(p.id) || !coordinate(p.x) || !coordinate(p.y)) ||
+        new Set(positions.map(p => p.id)).size !== positions.length) {
+      return res.status(400).json({ error: 'Invalid diagram positions.' })
+    }
+    try {
+      await runNeo4jTransaction(async tx => {
+        const result = await tx.run(
+          `UNWIND $positions AS point
+           MATCH (project:DDDProject {id: $projectId})-[:HAS_DOMAIN|HAS_CONTEXT|HAS_AGGREGATE|HAS_ENTITY|HAS_VALUE_OBJECT|HAS_COMMAND|HAS_BEHAVIOR|HAS_RULE|HAS_EVENT*2..4]->(m:DDDModel {id: point.id})
+           WHERE m.kind IN $allowed
+           WITH m, point ORDER BY m.id
+           SET m._lock = true REMOVE m._lock
+           MERGE (p:DDDPosition {modelId: m.id, view: $view})
+           SET p.projectId = $projectId, p.x = point.x, p.y = point.y
+           RETURN m.id AS id`, { projectId, view, positions, allowed: views[view] })
+        if (result.records.length !== positions.length) throw new ModelError(409, 'Diagram changed. Refresh and try again.')
+      })
+      await auditLog(req, 'designer_layout_saved', { projectId, view, count: positions.length })
+      res.status(204).end()
+    } catch (error) {
+      if (error instanceof ModelError) return res.status(error.status).json({ error: error.message })
+      res.status(503).json({ error: 'Unable to save diagram positions.' })
     }
   })
 

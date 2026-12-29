@@ -100,6 +100,7 @@ Current migrations:
 - `V017__Add_domain_designer.cypher` creates model constraints and grants Domain Designer permissions to admin.
 - `V018__Extend_domain_designer.cypher` limits each aggregate to one root and indexes parent and type references.
 - `V019__Add_domain_behavior.cypher` indexes custom parameter type references.
+- `V020__Add_domain_diagrams.cypher` makes card positions unique per model and view and indexes layouts by project.
 
 Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
@@ -182,7 +183,7 @@ Unknown authenticated routes display the protected 404 page.
 
 ## Domain Designer
 
-Apply migrations through V019, restart the backend and sign back in to load new grants.
+Apply migrations through V020, restart the backend and sign back in to load new grants.
 Open **Domain Designer** after Solitaire. Choose **New project**, add a Core,
 Supporting or Generic domain, then add bounded contexts to it. Use one line
 per responsibility. Select a record in the hierarchy to edit or delete it.
@@ -211,6 +212,23 @@ For example, MovePiece can invoke ValidateMove, which takes a Move and
 returns a Boolean. These definitions document behavior and do not execute
 game logic. Remove incoming links before deleting a referenced record.
 
+### Diagrams
+
+Switch from **Hierarchy** to **Domain Model** for ownership and typed references,
+**Behavior Flow** for commands and their effects, or **Context Map** for
+dependencies across bounded contexts in one project. Click a card to inspect
+its properties. To propose a relationship, drag a blue handle to a compatible
+target, check the selections in the source editor and save. To remove a link,
+edit the source and clear the corresponding checkbox. A context dependency
+points from the dependent context to the context it needs.
+
+Drag cards to reposition them. Use the minimap or controls to navigate,
+toggle type filters, and use the chevron on an aggregate to hide its children.
+**Auto arrange** uses Dagre to arrange visible cards. **Save layout** shares
+positions for the current project and view. Save before switching views or
+projects. Filters, zoom and collapsed states are temporary. Readers can
+explore and rearrange cards locally. Saving requires `designer:update`.
+
 The workspace is shared across users with access. Grants apply to all projects.
 Names are unique among siblings after trimming and case normalization.
 Remove children and references from custom attributes before deleting a model.
@@ -230,6 +248,8 @@ by record ID and kind without storing model descriptions in the audit log.
 | `POST /api/logout` | Public | Invalidate the current session |
 | `GET /api/hello` | Authenticated | Return a sample response |
 | `GET /api/domain-designer` | `designer:read` | List all models including attributes |
+| `GET /api/domain-designer/layouts/:projectId/:view` | `designer:read` | Read positions for domain, flow or contexts |
+| `PUT /api/domain-designer/layouts/:projectId/:view` | Read + `designer:update` | Save project card positions atomically |
 | `POST /api/domain-designer` | Read + `designer:create` | Create a model under a valid parent or a top-level project |
 | `PUT /api/domain-designer/:id` | Read + `designer:update` | Replace the editable fields of a model |
 | `DELETE /api/domain-designer/:id` | Read + `designer:delete` | Delete a model without children |

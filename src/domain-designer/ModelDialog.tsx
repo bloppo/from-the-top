@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import BehaviorDialog from './BehaviorDialog'
 import AttributeDialog from './AttributeDialog'
-import { classifications, dataTypes, labels, relations } from './types'
+import { classifications, dataTypes, labels, lineage, relations } from './types'
 import type { Draft, Editor, Model } from './types'
 
 type Props = {
@@ -21,6 +21,9 @@ export default function ModelDialog({ models, editor, onClose, onSave }: Props) 
   const model = editor.action === 'create' ? undefined : editor.model
   const kind = editor.action === 'create' ? editor.kind : editor.model.kind
   const parent = editor.action === 'create' ? editor.parent : models.find(m => m.id === editor.model.parentId)
+  const project = kind === 'context' && lineage(models, parent).find(m => m.kind === 'project')
+  const contexts = project ? models.filter(m => m.kind === 'context' && m.id !== model?.id &&
+    lineage(models, m).includes(project)) : []
   const typed = kind === 'attribute' || kind === 'parameter'
   const label = labels[kind].toLowerCase()
   const deleting = editor.action === 'delete'
@@ -81,7 +84,14 @@ export default function ModelDialog({ models, editor, onClose, onSave }: Props) 
             {kind === 'entity' && (model ? model.rootFor ? <p>Current aggregate root</p> :
               <label><input name="makeRoot" type="checkbox" /> Make this entity the aggregate root</label> :
               <p>The first entity becomes the aggregate root. Edit an entity to change the root.</p>)}
-            {relations[kind] && parent && <BehaviorDialog kind={kind} model={model} parent={parent} models={models} />}
+            {kind === 'context' && contexts.length > 0 && <fieldset className="grid gap-1">
+              <legend>Depends on</legend>
+              {contexts.map(item => <label key={item.id} className="flex items-center gap-2 font-normal">
+                <input type="checkbox" name="links" value={item.id} defaultChecked={model?.links?.includes(item.id)} />
+                {models.find(m => m.id === item.parentId)?.name} / {item.name}
+              </label>)}
+            </fieldset>}
+            {kind !== 'context' && relations[kind] && parent && <BehaviorDialog kind={kind} model={model} parent={parent} models={models} />}
             {typed && parent && <AttributeDialog model={model} owner={parent} models={models} input={input} />}
             <label>Description<textarea name="description" maxLength={4000} rows={3} defaultValue={model?.description} className={input} /></label>
             {kind === 'context' && <label>Responsibilities

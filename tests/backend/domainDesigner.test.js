@@ -172,3 +172,38 @@ it('restricts typed parameters to valid owners and directions', async () => {
   mockRun.mockResolvedValueOnce(row({ kind: 'behavior' })).mockResolvedValueOnce(row({ model: field }))
   await agent.post(path).send(field).expect(201, field)
 })
+
+it('protects and validates layout writes and rejects a partial match', async () => {
+  const url = path + '/layouts/' + project.id + '/contexts'
+  const position = { id: randomUUID(), x: 12, y: -3 }
+  await request(app).get(url).expect(401)
+  const reader = await login(['designer:read'])
+  mockRun.mockResolvedValueOnce(row({ position }))
+  await reader.get(url).expect(200, [position])
+  await reader.put(url).send({ positions: [position] }).expect(403)
+  const agent = await login()
+  for (const positions of [[], [position, position], [{ ...position, x: '12' }], [{ ...position, id: 'bad' }]]) {
+    await agent.put(url).send({ positions }).expect(400)
+  }
+  expect(mockWrite).not.toHaveBeenCalled()
+  mockRun.mockResolvedValueOnce({ records: [] })
+  await agent.put(url).send({ positions: [position] }).expect(409)
+  mockRun.mockResolvedValueOnce(row({ id: position.id }))
+  await agent.put(url).send({ positions: [position] }).expect(204)
+  expect(mockRun.mock.calls.at(-1)[1]).toMatchObject({ projectId: project.id, view: 'contexts', allowed: ['context'] })
+})
+
+it('links contexts within a project and blocks missing or self references', async () => {
+  const agent = await login()
+  const model = { ...project, kind: 'context', parentId: randomUUID() }
+  const url = path + '/' + model.id
+  const target = randomUUID()
+  const edit = () => mockRun.mockResolvedValueOnce(row({ model })).mockResolvedValueOnce(row({ model }))
+  edit()
+  await agent.put(url).send({ name: model.name, links: [model.id] }).expect(400)
+  edit().mockResolvedValueOnce({ records: [] })
+  await agent.put(url).send({ name: model.name, links: [target] }).expect(400)
+  edit().mockResolvedValueOnce(row({ id: target, kind: 'context' })).mockResolvedValueOnce(row({})).mockResolvedValueOnce(row({}))
+  await agent.put(url).send({ name: model.name, links: [target] }).expect(200)
+  expect(mockRun.mock.calls.at(-1)[0]).toContain('[:DEPENDS_ON]')
+})

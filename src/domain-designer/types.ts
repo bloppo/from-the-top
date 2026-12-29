@@ -47,6 +47,12 @@ export function lineage(models: Model[], item?: Model) {
 }
 
 export const relations: Partial<Record<Kind, Partial<Record<Kind, string>>>> = {
+  context: { context: 'Depends on' },
   command: { behavior: 'Invokes' },
   behavior: { entity: 'Operates on', rule: 'Governed by', event: 'Emits' },
 }
+
+export const views = { domain: 'Domain Model', flow: 'Behavior Flow', contexts: 'Context Map' }
+export type View = keyof typeof views
+export type Point = { x: number; y: number }
+export type DiagramPosition = Point & { id: string }

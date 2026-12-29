@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Network, Plus } from 'lucide-react'
 import { useAuth } from './auth'
 import { PageHeading } from './PageShell'
 import DomainTree from './domain-designer/DomainTree'
 import ModelDialog from './domain-designer/ModelDialog'
 import ModelDetails from './domain-designer/ModelDetails'
-import { lineage } from './domain-designer/types'
-import type { Draft, Editor, Model } from './domain-designer/types'
+import { lineage, views } from './domain-designer/types'
+import type { Draft, Editor, Model, View } from './domain-designer/types'
 import { loadModels, saveModel } from './domain-designer/api'
+
+const DiagramCanvas = lazy(() => import('./domain-designer/DiagramCanvas'))
 
 const secondary = 'inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50'
 
@@ -16,6 +18,7 @@ export default function Page8() {
   const canCreate = permissions.includes('designer:create')
   const canUpdate = permissions.includes('designer:update')
   const canDelete = permissions.includes('designer:delete')
+  const [view, setView] = useState<View | 'hierarchy'>('hierarchy')
   const [models, setModels] = useState<Model[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [collapsed, setCollapsed] = useState<string[]>([])
@@ -91,12 +94,21 @@ export default function Page8() {
           </select>
           {!canCreate && !canUpdate && !canDelete && <span className="text-sm text-slate-500">Read only</span>}
         </div>
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(220px,27%)_minmax(0,1fr)]">
+        <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1" role="group" aria-label="Designer views">
+          {Object.entries({ hierarchy: 'Hierarchy', ...views }).map(([key, label]) =>
+            <button key={key} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 aria-pressed:bg-blue-100 aria-pressed:text-blue-900"
+              aria-pressed={view === key} onClick={() => setView(key as typeof view)}>{label}</button>)}
+        </div>
+        {view !== 'hierarchy' ? <Suspense fallback={<p>Loading diagram…</p>}>
+          <DiagramCanvas key={project.id + view} project={project.id} view={view} models={models}
+            selected={selected} select={select} setEditor={setEditor}
+            canCreate={canCreate} canDelete={canDelete} canUpdate={canUpdate} />
+        </Suspense> : <div className="grid items-start gap-5 lg:grid-cols-[minmax(220px,27%)_minmax(0,1fr)]">
           <DomainTree project={project} models={models} selected={selected} collapsed={collapsed} select={select}
             toggle={id => setCollapsed(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])} />
           <ModelDetails models={models} selected={selected} select={select} setEditor={setEditor}
             canCreate={canCreate} canDelete={canDelete} canUpdate={canUpdate} />
-        </div>
+        </div>}
       </>)}
       {editor && <ModelDialog models={models} editor={editor} onClose={() => setEditor(null)} onSave={save} />}
     </div>

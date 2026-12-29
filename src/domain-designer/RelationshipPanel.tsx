@@ -11,7 +11,7 @@ export default function RelationshipPanel({ selected, models, select }: Props) {
     {links.map(item => {
       const [source, target] = selected.links?.includes(item.id) ? [selected, item] : [item, selected]
       return <div key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
-        <span>{source === selected ? relations[source.kind]?.[target.kind] : 'Referenced by'}</span>
+        <span>{source === selected ? relations[source.kind]?.[target.kind] : selected.kind === 'context' ? 'Required by' : 'Referenced by'}</span>
         <button className="font-medium text-blue-800 hover:underline" onClick={() => select(item)}>{item.name}</button>
       </div>
     })}
