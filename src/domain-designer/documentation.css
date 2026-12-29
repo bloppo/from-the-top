@@ -1,0 +1,53 @@
+.doc-workspace { display:grid; grid-template-columns: minmax(190px, 23%) minmax(0, 1fr); gap:18px; align-items:start }
+.doc-actions, .doc-nav, .domain-doc { background:white; border:1px solid #dbe3ee; border-radius:14px; color:#172554; font:14px/1.55 Arial,sans-serif; overflow-wrap:anywhere }
+.doc-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 16px }
+.doc-actions strong { margin-right:auto }
+.doc-actions button { background:#e0efff; border-radius:7px; padding:6px 12px; color:#1e40af; font-weight:600 }
+.doc-actions button:hover { background:#bfdbfe }
+.doc-nav { position:sticky; top:12px; max-height:calc(100dvh - 32px); overflow:auto; padding:14px }
+.doc-nav label { display:block; font-weight:600; margin-bottom:12px }
+.doc-nav input { margin-top:6px; width:100%; border:1px solid #cbd5e1; padding:8px; border-radius:6px; font-weight:400 }
+.doc-nav a { display:flex; flex-wrap:wrap; gap:4px; justify-content:space-between; padding:7px; border-radius:6px }
+.doc-nav a:hover { background:#eff6ff }
+.doc-nav span, .doc-nav small { color:#475569 }
+.domain-doc { padding:clamp(14px, 3vw, 40px); min-width:0 }
+.domain-doc [id] { scroll-margin-top:18px }
+.domain-doc :target { outline:2px solid #93c5fd; outline-offset:4px }
+.domain-doc h2, .domain-doc h3, .domain-doc figcaption { font-weight:700; margin:0 0 10px; line-height:1.25 }
+.domain-doc h2 { font-size:22px }
+.domain-doc header h2 { font-size:32px; margin:6px 0 }
+.domain-doc h3, .domain-doc figcaption { font-size:17px }
+.domain-doc p { white-space:pre-line; margin:6px 0; color:#334155 }
+.domain-doc time, .domain-doc small { display:block; font-size:12px; color:#52627a }
+.domain-doc header > small { color:#1d4ed8; text-transform:uppercase; letter-spacing:.12em; font-weight:bold }
+.domain-doc a { color:#1d4ed8; text-decoration:none; font-weight:600 }
+.domain-doc a:hover { text-decoration:underline }
+.doc-stats { display:grid; gap:6px; grid-template-columns:repeat(3, 1fr); margin-top:20px }
+.doc-stats a { background:#eff6ff; padding:10px; border-radius:8px }
+.doc-stats b { margin-right:4px; font-size:18px }
+.domain-doc section { margin-top:32px }
+.doc-term, .doc-entry { padding:14px 0; border-top:1px solid #e2e8f0 }
+.doc-term { display:grid; grid-template-columns:30% 1fr; gap:16px }
+.doc-term p { margin:0 }
+.doc-links { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px }
+.doc-links a { border:1px solid #dbeafe; border-radius:6px; padding:4px 8px; font-size:13px }
+.doc-links span { color:#475569; font-weight:400; margin-right:4px }
+.domain-doc table { border-collapse:collapse; table-layout:fixed; margin-top:14px; width:100%; font-size:13px }
+.domain-doc th, .domain-doc td { border:1px solid #dbe3ee; padding:7px; vertical-align:top; text-align:left }
+.domain-doc th { background:#e0efff }
+.domain-doc figure { margin:24px 0 }
+.domain-doc svg { width:100%; max-height:80vh }
+@media screen and (max-width:800px) {
+  .doc-workspace { grid-template-columns:minmax(0, 1fr) }
+  .doc-nav { position:static; max-height:220px }
+  .doc-stats { grid-template-columns:repeat(2, 1fr) }
+}
+@media print {
+  body:has(.domain-doc) :is(#root, #root *):has(.domain-doc) { display:block!important; overflow:visible!important; height:auto!important; min-height:0!important; padding:0!important }
+  body:has(.domain-doc) #root *:has(.domain-doc) > :not(.domain-doc):not(:has(.domain-doc)) { display:none!important }
+  .domain-doc { border:none; padding:0; font-size:10pt; print-color-adjust:exact }
+  .domain-doc :target { outline:none }
+  .domain-doc h2, .domain-doc h3 { break-after:avoid }
+  .domain-doc figure, .doc-entry, .doc-term, .domain-doc tr { break-inside:avoid }
+  .domain-doc svg { max-height:200mm }
+}

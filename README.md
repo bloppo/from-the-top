@@ -235,6 +235,25 @@ Remove children and references from custom attributes before deleting a model.
 Refresh the page to see changes made by other users. Model changes are audited
 by record ID and kind without storing model descriptions in the audit log.
 
+### Documentation
+
+Choose a project and open **Documentation** to generate a specification from
+the records currently loaded in Domain Designer. Readers can use this view.
+Refresh the page to include another user's recent edits. The generation time
+records when this view was built. No snapshots are stored.
+
+Use search to find names, definitions, related records and fields. Select a
+result or a cross-reference to jump to a definition. Search changes the list
+of results, and exports always include the full selected project. Command
+entries derive possible events and rules from their linked behaviors.
+Diagrams use the Phase 4 graph with automatic placement for print.
+
+- **Print / PDF** opens the browser print dialog. Choose **Save as PDF** for a PDF file.
+- **Word** creates an editable DOCX with tables and embedded diagram images.
+- **Markdown** includes internal links and text lists of diagram relationships.
+- **HTML** saves a standalone document with embedded styles and SVG diagrams.
+- **JSON** includes the generation time, project ID and model records with their links.
+
 ## API endpoints
 
 | Method and path | Access | Purpose |
