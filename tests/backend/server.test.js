@@ -84,7 +84,7 @@ describe('backend API', () => {
       manager: managerPermissions,
       auditor: auditorPermissions,
       admin: standardPermissions,
-      user: ['home:read', 'page2:read', 'page3:read', 'page4:read', 'page5:read', 'page6:read'],
+      user: ['home:read', 'page2:read', 'page3:read', 'page4:read', 'page5:read', 'page6:read', 'page7:read'],
       reviewer: ['audit:read'],
     }
     mockAdminCount = 1
@@ -102,7 +102,7 @@ describe('backend API', () => {
   it('seeds exactly the standard admin catalog in V010', async () => {
     const migration = (await readMigrations()).find(({ version }) => version === 10)
     const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
-    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('sessions:') && !['page4:read', 'page5:read', 'page6:read'].includes(name)).sort())
+    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('sessions:') && !['page4:read', 'page5:read', 'page6:read', 'page7:read'].includes(name)).sort())
     expect(names).toHaveLength(12)
   })
 
@@ -115,11 +115,11 @@ describe('backend API', () => {
     for (const name of ['manager', 'auditor']) {
       const list = query.split(`name: '${name}', grants: [`)[1].split(']')[0]
       const grants = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1])
-      expect(grants).toEqual(mockGrants[name].filter((grant) => !['page4:read', 'page5:read', 'page6:read'].includes(grant)))
+      expect(grants).toEqual(mockGrants[name].filter((grant) => !['page4:read', 'page5:read', 'page6:read', 'page7:read'].includes(grant)))
     }
   })
 
-  it.each([[13, 'page4:read'], [14, 'page5:read'], [15, 'page6:read']])('checks migration %i grants %s', async (number, grant) => {
+  it.each([[13, 'page4:read'], [14, 'page5:read'], [15, 'page6:read'], [16, 'page7:read']])('checks migration %i grants %s', async (number, grant) => {
     const migration = (await readMigrations()).find(({ version }) => version === number)
     const [query] = migration.statements
     expect(query).toContain("role.name IN ['admin', 'manager', 'user']")

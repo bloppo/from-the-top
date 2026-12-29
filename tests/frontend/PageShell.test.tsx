@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import ProtectedRoutes from '../../src/ProtectedRoutes'
 import { PermissionRoute } from '../../src/ProtectedRoutes'
 import { pages } from '../../src/permissions'
+import Page7 from '../../src/Page7'
 import Page6 from '../../src/Page6'
 import Page4 from '../../src/Page4'
 import NotFound from '../../src/NotFound'
@@ -19,6 +20,7 @@ jest.mock('react-router', () => ({
     const { pathname } = jest.requireActual('react-router').useLocation()
     const page = pages.find((entry) => entry.path === pathname)
     if (page?.path === '/page6') return <PermissionRoute page={page}><Page6 /></PermissionRoute>
+    if (page?.path === '/page7') return <PermissionRoute page={page}><Page7 /></PermissionRoute>
     if (page) return <PermissionRoute page={page}>{pathname === '/page4' ? <Page4 /> : <h1>{page.label}</h1>}</PermissionRoute>
     return <NotFound />
   },
@@ -108,4 +110,17 @@ it('guards Checkers and places it immediately after Blackjack', () => {
   expect(screen.getByRole('heading', { name: 'Checkers' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Blackjack' }).nextElementSibling)
     .toBe(screen.getByRole('link', { name: 'Checkers' }))
+})
+
+it('guards Solitaire and places it immediately after Checkers', () => {
+  const session = { authenticated: true, loading: false, role: 'user', logout: mockLogout }
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['page6:read'] })
+  const { rerender } = render(route('/page7'))
+  expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
+  expect(screen.queryByRole('link', { name: 'Solitaire' })).toBeNull()
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['page6:read', 'page7:read'] })
+  rerender(route('/page7'))
+  expect(screen.getByRole('heading', { name: 'Solitaire' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Checkers' }).nextElementSibling)
+    .toBe(screen.getByRole('link', { name: 'Solitaire' }))
 })
