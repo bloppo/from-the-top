@@ -276,6 +276,29 @@ Diagrams use the Phase 4 graph with automatic placement for print.
 - **HTML** saves a standalone document with embedded styles and SVG diagrams.
 - **JSON** includes the generation time, project ID and model records with their links.
 
+### Generate Code
+
+Open **Generate Code** to preview TypeScript for the selected project's
+loaded records. Project readers can copy the selected file, download it or
+download the full ZIP. Generation runs in the browser and never writes to
+the application or database. **Review validation** shows issues. Errors block
+generation. Warnings and suggestions allow generation. Add at least one
+entity or value object to produce files.
+
+The ZIP contains a README, a strict TypeScript configuration and a domain
+folder with aggregate roots, other entities and value objects. Each root
+appears once. Extract the ZIP and run `tsc -p tsconfig.json` with TypeScript
+5 or later. Constructors accept a single object of named properties when
+attributes exist. Names are normalized for TypeScript and file paths.
+Collisions use numeric suffixes. Custom references use type-only imports.
+
+Identifiers are readonly. Value objects freeze their own properties and
+defensively copy dates. Entity references remain mutable. Integer and
+Decimal map to JavaScript numbers, UUID to string, Date and DateTime to
+Date, and Enum to a string literal union. The generated classes describe
+data structures. They do not implement business logic, runtime input
+validation, uniqueness checks or persistence.
+
 ## API endpoints
 
 | Method and path | Access | Purpose |

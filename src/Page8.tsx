@@ -10,6 +10,7 @@ import { lineage, views } from './domain-designer/types'
 import type { Draft, Editor, Model, View } from './domain-designer/types'
 import { loadModels, saveModel } from './domain-designer/api'
 
+const CodeGeneration = lazy(() => import('./domain-designer/CodeGeneration'))
 const Documentation = lazy(() => import('./domain-designer/Documentation'))
 const DiagramCanvas = lazy(() => import('./domain-designer/DiagramCanvas'))
 
@@ -20,7 +21,7 @@ export default function Page8() {
   const canCreate = permissions.includes('designer:create')
   const canUpdate = permissions.includes('designer:update')
   const canDelete = permissions.includes('designer:delete')
-  const [view, setView] = useState<View | 'hierarchy' | 'validation' | 'documentation'>('hierarchy')
+  const [view, setView] = useState<View | 'hierarchy' | 'validation' | 'documentation' | 'code'>('hierarchy')
   const [models, setModels] = useState<Model[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [collapsed, setCollapsed] = useState<string[]>([])
@@ -97,7 +98,7 @@ export default function Page8() {
           {!canCreate && !canUpdate && !canDelete && <span className="text-sm text-slate-500">Read only</span>}
         </div>
         <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1" role="group" aria-label="Designer views">
-          {Object.entries({ hierarchy: 'Hierarchy', ...views, validation: 'Validation', documentation: 'Documentation' }).map(([key, label]) =>
+          {Object.entries({ hierarchy: 'Hierarchy', ...views, validation: 'Validation', documentation: 'Documentation', code: 'Generate Code' }).map(([key, label]) =>
             <button key={key} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 aria-pressed:bg-blue-100 aria-pressed:text-blue-900"
               aria-pressed={view === key} onClick={() => setView(key as typeof view)}>{label}</button>)}
         </div>
@@ -108,7 +109,9 @@ export default function Page8() {
             setView('hierarchy')
           }}
           edit={canUpdate ? model => setEditor({ action: 'edit', model }) : undefined}
-        /> : view === 'documentation' ? <Suspense fallback={<p>Preparing documentation…</p>}>
+        /> : view === 'code' ? <Suspense fallback={<p>Preparing TypeScript…</p>}>
+          <CodeGeneration key={project.id} project={project} models={models} review={() => setView('validation')} />
+        </Suspense> : view === 'documentation' ? <Suspense fallback={<p>Preparing documentation…</p>}>
           <Documentation key={project.id} project={project} models={models} />
         </Suspense> : view !== 'hierarchy' ? <Suspense fallback={<p>Loading diagram…</p>}>
           <DiagramCanvas key={project.id + view} project={project.id} view={view} models={models}

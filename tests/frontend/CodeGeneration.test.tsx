@@ -1,0 +1,56 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import Page8 from '../../src/Page8'
+import { authenticatedFetch } from '../../src/auth'
+
+let mockPermissions: string[]
+jest.mock('../../src/auth', () => ({
+  useAuth: () => ({ permissions: mockPermissions }),
+  authenticatedFetch: jest.fn(),
+}))
+const fetchApi = jest.mocked(authenticatedFetch)
+const timestamp = '2026-01-01T00:00:00Z'
+const project = { id: 'p', name: 'Shop', parentId: '', kind: 'project', description: '', createdAt: timestamp, updatedAt: timestamp }
+const domain = { ...project, id: 'd', name: 'Sales', parentId: 'p', kind: 'domain', classification: 'Core' }
+const context = { ...project, id: 'c', name: 'Ordering', parentId: 'd', kind: 'context', responsibilities: 'Take orders' }
+const button = (name: string) => screen.getByRole('button', { name })
+function respond(body: unknown, status = 200) {
+  fetchApi.mockResolvedValueOnce({ ok: status < 400, status, json: async () => body } as Response)
+}
+
+beforeEach(() => {
+  fetchApi.mockReset()
+  mockPermissions = ['designer:read', 'designer:create', 'designer:update', 'designer:delete']
+})
+
+const aggregate = { ...project, id: 'a', parentId: 'c', name: 'Cart', kind: 'aggregate' }
+const root = { ...project, id: 'r', parentId: 'a', name: 'Order', kind: 'entity', rootFor: 'a' }
+
+it('lets a reader preview and copy files without writing to the API', async () => {
+  mockPermissions = ['designer:read']
+  const user = userEvent.setup()
+  respond([project, domain, context, aggregate, root, { ...project, id: 'other', name: 'Other' }])
+  render(<Page8 />)
+  await user.click(await screen.findByRole('button', { name: 'Generate Code' }))
+  expect(await screen.findByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  expect(screen.getByRole('code')).toHaveTextContent('export class Order')
+  await user.click(button('README.md'))
+  await user.click(button('Copy'))
+  expect(await navigator.clipboard.readText()).toBe(screen.getByRole('code').textContent)
+  await user.selectOptions(screen.getByLabelText('Project'), 'other')
+  expect(button('Download ZIP')).toBeDisabled()
+  expect(screen.queryByRole('code')).toBeNull()
+  expect(fetchApi).toHaveBeenCalledTimes(1)
+})
+
+it('blocks files for invalid models and opens validation for review', async () => {
+  const user = userEvent.setup()
+  respond([project, domain, context, aggregate, { ...root, rootFor: null }])
+  render(<Page8 />)
+  await user.click(await screen.findByRole('button', { name: 'Generate Code' }))
+  expect(await screen.findByText('Generation blocked')).toBeVisible()
+  expect(button('Download ZIP')).toBeDisabled()
+  expect(screen.queryByRole('code')).toBeNull()
+  await user.click(button('Review validation'))
+  expect(screen.getByText(/Aggregate requires exactly one root/)).toBeVisible()
+})

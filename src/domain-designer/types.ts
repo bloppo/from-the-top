@@ -71,3 +71,6 @@ export type ValidationReport = {
   total: number
   healthy: number
 }
+
+export type GeneratedFile = { path: string; content: string }
+export type ClassSpec = { model: Model; name: string; folder: string; fields: Model[] }
