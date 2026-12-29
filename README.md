@@ -282,12 +282,13 @@ Open **Generate Code** to preview TypeScript for the selected project's
 loaded records. Project readers can copy the selected file, download it or
 download the full ZIP. Generation runs in the browser and never writes to
 the application or database. **Review validation** shows issues. Errors block
-generation. Warnings and suggestions allow generation. Add at least one
-entity or value object to produce files.
+generation. Warnings and suggestions allow generation. Add an entity, value
+object, command, behavior, rule or domain event to produce files.
 
 The ZIP contains a README, a strict TypeScript configuration and a domain
-folder with aggregate roots, other entities and value objects. Each root
-appears once. Extract the ZIP and run `tsc -p tsconfig.json` with TypeScript
+folder with aggregate roots, other entities, value objects and behavioral
+definitions. Each root appears once. Extract the ZIP and run
+`tsc -p tsconfig.json` with TypeScript
 5 or later. Constructors accept a single object of named properties when
 attributes exist. Names are normalized for TypeScript and file paths.
 Collisions use numeric suffixes. Custom references use type-only imports.
@@ -298,6 +299,18 @@ Decimal map to JavaScript numbers, UUID to string, Date and DateTime to
 Date, and Enum to a string literal union. The generated classes describe
 data structures. They do not implement business logic, runtime input
 validation, uniqueness checks or persistence.
+
+Commands and behaviors use separate input and output definitions. A command
+class carries the inputs. A behavior with inputs has a `$Input` class.
+Operations with outputs return a named `$Result` class. Events carry all
+parameters as a frozen payload with an identifying `$event` field.
+
+The application folder contains a handler for each command and event.
+Command handlers receive linked behaviors. Behaviors accept their modeled
+entities, rule interfaces and an event callback when applicable. The model
+does not define execution order, data mappings or rule predicates. Search
+for `TODO` in the generated files to implement these decisions. Calling an
+unfinished handler, behavior or rule raises an error.
 
 ## API endpoints
 

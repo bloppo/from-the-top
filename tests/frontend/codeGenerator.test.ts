@@ -50,3 +50,15 @@ it('permits warnings, blocks errors and returns no files for empty projects', ()
   expect(generateProject(project, [...base, field('bad', { dataType: 'Custom', typeId: 'missing' })]).files).toEqual([])
   expect(generateProject(project, [project]).files).toEqual([])
 })
+
+it('preserves entity names, generates frozen event payloads and includes application files in compilation', () => {
+  const event = make('event', 'paid', 'Match', { name: 'Root!' })
+  const { files } = generateProject(project, [...base, event,
+    make('parameter', 'price', 'paid', { direction: 'Output', dataType: 'Decimal', required: true })])
+  const file = (path: string) => files.find(f => f.path === path)!.content
+  expect(file('domain/aggregates/Root.ts')).toContain('class Root')
+  expect(file('domain/events/Root2.ts')).toContain('readonly price: number')
+  expect(file('domain/events/Root2.ts')).toContain('Object.freeze(this)')
+  expect(file('application/event-handlers/Root2Handler.ts')).toContain('event: Root2')
+  expect(JSON.parse(file('tsconfig.json')).include).toContain('application/**/*.ts')
+})

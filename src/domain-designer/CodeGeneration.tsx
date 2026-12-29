@@ -26,7 +26,7 @@ export default function CodeGeneration({ project, models, review }: Props) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-xl font-semibold wrap-anywhere">{project.name} · TypeScript</h2>
-        <p className="text-sm text-slate-600">Aggregate roots, entities and value objects</p>
+        <p className="text-sm text-slate-600">Domain classes, commands, behaviors, rules, events and handlers</p>
       </div>
       <button className="action-primary gap-2 disabled:opacity-50" disabled={!current} onClick={saveZip}>
         <Download size={16} />Download ZIP
@@ -38,12 +38,14 @@ export default function CodeGeneration({ project, models, review }: Props) {
       <span>Errors ({counts.Error}) · Warnings ({counts.Warning}) · Suggestions ({counts.Suggestion})</span>
       <button className="ml-auto font-medium underline" onClick={review}>Review validation</button>
     </div>
+    {files.some(file => file.path.startsWith('application/') || /^domain\/(rules|behaviors)\//.test(file.path)) &&
+      <p className="text-sm text-slate-600">Handlers, behaviors and business rules contain TODOs and throw until implemented.</p>}
     {error && <p role="alert">{error}</p>}
     {current ? <div className="grid overflow-hidden rounded-xl border border-slate-200 lg:grid-cols-[minmax(230px,27%)_minmax(0,1fr)]">
       <GeneratedFileTree files={files} current={current.path} select={select} />
       <CodePreview key={current.path} file={current} />
     </div> : <p className="py-8 text-center text-sm text-slate-600">
-      {counts.Error ? 'Resolve validation errors before generating files.' : 'Add an entity or value object to generate TypeScript.'}
+      {counts.Error ? 'Resolve validation errors before generating files.' : 'Add a domain class, command, behavior, rule or event to generate TypeScript.'}
     </p>}
   </section>
 }

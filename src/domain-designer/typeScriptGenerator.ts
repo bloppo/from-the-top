@@ -42,10 +42,10 @@ function defaultExpression(field: Model) {
   }
 }
 
-export function generateClass(spec: ClassSpec, classes: Map<string, ClassSpec>): GeneratedFile {
-  const immutable = spec.model.kind === 'valueObject'
-  const imports = new Set<string>()
+export function classBody(spec: ClassSpec, classes: Map<string, ClassSpec>, imports: Set<string>) {
+  const immutable = spec.model.kind !== 'entity'
   const properties: string[] = []
+  if (spec.model.kind === 'event') properties.push('  readonly $event = ' + JSON.stringify(spec.name))
   const inputs: string[] = []
   const assignments: string[] = []
   const used = new Set<string>()
@@ -73,11 +73,19 @@ export function generateClass(spec: ClassSpec, classes: Map<string, ClassSpec>):
     }
   }
   if (immutable) assignments.push('    Object.freeze(this)')
-  const lines = [...imports]
-  if (imports.size) lines.push('')
-  lines.push('export class ' + spec.name + ' {', ...properties)
+  const lines = ['export class ' + spec.name + ' {', ...properties]
   if (inputs.length) lines.push('', '  constructor(input: {', ...inputs, '  }) {')
   else lines.push('  constructor() {')
   lines.push(...assignments, '  }', '}', '')
-  return { path: 'domain/' + spec.folder + '/' + spec.name + '.ts', content: lines.join('\n') }
+  return lines.join('\n')
+}
+
+export function domainFile(spec: ClassSpec, imports: Set<string>, bodies: string[]): GeneratedFile {
+  const preamble = imports.size ? [...imports].sort().join('\n') + '\n\n' : ''
+  return { path: 'domain/' + spec.folder + '/' + spec.name + '.ts', content: preamble + bodies.join('\n') }
+}
+
+export function generateClass(spec: ClassSpec, classes: Map<string, ClassSpec>): GeneratedFile {
+  const imports = new Set<string>()
+  return domainFile(spec, imports, [classBody(spec, classes, imports)])
 }

@@ -54,3 +54,17 @@ it('blocks files for invalid models and opens validation for review', async () =
   await user.click(button('Review validation'))
   expect(screen.getByText(/Aggregate requires exactly one root/)).toBeVisible()
 })
+
+it('previews a command handler with its behavior and explains incomplete implementations', async () => {
+  const user = userEvent.setup()
+  respond([project, domain, context, aggregate, root,
+    { ...root, id: 'cmd', name: 'Buy', kind: 'command', links: ['b'], rootFor: null },
+    { ...root, id: 'b', name: 'Charge', kind: 'behavior', links: ['r'], rootFor: null }])
+  render(<Page8 />)
+  await user.click(await screen.findByRole('button', { name: 'Generate Code' }))
+  await user.click(await screen.findByRole('button', { name: 'BuyHandler.ts' }))
+  expect(screen.getByRole('code')).toHaveTextContent('runCharge: Charge')
+  expect(screen.getByText(/throw until implemented/)).toBeVisible()
+  await user.click(button('Buy.ts'))
+  expect(screen.getByRole('code')).toHaveTextContent('export class Buy')
+})

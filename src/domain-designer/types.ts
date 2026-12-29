@@ -74,3 +74,5 @@ export type ValidationReport = {
 
 export type GeneratedFile = { path: string; content: string }
 export type ClassSpec = { model: Model; name: string; folder: string; fields: Model[] }
+
+export type LinkedSpec = ClassSpec & { dependencies: ClassSpec[] }
