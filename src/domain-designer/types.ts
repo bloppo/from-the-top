@@ -1,8 +1,10 @@
 export const labels = { project: 'Project', domain: 'Domain', context: 'Bounded context',
-  aggregate: 'Aggregate', entity: 'Entity', valueObject: 'Value object', attribute: 'Attribute' }
+  aggregate: 'Aggregate', entity: 'Entity', valueObject: 'Value object', attribute: 'Attribute',
+  command: 'Command', behavior: 'Behavior', rule: 'Business rule', event: 'Domain event', parameter: 'Parameter' }
 export const childKinds: Record<Kind, Kind[]> = {
   project: ['domain'], domain: ['context'], context: ['aggregate', 'valueObject'],
-  aggregate: ['entity'], entity: ['attribute'], valueObject: ['attribute'], attribute: [],
+  aggregate: ['entity', 'command', 'rule', 'behavior', 'event'],
+  command: ['parameter'], behavior: ['parameter'], event: ['parameter'], rule: [], parameter: [], entity: ['attribute'], valueObject: ['attribute'], attribute: [],
 }
 export const dataTypes = ['String', 'Integer', 'Decimal', 'Boolean', 'Date', 'DateTime', 'UUID', 'Enum', 'Custom'] as const
 export type Kind = keyof typeof labels
@@ -16,6 +18,8 @@ export type Model = {
   classification?: typeof classifications[number]
   responsibilities?: string
   rootFor?: string
+  links?: string[]
+  direction?: 'Input' | 'Output'
   dataType?: typeof dataTypes[number]
   typeId?: string
   enumValues?: string[]
@@ -40,4 +44,9 @@ export function lineage(models: Model[], item?: Model) {
     item = models.find(m => m.id === parentId)
   }
   return path
+}
+
+export const relations: Partial<Record<Kind, Partial<Record<Kind, string>>>> = {
+  command: { behavior: 'Invokes' },
+  behavior: { entity: 'Operates on', rule: 'Governed by', event: 'Emits' },
 }

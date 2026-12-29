@@ -1,4 +1,4 @@
-import { Boxes, Diamond, User, Box, ChevronDown, ChevronRight, Layers, Network } from 'lucide-react'
+import { Zap, Play, Bell, Shield, Boxes, Diamond, User, Box, ChevronDown, ChevronRight, Layers, Network } from 'lucide-react'
 import type { Model } from './types'
 
 type Props = {
@@ -13,7 +13,8 @@ type Props = {
 export default function DomainTree({ project, models, selected, collapsed, toggle, select }: Props) {
   function entry(model: Model) {
     const Icon = { project: Network, domain: Layers, context: Box, aggregate: Boxes,
-      entity: User, valueObject: Diamond, attribute: Diamond }[model.kind]
+      entity: User, valueObject: Diamond, attribute: Diamond, parameter: Diamond,
+      command: Zap, behavior: Play, event: Bell, rule: Shield }[model.kind]
     return (
       <button type="button" title={model.name} aria-current={model.id === selected.id ? 'true' : undefined}
         onClick={() => select(model)}
@@ -23,7 +24,7 @@ export default function DomainTree({ project, models, selected, collapsed, toggl
     )
   }
   function branch(model: Model) {
-    const children = models.filter(m => m.parentId === model.id && m.kind !== 'attribute')
+    const children = models.filter(m => m.parentId === model.id && m.kind !== 'attribute' && m.kind !== 'parameter')
     const open = !collapsed.includes(model.id)
     const Chevron = open ? ChevronDown : ChevronRight
     return <div key={model.id}>

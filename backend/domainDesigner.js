@@ -7,10 +7,48 @@ const kinds = {
   aggregate: { label: 'DDDAggregate', parent: 'DDDBoundedContext', relationship: 'HAS_AGGREGATE' },
   entity: { label: 'DDDEntity', parent: 'DDDAggregate', relationship: 'HAS_ENTITY' },
   valueObject: { label: 'DDDValueObject', parent: 'DDDBoundedContext', relationship: 'HAS_VALUE_OBJECT' },
+  command: { label: 'DDDCommand', parent: 'DDDAggregate', relationship: 'HAS_COMMAND' },
+  rule: { label: 'DDDRule', parent: 'DDDAggregate', relationship: 'HAS_RULE' },
+  behavior: { label: 'DDDBehavior', parent: 'DDDAggregate', relationship: 'HAS_BEHAVIOR' },
+  event: { label: 'DDDEvent', parent: 'DDDAggregate', relationship: 'HAS_EVENT' },
+  parameter: { label: 'DDDParameter', parent: 'DDDModel', relationship: 'HAS_PARAMETER' },
   attribute: { label: 'DDDAttribute', parent: 'DDDModel', relationship: 'HAS_ATTRIBUTE' },
 }
 const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
-const projection = 'm { .id, .kind, .parentId, .name, .description, .classification, .responsibilities, .rootFor, .dataType, .typeId, .enumValues, .defaultValue, .identifier, .required, .unique, .createdAt, .updatedAt } AS model'
+const linkTypes = {
+  command: { behavior: 'INVOKES' },
+  behavior: { entity: 'OPERATES_ON', rule: 'GOVERNED_BY', event: 'EMITS' },
+}
+const edges = Object.values(linkTypes).flatMap(Object.values).join('|')
+
+async function saveLinks(tx, model, links) {
+  if (links === undefined) return model
+  const allowed = linkTypes[model.kind]
+  if (!allowed || !Array.isArray(links) || links.some(id => typeof id !== 'string' || !idPattern.test(id)) ||
+      new Set(links).size !== links.length) throw new ModelError(400, 'Invalid relationships.')
+  const { records } = await tx.run(
+    `UNWIND $links AS id
+     MATCH (t:DDDModel {id: id, parentId: $parentId})
+     WITH t ORDER BY t.id
+     SET t._lock = true REMOVE t._lock
+     RETURN t.id AS id, t.kind AS kind`, { links, parentId: model.parentId })
+  if (records.length !== links.length || records.some(r => !Object.hasOwn(allowed, r.get('kind')))) {
+    throw new ModelError(400, 'Choose valid relationships within this aggregate.')
+  }
+  await tx.run(`MATCH (:DDDModel {id: $id})-[r:${edges}]->() DELETE r`, { id: model.id })
+  for (const [kind, edge] of Object.entries(allowed)) {
+    const ids = records.filter(r => r.get('kind') === kind).map(r => r.get('id'))
+    if (ids.length) await tx.run(
+      `MATCH (m:DDDModel {id: $id})
+       UNWIND $ids AS targetId
+       MATCH (t:DDDModel {id: targetId})
+       CREATE (m)-[:${edge}]->(t)`, { id: model.id, ids })
+  }
+  return { ...model, links }
+}
+
+const projection = `m { .id, .kind, .parentId, .name, .description, .classification, .responsibilities, .rootFor, .dataType, .typeId, .enumValues, .defaultValue, .identifier, .required, .unique, .createdAt, .updatedAt, .direction,
+  links: [(m)-[:${edges}]->(target) | target.id] } AS model`
 
 class ModelError extends Error {
   constructor(status, message) {
@@ -59,12 +97,13 @@ function attributeFields(body, text) {
 async function validateAttribute(tx, parentId, data) {
   const { records } = await tx.run(
     `MATCH (owner:DDDModel {id: $parentId})
-     WHERE owner:DDDEntity OR owner:DDDValueObject
-     OPTIONAL MATCH (agg:DDDAggregate)-[:HAS_ENTITY]->(owner)
-     RETURN owner.kind AS kind, coalesce(agg.parentId, owner.parentId) AS contextId`, { parentId })
-  if (!records.length) throw new ModelError(400, 'Attributes belong to entities or value objects.')
+     WHERE owner.kind IN $owners
+     OPTIONAL MATCH (agg:DDDAggregate)-[:HAS_ENTITY|HAS_COMMAND|HAS_EVENT|HAS_BEHAVIOR]->(owner)
+     RETURN owner.kind AS kind, coalesce(agg.parentId, owner.parentId) AS contextId`,
+    { parentId, owners: data.direction ? ['command', 'behavior', 'event'] : ['entity', 'valueObject'] })
+  if (!records.length) throw new ModelError(400, 'Invalid owner for this field.')
   if (data.identifier && records[0].get('kind') !== 'entity') {
-    throw new ModelError(400, 'Value objects cannot have identifiers.')
+    throw new ModelError(400, 'Only entity attributes can be identifiers.')
   }
   if (!data.typeId) return
   const target = await tx.run(
@@ -124,7 +163,11 @@ function fields(body, kind) {
     data.classification = body.classification
   }
   if (kind === 'context') data.responsibilities = text('responsibilities', 4000)
-  if (kind === 'attribute') Object.assign(data, attributeFields(body, text))
+  if (kind === 'parameter') {
+    data.direction = text('direction', 10)
+    if (!['Input', 'Output'].includes(data.direction)) throw new ModelError(400, 'Choose Input or Output.')
+  }
+  if (kind === 'attribute' || kind === 'parameter') Object.assign(data, attributeFields(body, text))
   return data
 }
 
@@ -137,7 +180,7 @@ async function create(tx, body) {
     throw new ModelError(400, 'Invalid parent.')
   }
   const data = fields(body, kind)
-  if (kind === 'attribute') await validateAttribute(tx, parentId, data)
+  if (kind === 'attribute' || kind === 'parameter') await validateAttribute(tx, parentId, data)
   const first = kind === 'entity' && await rootState(tx, parentId) === 0
   // Only fixed labels and relationship types from kinds enter the query text.
   const match = parent ? `MATCH (p:${parent} {id: $parentId})
@@ -152,7 +195,7 @@ async function create(tx, body) {
   )
   if (!records.length) throw new ModelError(404, 'Parent no longer exists.')
   const model = records[0].get('model')
-  return first ? setRoot(tx, model) : model
+  return first ? setRoot(tx, model) : saveLinks(tx, model, body.links)
 }
 
 async function change(tx, id, body, deleting) {
@@ -161,7 +204,9 @@ async function change(tx, id, body, deleting) {
     `MATCH (m:DDDModel {id: $id})
      SET m._lock = true REMOVE m._lock
      RETURN ${projection}, EXISTS { MATCH (m)-[:${relationships}]->() } AS hasChildren,
-       EXISTS { MATCH (attr:DDDAttribute) WHERE attr.typeId = m.id } AS referenced`,
+       EXISTS { MATCH (attr:DDDAttribute) WHERE attr.typeId = m.id } OR
+       EXISTS { MATCH (p:DDDParameter) WHERE p.typeId = m.id } OR
+       EXISTS { MATCH ()-[:${edges}]->(m) } AS referenced`,
     { id },
   )
   const record = current.records[0]
@@ -169,19 +214,22 @@ async function change(tx, id, body, deleting) {
   const model = record.get('model')
   if (deleting) {
     if (record.get('hasChildren')) throw new ModelError(409, 'Remove the child records first.')
-    if (record.get('referenced')) throw new ModelError(409, 'This type is used by an attribute.')
+    if (record.get('referenced')) throw new ModelError(409, 'Remove references to this record first.')
     if (model.rootFor && await rootState(tx, model.parentId) > 1) {
       throw new ModelError(409, 'Choose another root first.')
     }
     await tx.run(
       `MATCH (m:DDDModel {id: $id})
        OPTIONAL MATCH (:DDDModel)-[link:${relationships}|HAS_ROOT]->(m)
-       WITH m, collect(link) AS links FOREACH (r IN links | DELETE r) DELETE m`, { id },
+       WITH m, collect(link) AS incoming
+       OPTIONAL MATCH (m)-[outgoing:${edges}]->()
+       WITH m, incoming, collect(outgoing) AS outgoingLinks
+       FOREACH (r IN incoming + outgoingLinks | DELETE r) DELETE m`, { id },
     )
     return model
   }
   const data = fields(body, model.kind)
-  if (model.kind === 'attribute') await validateAttribute(tx, model.parentId, data)
+  if (model.kind === 'attribute' || model.kind === 'parameter') await validateAttribute(tx, model.parentId, data)
   const promote = model.kind === 'entity' && body.makeRoot === true && !model.rootFor
   if (promote) await rootState(tx, model.parentId)
   const { records } = await tx.run(
@@ -189,7 +237,7 @@ async function change(tx, id, body, deleting) {
     { id, fields: data },
   )
   const updated = records[0].get('model')
-  return promote ? setRoot(tx, updated) : updated
+  return promote ? setRoot(tx, updated) : saveLinks(tx, updated, body.links)
 }
 
 module.exports = function registerDomainDesigner(app, services) {

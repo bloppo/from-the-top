@@ -1,6 +1,7 @@
 import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { childKinds, labels } from './types'
 import type { Editor, Model } from './types'
+import RelationshipPanel from './RelationshipPanel'
 import AttributeTable from './AttributeTable'
 
 const secondary = 'inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50'
@@ -20,7 +21,7 @@ export default function ModelDetails({ selected, models, select, setEditor, canC
   const parent = models.find(m => m.id === selected.parentId)
   const children = models.filter(m => m.parentId === selected.id)
   const blocked = children.length ? 'Remove child records first.' :
-    models.some(m => m.typeId === selected.id) ? 'This type is used by an attribute.' :
+    models.some(m => m.typeId === selected.id || m.links?.includes(selected.id)) ? 'Remove references to this record first.' :
     selected.rootFor && models.some(m => m.parentId === selected.parentId && m.id !== selected.id)
       ? 'Choose another root first.' : ''
   return (
@@ -48,6 +49,7 @@ export default function ModelDetails({ selected, models, select, setEditor, canC
           {selected.responsibilities.split('\n').filter(line => line.trim()).map((line, i) => <li key={i}>{line}</li>)}
         </ul> : <p className="text-sm text-slate-500">No responsibilities yet.</p>}
       </div>}
+      <RelationshipPanel selected={selected} models={models} select={select} />
       {canDelete && blocked && <p className="text-xs text-slate-500">{blocked}</p>}
       {childKinds[selected.kind].map(childKind => {
         const items = children.filter(m => m.kind === childKind)
@@ -60,7 +62,7 @@ export default function ModelDetails({ selected, models, select, setEditor, canC
             </button>}
           </div>
           {!items.length && <p className="text-sm text-slate-500">No {plural.toLowerCase()} yet.</p>}
-          {items.length > 0 && childKind === 'attribute' ? <AttributeTable items={items} models={models} setEditor={setEditor}
+          {items.length > 0 && (childKind === 'attribute' || childKind === 'parameter') ? <AttributeTable items={items} models={models} setEditor={setEditor}
             canUpdate={canUpdate} canDelete={canDelete} /> : items.map(item => <button key={item.id} onClick={() => select(item)}
             className="flex w-full items-center gap-3 border-t border-slate-200 py-3 text-left text-sm hover:bg-blue-50">
             <span className="flex-1 font-medium">{item.name}</span>

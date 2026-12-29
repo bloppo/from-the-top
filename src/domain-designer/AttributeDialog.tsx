@@ -11,6 +11,11 @@ export default function AttributeDialog({ model, owner, models, input }: Props) 
   const choices = models.filter(m => (m.kind === 'entity' || m.kind === 'valueObject') &&
     context && lineage(models, m).includes(context))
   return <fieldset className="grid min-w-0 gap-3">
+    {['behavior', 'command', 'event'].includes(owner.kind) && <label>Direction
+      <select className={input} name="direction" defaultValue={model?.direction ?? (owner.kind === 'event' ? 'Output' : 'Input')}>
+        <option>Input</option><option>Output</option>
+      </select>
+    </label>}
     <label>Data type
       <select name="dataType" className={input} value={type} onChange={e => setType(e.target.value)}>
         {dataTypes.map(t => <option key={t}>{t}</option>)}

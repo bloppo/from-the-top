@@ -16,7 +16,8 @@ export default function AttributeTable({ items, models, setEditor, canUpdate, ca
           <th key={title} className="p-2">{title}</th>)}
       </tr></thead>
       <tbody>{items.map(model => <tr key={model.id} className="border-t border-blue-100 odd:bg-blue-50">
-        <td className="p-2 font-medium">{model.name}<p className="text-xs font-normal text-slate-600">{model.description}</p></td>
+        <td className="p-2 font-medium">{model.name}
+          {model.direction && <span className="ml-2 rounded bg-blue-100 px-1 text-xs text-blue-900">{model.direction}</span>}<p className="text-xs font-normal text-slate-600">{model.description}</p></td>
         <td className="p-2">{model.typeId ? models.find(m => m.id === model.typeId)?.name : model.dataType}
           <p className="text-xs text-slate-600">{model.enumValues?.join(', ')}</p></td>
         <td className="p-2">{[model.identifier && 'Identifier', model.required ? 'Required' : 'Optional',

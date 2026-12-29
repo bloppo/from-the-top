@@ -99,6 +99,7 @@ Current migrations:
 - `V016__Add_page7_permission.cypher` adds Solitaire for admin, manager and user.
 - `V017__Add_domain_designer.cypher` creates model constraints and grants Domain Designer permissions to admin.
 - `V018__Extend_domain_designer.cypher` limits each aggregate to one root and indexes parent and type references.
+- `V019__Add_domain_behavior.cypher` indexes custom parameter type references.
 
 Deploy the pending migrations with the matching API and frontend. Stop older API instances,
 back up Neo4j, run `npm run migrate:neo4j` with the deployment environment,
@@ -181,7 +182,7 @@ Unknown authenticated routes display the protected 404 page.
 
 ## Domain Designer
 
-Apply migrations through V018, restart the backend and sign back in to load new grants.
+Apply migrations through V019, restart the backend and sign back in to load new grants.
 Open **Domain Designer** after Solitaire. Choose **New project**, add a Core,
 Supporting or Generic domain, then add bounded contexts to it. Use one line
 per responsibility. Select a record in the hierarchy to edit or delete it.
@@ -198,6 +199,17 @@ Enter comma-separated Enum values and an optional matching default. Custom
 fields reference an entity or value object in the same bounded context and
 have no default. For example, a Checkers Move can use Position for both
 its from and to attributes.
+
+Under an aggregate, create business rules and domain events, then add a
+behavior. Select the entities it operates on, the rules that govern it and
+the events it can emit. Create a command and select the behaviors it invokes.
+Use **Edit** on the source to change these links. Follow relationships in
+either direction from the details pane. Links stay within one aggregate.
+
+Commands, behaviors and events support typed input and output parameters.
+For example, MovePiece can invoke ValidateMove, which takes a Move and
+returns a Boolean. These definitions document behavior and do not execute
+game logic. Remove incoming links before deleting a referenced record.
 
 The workspace is shared across users with access. Grants apply to all projects.
 Names are unique among siblings after trimming and case normalization.

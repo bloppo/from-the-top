@@ -55,7 +55,7 @@ export default function Page8() {
           saved.rootFor && m.rootFor === saved.rootFor ? { ...m, rootFor: undefined, updatedAt: saved.updatedAt } : m)
         return [...others, saved].sort((a, b) => a.name.localeCompare(b.name))
       })
-      if (saved.kind !== 'attribute') select(saved)
+      if (saved.kind !== 'attribute' && saved.kind !== 'parameter') select(saved)
     } else if (editor.action === 'delete') {
       setModels(items => items.filter(m => m.id !== editor.model.id))
       setSelectedId(editor.model.parentId)
@@ -65,7 +65,7 @@ export default function Page8() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading title="Domain Designer" description="Define bounded contexts, aggregates, entities and value objects.">
+      <PageHeading title="Domain Designer" description="Model domain structure, behavior and events.">
         {canCreate && state === 'ready' && <button className="action-primary gap-2" onClick={() => setEditor({ action: 'create', kind: 'project' })}>
           <Plus size={16} /> New project
         </button>}

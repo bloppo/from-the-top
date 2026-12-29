@@ -140,3 +140,35 @@ it('validates attribute defaults, identity, type scope and references', async ()
   const result = await agent.post(path).send({ ...field, dataType: 'UUID', identifier: true }).expect(201)
   expect(result.body).toMatchObject({ required: true, unique: true, identifier: true })
 })
+
+it('writes behavior edges in the model transaction and rejects invalid targets', async () => {
+  const agent = await login()
+  const model = { kind: 'behavior', name: 'Jump', id: randomUUID(), parentId: randomUUID() }
+  const id = randomUUID()
+  const body = { ...model, links: [id] }
+  mockRun.mockResolvedValueOnce(row({ model })).mockResolvedValueOnce(row({ id, kind: 'event' }))
+    .mockResolvedValueOnce(row({})).mockResolvedValueOnce(row({}))
+  await agent.post(path).send(body).expect(201, body)
+  expect(mockWrite).toHaveBeenCalledTimes(1)
+  expect(mockRun.mock.calls.at(-3)[1]).toEqual({ links: [id], parentId: model.parentId })
+  expect(mockRun.mock.calls.at(-1)[0]).toContain('[:EMITS]')
+  for (const invalid of [{ records: [] }, row({ id, kind: 'command' })]) {
+    mockRun.mockResolvedValueOnce(row({ model })).mockResolvedValueOnce(invalid)
+    await agent.post(path).send(body).expect(400)
+  }
+  mockRun.mockResolvedValueOnce(row({ model, referenced: true }))
+  await agent.delete(path + '/' + model.id).expect(409)
+})
+
+it('restricts typed parameters to valid owners and directions', async () => {
+  const agent = await login()
+  const field = { kind: 'parameter', name: 'legal', parentId: randomUUID(), dataType: 'Boolean', direction: 'Output' }
+  await agent.post(path).send({ ...field, direction: 'Both' }).expect(400)
+  mockRun.mockResolvedValueOnce({ records: [] })
+  await agent.post(path).send(field).expect(400)
+  expect(mockRun.mock.calls.at(-1)[1].owners).toEqual(['command', 'behavior', 'event'])
+  mockRun.mockResolvedValueOnce(row({ kind: 'behavior' }))
+  await agent.post(path).send({ ...field, identifier: true }).expect(400)
+  mockRun.mockResolvedValueOnce(row({ kind: 'behavior' })).mockResolvedValueOnce(row({ model: field }))
+  await agent.post(path).send(field).expect(201, field)
+})

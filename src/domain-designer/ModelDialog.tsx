@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
+import BehaviorDialog from './BehaviorDialog'
 import AttributeDialog from './AttributeDialog'
-import { classifications, dataTypes, labels } from './types'
+import { classifications, dataTypes, labels, relations } from './types'
 import type { Draft, Editor, Model } from './types'
 
 type Props = {
@@ -20,6 +21,7 @@ export default function ModelDialog({ models, editor, onClose, onSave }: Props) 
   const model = editor.action === 'create' ? undefined : editor.model
   const kind = editor.action === 'create' ? editor.kind : editor.model.kind
   const parent = editor.action === 'create' ? editor.parent : models.find(m => m.id === editor.model.parentId)
+  const typed = kind === 'attribute' || kind === 'parameter'
   const label = labels[kind].toLowerCase()
   const deleting = editor.action === 'delete'
   const title = (deleting ? 'Delete ' : model ? 'Edit ' : 'New ') + label
@@ -41,7 +43,9 @@ export default function ModelDialog({ models, editor, onClose, onSave }: Props) 
     setError('')
     try {
       await onSave({
-        ...(kind === 'attribute' && {
+        ...(relations[kind] && { links: values.getAll('links').map(String) }),
+        ...(kind === 'parameter' && { direction: text('direction') === 'Output' ? 'Output' as const : 'Input' as const }),
+        ...(typed && {
           dataType: dataTypes.find(t => t === text('dataType')), defaultValue: text('defaultValue'),
           enumValues: text('enumValues'), typeId: text('typeId'), identifier: values.has('identifier'),
           required: values.has('required') || values.has('identifier'), unique: values.has('unique') || values.has('identifier'),
@@ -77,7 +81,8 @@ export default function ModelDialog({ models, editor, onClose, onSave }: Props) 
             {kind === 'entity' && (model ? model.rootFor ? <p>Current aggregate root</p> :
               <label><input name="makeRoot" type="checkbox" /> Make this entity the aggregate root</label> :
               <p>The first entity becomes the aggregate root. Edit an entity to change the root.</p>)}
-            {kind === 'attribute' && parent && <AttributeDialog model={model} owner={parent} models={models} input={input} />}
+            {relations[kind] && parent && <BehaviorDialog kind={kind} model={model} parent={parent} models={models} />}
+            {typed && parent && <AttributeDialog model={model} owner={parent} models={models} input={input} />}
             <label>Description<textarea name="description" maxLength={4000} rows={3} defaultValue={model?.description} className={input} /></label>
             {kind === 'context' && <label>Responsibilities
               <textarea name="responsibilities" maxLength={4000} rows={4} placeholder="One responsibility per line" defaultValue={model?.responsibilities} className={input} />
