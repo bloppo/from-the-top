@@ -3,6 +3,28 @@
 Authenticated React/Vite frontend with an Express API, Neo4j persistence, and
 role-based authorization.
 
+### Import from Domain Designer
+
+In **ER Designer → Import Domain**, choose a project and optionally limit it to
+one bounded context. Review the proposed tables and relationships, give the
+diagram an unused name and choose **Create ER model**. This saves an independent
+copy. Changes in either designer do not synchronize. Access requires
+`erd:read`, `erd:create`, `erd:import` and `designer:read`.
+
+Each entity needs one scalar identifier. Explicit entity references become
+foreign keys using the referenced identifier type. Unique references are
+one-to-one. Aggregate membership alone creates no foreign keys. Referenced
+value objects expand into prefixed columns, with optional parents making
+their child columns nullable. Review warnings about multi-column uniqueness.
+Standalone value objects, commands, rules and events do not create tables.
+
+String and Enum map to TEXT, Decimal to NUMERIC and DateTime to TIMESTAMPTZ.
+Integer, Boolean, Date and UUID use their corresponding PostgreSQL types.
+Enum choices are documented in the data dictionary without a SQL constraint.
+Resolve missing keys, duplicate names, invalid defaults or circular value
+objects in Domain Designer before importing. Documentation longer than 1,000
+characters is shortened with a warning.
+
 ### ER Designer model backups
 
 Use **Export Model** to save the selected diagram as versioned JSON or **Export All**
