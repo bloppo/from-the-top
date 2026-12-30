@@ -40,6 +40,18 @@ it('keeps the selected table when switching to its repository and back', async (
   expect(screen.getByText('Customers.types.ts')).toBeVisible()
 })
 
+it('shows the selected API and its matching downloadable OpenAPI document', async () => {
+  const user = userEvent.setup()
+  render(<CodeGeneration model={model}/>)
+  await user.click(screen.getByText('REST APIs'))
+  expect(screen.getByText('Products.api.ts')).toBeVisible()
+  expect((screen.getByLabelText('REST APIs preview') as HTMLTextAreaElement).value).toContain('registerProductsApi')
+  await user.click(screen.getByText('OpenAPI'))
+  expect(screen.getByText('Products.openapi.json')).toBeVisible()
+  expect(screen.getByText('Download .json')).toBeEnabled()
+  expect(JSON.parse((screen.getByLabelText('OpenAPI preview') as HTMLTextAreaElement).value).paths['/api/products'].get).toBeDefined()
+})
+
 it('explains how to get started when the model has no tables', () => {
   render(<CodeGeneration model={{ ...model, tables: [] }}/>)
   expect(screen.getByText('Add a table to generate TypeScript.')).toBeVisible()

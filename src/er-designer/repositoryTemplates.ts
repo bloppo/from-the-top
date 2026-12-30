@@ -53,19 +53,39 @@ function fields(input: object, updating: boolean) {
   return { names, values }
 }`
 
-export const readTemplate = `  async findAll(limit = 50, offset = 0): Promise<Row[]> {
-    const result = await this.db.query(select + order + ' LIMIT $1 OFFSET $2', page(limit, offset))
+export const readTemplate = [
+  `  async findAll(limit = 50, offset = 0, options: {
+    filter?: { column: string, value: unknown }
+    sort?: string
+    direction?: 'asc' | 'desc'
+  } = {}): Promise<Row[]> {
+    const values: unknown[] = page(limit, offset)
+    let where = ''
+    let ordering = order
+    if (options.filter) {
+      const { column, value } = options.filter
+      const field = columns.get(column)
+      if (!field || value === undefined) throw new Error('Invalid filter.')
+      where = ' WHERE ' + field + ' IS NOT DISTINCT FROM $3'
+      values.push(bind(column, value))
+    }
+    if (options.sort !== undefined) {
+      const field = columns.get(options.sort)
+      if (!field) throw new Error('Invalid sort field.')
+      const direction = options.direction === 'desc' ? ' DESC' : ' ASC'
+      const tieBreakers = keyNames.filter(name => name !== options.sort).map(name => columns.get(name)!)
+      ordering = ' ORDER BY ' + [field + direction, ...tieBreakers].join(', ')
+    }
+    const result = await this.db.query(select + where + ordering + ' LIMIT $1 OFFSET $2', values)
     return result.rows as Row[]
-  }
-
-  async count(): Promise<number> {
+  }`,
+  `  async count(): Promise<number> {
     const result = await this.db.query('SELECT COUNT(*) AS total FROM ' + table)
     const total = Number((result.rows[0] as { total: string }).total)
     if (!Number.isSafeInteger(total)) throw new RangeError('Count exceeds safe integer range.')
     return total
-  }
-
-  async create(input: Create): Promise<Row> {
+  }`,
+  `  async create(input: Create): Promise<Row> {
     const { names, values } = fields(input, false)
     const slots = names.map((_, i) => '$' + (i + 1))
     const body = names.length
@@ -74,7 +94,8 @@ export const readTemplate = `  async findAll(limit = 50, offset = 0): Promise<Ro
     const result = await this.db.query('INSERT INTO ' + table + ' ' + body + ' RETURNING ' + projection, values)
     if (!result.rows.length) throw new Error('Insert returned no row.')
     return result.rows[0] as Row
-  }`
+  }`,
+].join('\n\n')
 
 export const keyTemplate = `  async findById(id: Key): Promise<Row | null> {
     const result = await this.db.query(select + whereKey, keyValues(id))

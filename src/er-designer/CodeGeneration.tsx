@@ -1,24 +1,36 @@
 import { useMemo, useState } from 'react'
 import { generateTypeScript } from './typescriptGenerator'
 import { generateRepositories } from './repositoryGenerator'
-import type { GenerationMode } from './codeGenerationTypes'
+import { generationModes, type GenerationMode } from './codeGenerationTypes'
+import { generateAPIs } from './apiGenerator'
+import { generateOpenAPI } from './openApiGenerator'
 import CodePreview from './CodePreview'
 import type { Model } from './types'
 
 export default function CodeGeneration({ model }: { model: Model }) {
   const [mode, setMode] = useState<GenerationMode>('TypeScript Types')
-  const files = useMemo(() => mode === 'Repositories' ? generateRepositories(model) : generateTypeScript(model), [model, mode])
+  const files = useMemo(() => {
+    switch (mode) {
+      case 'REST APIs': return generateAPIs(model)
+      case 'OpenAPI': return generateOpenAPI(model)
+      case 'Repositories': return generateRepositories(model)
+      default: return generateTypeScript(model)
+    }
+  }, [model, mode])
   const [selected, select] = useState('')
   const file = files.find(f => f.tableId === selected) ?? files[0]
   return <section className="space-y-4 p-4">
     <header>
       <h2 className="text-lg font-semibold">TypeScript · {model.name} v{model.revision}</h2>
-      <div className="my-2 inline-flex rounded-lg bg-blue-50 p-1">
-        {(['TypeScript Types', 'Repositories'] as const).map(label =>
+      <div className="my-2 inline-flex flex-wrap rounded-lg bg-blue-50 p-1">
+        {generationModes.map(label =>
           <button key={label} aria-pressed={mode === label} onClick={() => setMode(label)}
             className="rounded-md px-3 py-1.5 text-sm font-medium text-blue-900 aria-pressed:bg-blue-800 aria-pressed:text-white">{label}</button>)}
       </div>
-      <p className="text-sm text-slate-600">{mode === 'Repositories'
+      <p className="text-sm text-slate-600">{mode === 'REST APIs'
+        ? 'Express routes require authentication, permission middleware and a matching repository. Preview only.'
+        : mode === 'OpenAPI' ? 'OpenAPI 3.1 JSON for the selected table. Review routes and permission names before integration.'
+        : mode === 'Repositories'
         ? 'PostgreSQL repositories use a pg pool or client. Save each repository beside its matching types file. Preview only.'
         : 'Each table exports row, create and update types. Dates, decimals and large integers use strings for JSON transport.'}</p>
     </header>

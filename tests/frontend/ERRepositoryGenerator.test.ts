@@ -58,6 +58,14 @@ it('uses bounded pagination, explicit projections and key order', async () => {
   expect(query).toHaveBeenCalledTimes(1)
 })
 
+it('binds filters and restricts sorting to generated identifiers', async () => {
+  await repo.findAll(12, 2, { filter: { column: 'customer_id', value: 8 }, sort: 'order_id', direction: 'desc' })
+  expect(query).toHaveBeenCalledWith(expect.stringContaining('WHERE "customer_id" IS NOT DISTINCT FROM $3 ORDER BY "order_id" DESC'), [12, 2, 8])
+  await expect(repo.findAll(10, 0, { sort: 'missing' })).rejects.toThrow()
+  await expect(repo.findAll(10, 0, { filter: { column: 'missing', value: 1 } })).rejects.toThrow()
+  expect(query).toHaveBeenCalledTimes(1)
+})
+
 it('binds every component of the key for reads, updates and deletes', async () => {
   query.mockResolvedValue({ rows: [key] })
   expect(await repo.findById(key)).toEqual(key)

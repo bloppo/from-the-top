@@ -31,6 +31,12 @@ function keyValues(id: Key) {
 }`
 }
 
+export function foreignLookups(model: Model, table: Table) {
+  const used = new Set(['id'])
+  return table.columns.filter(c => model.relationships.some(l => l.cardinality !== 'M:N' && l.target === c.id))
+    .map(column => ({ column, suffix: typeName(column.name, used) }))
+}
+
 function repository(model: Model, table: Table, types: GeneratedFile): GeneratedFile {
   const name = types.typeName
   const warnings = types.warnings.filter(w => !w.startsWith('No primary key'))
@@ -76,10 +82,7 @@ const order = ${literal(order)}`,
   }`, readTemplate)
   if (keys.length) parts.push(keyTemplate)
   if (editable) parts.push(updateTemplate)
-  const used = new Set(['id'])
-  for (const column of table.columns) {
-    if (!model.relationships.some(l => l.cardinality !== 'M:N' && l.target === column.id)) continue
-    const suffix = typeName(column.name, used)
+  for (const { column, suffix } of foreignLookups(model, table)) {
     const field = literal(column.name)
     const where = literal(' WHERE ' + quote(column.name) + ' IS NOT DISTINCT FROM $1')
     parts.push(`  async findBy${suffix}(value: Row[${field}], limit = 50, offset = 0): Promise<Row[]> {

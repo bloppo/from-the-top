@@ -79,6 +79,49 @@ const orders = await withTransaction(pool, async client => {
   date formatting and access controls before integrating. Use trusted
   schema names and enforce authorization and input validation in the caller.
 
+### Generate REST APIs and OpenAPI specifications
+
+Under **ER Designer → Code**, choose **REST APIs** or **OpenAPI**.
+Download the selected table's `.api.ts`, `.repository.ts` and `.types.ts`
+together, regenerating older repositories to include filtering and sorting.
+Each `.openapi.json` is a standalone OpenAPI 3.1 document. Generation is
+local and registers no endpoints or permissions.
+
+The generated adapter takes an Express router with JSON parsing, a repository,
+and authentication and authorization middleware. For example, in a separate
+TypeScript service with an existing pool and middleware:
+
+```ts
+import { registerOrdersApi } from './Orders.api.js'
+import { OrdersRepository } from './Orders.repository.js'
+
+registerOrdersApi(router, new OrdersRepository(pool), {
+  requireAuthentication,
+  requirePermission,
+  updateFields: ['total', 'order_date'],
+})
+```
+
+Review routes and access rules before mounting. The example uses
+`/api/orders`, `/api/orders/:id` and `/api/orders/by-customer/:id`.
+Composite keys use `/key/:key1/:key2` in modeled column order.
+Keyless models omit item routes. GET requires `orders:read`, POST
+`orders:create`, PATCH `orders:update` and DELETE `orders:delete`.
+Grant permissions separately through the host application's migration
+process. Avoid overlapping existing routes or grants. Keep generated
+CRUD away from administrative tables and sensitive fields. Reads return
+all modeled columns. Apply row-level authorization in the host service.
+
+Use `?limit=25&offset=0&filter=active&value=true&sort=id&direction=desc`
+on collection GET routes for an exact match and ordered pagination on
+applicable fields. Relationship GET routes accept limit and offset.
+Unknown write fields, empty patches and primary-key updates are rejected.
+Optional `createFields` and `updateFields` restrict writes further. Align
+the exported specification with host-specific restrictions, cookie name
+and authentication errors before publishing. Configure JSON body limits,
+CSRF protection, audit logging and validation for domain-specific rules
+in the integrating application.
+
 ### Data dictionary and documentation
 
 Use **Dictionary** to search names, data types, descriptions, business

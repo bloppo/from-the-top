@@ -1,4 +1,5 @@
-export type GenerationMode = 'TypeScript Types' | 'Repositories'
+export const generationModes = ['TypeScript Types', 'Repositories', 'REST APIs', 'OpenAPI'] as const
+export type GenerationMode = typeof generationModes[number]
 
 export type GeneratedFile = {
   typeName: string
