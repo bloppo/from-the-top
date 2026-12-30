@@ -1,3 +1,6 @@
+export const designerViews = ['Diagram', 'Dictionary', 'Documentation', 'Code'] as const
+export type DesignerView = typeof designerViews[number]
+
 export type Column = {
   description?: string
   businessDefinition?: string

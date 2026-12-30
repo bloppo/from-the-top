@@ -1,0 +1,35 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import CodeGeneration from '../../src/er-designer/CodeGeneration'
+import type { Model } from '../../src/er-designer/types'
+
+const model: Model = {
+  id: 'shop', revision: 1, name: 'Shop', relationships: [],
+  tables: ['Products', 'Customers'].map(name => ({
+    id: name, name, x: 0, y: 0, columns: [
+      { id: name + '_id', name: 'id', dataType: 'UUID', primary: true, nullable: false, defaultValue: '', unique: false },
+    ],
+  })),
+}
+
+it('switches between tables, copies the displayed file and refreshes the preview on revision changes', async () => {
+  const user = userEvent.setup()
+  const { rerender } = render(<CodeGeneration model={model}/>)
+  expect(screen.getByText('Products.types.ts')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Customers' }))
+  const area = screen.getByLabelText('TypeScript preview') as HTMLTextAreaElement
+  expect(area.readOnly).toBe(true)
+  expect(area.value).toContain('interface CustomersRow')
+  await user.click(screen.getByText('Copy code'))
+  expect(await navigator.clipboard.readText()).toEqual(area.value)
+  expect(screen.getByText('Download .ts')).toBeEnabled()
+  rerender(<CodeGeneration model={{ ...model, revision: 2 }}/>)
+  expect(screen.queryByText('TypeScript copied.')).toBeNull()
+  expect(screen.getByText('Customers.types.ts')).toBeVisible()
+})
+
+it('explains how to get started when the model has no tables', () => {
+  render(<CodeGeneration model={{ ...model, tables: [] }}/>)
+  expect(screen.getByText('Add a table to generate TypeScript.')).toBeVisible()
+  expect(screen.queryByRole('textbox')).toBeNull()
+})

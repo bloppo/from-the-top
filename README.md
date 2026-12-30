@@ -18,6 +18,29 @@ deleting connected columns or tables. Drag table headers or use Auto layout.
 Changes save to versioned Neo4j ERModel documents (90 KB per diagram).
 Reload after a concurrent edit.
 
+### Generate TypeScript
+
+In **ER Designer → Code**, select a table, review the generated types
+and warnings, then copy or download its standalone `.types.ts` file.
+Generation runs locally for readers. No source files or database objects
+are changed. Column names retain their original spelling and punctuation.
+Table names become TypeScript identifiers, with numeric suffixes for
+collisions. Descriptions and business definitions become JSDoc comments.
+
+For a table called Orders the file exposes three shapes.
+
+- `OrdersRow` includes all columns. Nullable values include `null`.
+- `CreateOrders` makes nullable, serial and explicitly defaulted fields
+  optional. A primary key without a recorded default remains required.
+- `UpdateOrders` makes fields optional and excludes all primary key columns.
+
+The generator describes JSON transport values. Dates, timestamps, UUIDs,
+text, exact decimals and 64-bit integers use strings. Smaller integers
+and floating-point values use numbers. Booleans use boolean and JSON/JSONB
+use a recursive JSON type. Unsupported types use `unknown` with a warning.
+Review defaults omitted during live import before using create types.
+These declarations perform no runtime validation or value conversion.
+
 ### Data dictionary and documentation
 
 Use **Dictionary** to search names, data types, descriptions, business

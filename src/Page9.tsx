@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { useAuth } from './auth'
 import { PageHeading } from './PageShell'
 import { request } from './er-designer/api'
-import { button, input, type Actions, type Editor, type Model } from './er-designer/types'
+import { button, input, type Actions, type DesignerView, type Editor, type Model } from './er-designer/types'
 import ModelDialog from './er-designer/ModelDialog'
 import { editDiagram } from './er-designer/TableDialog'
 import ColumnDialog from './er-designer/ColumnDialog'
@@ -12,6 +12,7 @@ import ValidationPanel from './er-designer/ValidationPanel'
 import SQLPreview from './er-designer/SQLPreview'
 import { generateSQL } from './er-designer/sqlGenerator'
 
+const CodeGeneration = lazy(() => import('./er-designer/CodeGeneration'))
 const DataDictionary = lazy(() => import('./er-designer/DataDictionary'))
 const Documentation = lazy(() => import('./er-designer/Documentation'))
 const ERCanvas = lazy(() => import('./er-designer/ERCanvas'))
@@ -24,7 +25,7 @@ export default function Page9() {
   const [importing, setImporting] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
-  const [view, setView] = useState<'Diagram' | 'Dictionary' | 'Documentation'>('Diagram')
+  const [view, setView] = useState<DesignerView>('Diagram')
   const canImport = permissions.includes('erd:create') && permissions.includes('erd:import')
   const [models, setModels] = useState<Model[]>([])
   const [selected, select] = useState('')
@@ -111,8 +112,9 @@ export default function Page9() {
       {result && <ValidationPanel issues={result.issues} focus={id => { setView('Diagram'); setFocus({ model, id }) }}/>}
       {result?.sql && report?.preview && <SQLPreview name={model.name} sql={result.sql}
         close={() => setReport({ model, preview: false })}/>}
-      {model && view !== 'Diagram' ? <Suspense fallback="Loading documentation…">
-        {view === 'Dictionary' ? <DataDictionary key={model.id} model={model} actions={actions}/> :
+      {model && view !== 'Diagram' ? <Suspense fallback="Loading view…">
+        {view === 'Code' ? <CodeGeneration key={model.id} model={model}/> :
+          view === 'Dictionary' ? <DataDictionary key={model.id} model={model} actions={actions}/> :
           <Documentation model={model} actions={actions}/>}
       </Suspense> : model?.tables.length ? <>
         <div className="h-[max(400px,calc(100dvh-20rem))] bg-slate-50">
