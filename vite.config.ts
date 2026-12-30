@@ -15,6 +15,7 @@ export default defineConfig({
 
 import { previewPlugin } from './src/domain-designer/previewPlugin.ts'
 import { fileURLToPath } from 'node:url'
+import { erPreviewPlugin } from './src/er-designer/previewPlugin.ts'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -37,5 +38,6 @@ export default defineConfig({
     react(),
     tailwindcss(),
     previewPlugin(),
+    erPreviewPlugin(),
   ],
 })

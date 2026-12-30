@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { generateProject } from './projectGenerator'
+import { downloadProject } from './projectExport'
+import { button } from './types'
 import { generateTypeScript } from './typescriptGenerator'
 import { generateRepositories } from './repositoryGenerator'
 import { generationModes, type GenerationMode } from './codeGenerationTypes'
@@ -8,7 +11,12 @@ import { generateReact } from './reactGenerator'
 import CodePreview from './CodePreview'
 import type { Model } from './types'
 
+const LivePreview = lazy(() => import('./LivePreview'))
+
 export default function CodeGeneration({ model }: { model: Model }) {
+  const [preview, showPreview] = useState(false)
+  const project = useMemo(() => generateProject(model), [model])
+  const blocked = project.errors.length > 0
   const [mode, setMode] = useState<GenerationMode>('TypeScript Types')
   const files = useMemo(() => {
     switch (mode) {
@@ -25,7 +33,21 @@ export default function CodeGeneration({ model }: { model: Model }) {
   const table = tables.find(f => f.tableId === selected) ?? tables[0]
   const parts = files.filter(f => f.tableId === table?.tableId)
   const file = parts.find(f => f.part === part) ?? table
+  if (preview && !blocked) return <Suspense fallback="Loading preview…">
+    <LivePreview model={model} close={() => showPreview(false)}/>
+  </Suspense>
   return <section className="space-y-4 p-4">
+    <div className="flex flex-wrap items-center gap-2">
+      <button className={button} disabled={blocked} onClick={() => showPreview(true)}>Live Preview</button>
+      <button className={button} disabled={blocked} onClick={() => downloadProject(project)}>Download Project ZIP</button>
+      {!!project.warnings.length && <details className="text-sm text-amber-800">
+        <summary>Project warnings ({project.warnings.length})</summary>
+        {project.warnings.map(message => <p key={message}>{message}</p>)}
+      </details>}
+    </div>
+    {blocked && <div role="alert" className="text-sm text-red-700">
+      {project.errors.map((message, i) => <p key={i}>{message}</p>)}
+    </div>}
     <header>
       <h2 className="text-lg font-semibold">TypeScript · {model.name} v{model.revision}</h2>
       <div className="my-2 inline-flex flex-wrap rounded-lg bg-blue-50 p-1">

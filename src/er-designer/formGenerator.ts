@@ -3,9 +3,8 @@ import type { ApiSpec } from './apiGenerator'
 import { formRule } from './validationGenerator'
 import { formTemplate } from './reactTemplates'
 
-export function formSource(model: Model, specs: ApiSpec[], spec: ApiSpec, warnings: string[]) {
-  const name = spec.repository.typeName
-  const fields = spec.table.columns.map(column => {
+export function formFields(model: Model, specs: ApiSpec[], spec: ApiSpec, warnings: string[]) {
+  return spec.table.columns.map(column => {
     const rule = formRule(column)
     const links = model.relationships.filter(link => link.target === column.id && link.cardinality !== 'M:N')
     const parent = specs.find(s => s.table.columns.some(c => c.id === links[0]?.source))
@@ -18,6 +17,11 @@ export function formSource(model: Model, specs: ApiSpec[], spec: ApiSpec, warnin
     if (links.length) warnings.push(column.name + ' needs a manual value because the reference is ambiguous or unavailable.')
     return rule
   })
+}
+
+export function formSource(model: Model, specs: ApiSpec[], spec: ApiSpec, warnings: string[]) {
+  const name = spec.repository.typeName
+  const fields = formFields(model, specs, spec, warnings)
   return `import { useEffect, useRef, useState } from 'react'
 import { lookup, saveRow, title, type Changes, type Row } from './${name}Api.js'
 

@@ -35,7 +35,7 @@ it('keeps the selected table when switching to its repository and back', async (
   await user.click(screen.getByText('Repositories'))
   expect(screen.getByText('Customers.repository.ts')).toBeVisible()
   expect((screen.getByLabelText('Repository preview') as HTMLTextAreaElement).value).toContain('class CustomersRepository')
-  expect(screen.getByText(/Updates are omitted/)).toBeVisible()
+  expect(screen.getByText(/Updates are omitted/, { selector: 'li' })).toBeVisible()
   await user.click(screen.getByText('TypeScript Types'))
   expect(screen.getByText('Customers.types.ts')).toBeVisible()
 })

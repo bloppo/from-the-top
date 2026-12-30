@@ -3,6 +3,20 @@
 Authenticated React/Vite frontend with an Express API, Neo4j persistence, and
 role-based authorization.
 
+### ER Designer project export
+
+Open a model and select **Code → Live Preview** to try the generated React pages
+with temporary sample records. Switching tables keeps edits. Reset or close the
+preview to discard them. Defaults, constraints and sorting are simulated.
+Many-to-many junctions are generated in SQL only.
+
+**Download Project ZIP** exports the schema, documented model, OpenAPI specs,
+shared types, React frontend and local Express server. Resolve project errors
+first. Review schema defaults and descriptions for sensitive text before sharing.
+No database records, preview data or environment files with credentials are copied.
+Follow the extracted README to configure a fresh PostgreSQL database and local
+password. The server starts read-only and is intended for local development.
+
 ## ER Designer
 
 Run `npm run migrate:neo4j` and sign in again. Migration V021 grants admin

@@ -1,12 +1,18 @@
 import type { ApiSpec } from './apiGenerator'
 
-export function clientSource({ routes, repository, table }: ApiSpec) {
-  const name = repository.typeName
+export function clientConfig({ routes, table }: ApiSpec) {
   const route = (method: string) => routes.find(r => r.method === method)
   const list = route('findAll')!
   const item = route('findById')
   const grants = Object.fromEntries(['findAll', 'create', 'update', 'delete'].map(method => [method, route(method)?.permission ?? null]))
   const names = table.columns.map(c => c.name)
+  return { names, grants, list, item }
+}
+
+export function clientSource(spec: ApiSpec) {
+  const { repository, table } = spec
+  const name = repository.typeName
+  const { names, grants, list, item } = clientConfig(spec)
   return `import type { ${name}Row, Create${name}, Update${name} } from './${name}.types.js'
 
 export type Row = ${name}Row
