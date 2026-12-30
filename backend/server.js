@@ -3,6 +3,7 @@ require('dotenv').config({ quiet: true })
 const crypto = require('node:crypto')
 const express = require('express')
 const registerDomainDesigner = require('./domainDesigner')
+const registerERDesigner = require('./erDesigner')
 const neo4j = require('neo4j-driver')
 const { Pool } = require('pg')
 const {
@@ -574,6 +575,10 @@ app.post('/api/logout', async (request, response) => {
 })
 
 registerDomainDesigner(app, {
+  requireAuthentication, requirePermission, runNeo4jQuery, runNeo4jTransaction, auditLog,
+})
+
+registerERDesigner(app, {
   requireAuthentication, requirePermission, runNeo4jQuery, runNeo4jTransaction, auditLog,
 })
 

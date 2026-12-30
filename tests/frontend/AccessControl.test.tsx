@@ -55,6 +55,12 @@ describe('Access Control', () => {
     return userEvent.setup()
   }
 
+  it('requires a separate read grant for ER Designer', () => {
+    const page = pages.find(item => item.path === '/page9')!
+    expect(canAccess(page, ['designer:read', 'erd:update'])).toBe(false)
+    expect(canAccess(page, ['erd:read'])).toBe(true)
+  })
+
   it('makes the designer a separately assignable workspace', () => {
     const page = pages.find(item => item.path === '/page8')!
     expect(canAccess(page, adminPermissions)).toBe(false)

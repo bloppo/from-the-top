@@ -3,6 +3,34 @@
 Authenticated React/Vite frontend with an Express API, Neo4j persistence, and
 role-based authorization.
 
+## ER Designer
+
+Run `npm run migrate:neo4j` and sign in again. Migration V021 grants admin
+access to /page9 and adds a shared Customer ordering example. Assign
+`erd:read` for viewing and add `erd:create`, `erd:update` or `erd:delete`
+for the corresponding actions. Models are shared across authorized users.
+
+Create a model, add tables and columns, then drag from a primary or unique
+key to a matching target column. One-to-one implies a unique foreign key.
+Many-to-many represents a conceptual link between keys. It creates no join
+table. Click a column or relationship to edit it. Remove links before
+deleting connected columns or tables. Drag table headers or use Auto layout.
+Changes save to versioned Neo4j ERModel documents (90 KB per diagram).
+Reload after a concurrent edit.
+
+Use **Validate** to inspect a model and click a table name to focus it.
+**Generate SQL** checks the model before opening a PostgreSQL preview.
+Errors block export. Warnings flag missing primary keys, possible unlinked
+`_id` fields and junction tables. Copy or download the script for review.
+The designer never runs SQL. Many-to-many links generate junction tables
+only in the export. Foreign keys are added after base tables to allow cycles.
+
+Supported types include TEXT, VARCHAR(n), UUID, BOOLEAN, SMALLINT, INTEGER,
+BIGINT, NUMERIC/DECIMAL(p,s), DATE, TIMESTAMP and TIMESTAMPTZ. Enter text
+defaults without surrounding quotes. Use ISO dates, true/false, numeric
+literals, CURRENT_DATE, CURRENT_TIMESTAMP, now() or gen_random_uuid() as
+appropriate. Other expressions are unsupported.
+
 ## Architecture
 
 - **Frontend:** React 19, TypeScript, Vite, React Router, Tailwind CSS, and

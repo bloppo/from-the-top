@@ -129,6 +129,13 @@ it('guards Solitaire and places it immediately after Checkers', () => {
     .toBe(screen.getByRole('link', { name: 'Solitaire' }))
 })
 
+it('places ER Designer after Domain Designer for authorized readers', () => {
+  mockUseAuth.mockReturnValue({ authenticated: true, loading: false, permissions: ['designer:read', 'erd:read'], logout: mockLogout })
+  render(route('/page9'))
+  expect(screen.getByRole('link', { name: 'Domain Designer' }).nextElementSibling)
+    .toBe(screen.getByRole('link', { name: 'ER Designer' }))
+})
+
 it('guards Domain Designer and lists it immediately after Solitaire', () => {
   const session = { authenticated: true, loading: false, role: 'editor', logout: mockLogout }
   mockUseAuth.mockReturnValue({ ...session, permissions: ['designer:create'] })

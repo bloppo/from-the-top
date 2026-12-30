@@ -1,0 +1,131 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { useAuth } from './auth'
+import { PageHeading } from './PageShell'
+import { request } from './er-designer/api'
+import { button, input, type Actions, type Editor, type Model } from './er-designer/types'
+import ModelDialog from './er-designer/ModelDialog'
+import { editDiagram } from './er-designer/TableDialog'
+import ColumnDialog from './er-designer/ColumnDialog'
+import RelationshipDialog from './er-designer/RelationshipDialog'
+import ERToolbar from './er-designer/ERToolbar'
+import ValidationPanel from './er-designer/ValidationPanel'
+import SQLPreview from './er-designer/SQLPreview'
+import { generateSQL } from './er-designer/sqlGenerator'
+
+const ERCanvas = lazy(() => import('./er-designer/ERCanvas'))
+
+export default function Page9() {
+  const { permissions } = useAuth()
+  const [models, setModels] = useState<Model[]>([])
+  const [selected, select] = useState('')
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [attempt, retry] = useState(0)
+  const model = models.find(m => m.id === selected) ?? models[0]
+  const [report, setReport] = useState<{ model: Model, preview: boolean } | null>(null)
+  const [focus, setFocus] = useState<{ model: Model, id: string } | null>(null)
+  const result = model && report?.model === model ? generateSQL(model) : null
+
+  useEffect(() => {
+    const controller = new AbortController()
+    request<Model[]>('GET', '', undefined, controller.signal).then(rows => {
+      if (!controller.signal.aborted) setModels(rows)
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('Unable to load ER models.')
+    }).finally(() => { if (!controller.signal.aborted) setBusy(false) })
+    return () => controller.abort()
+  }, [attempt])
+
+  async function persist(method: 'POST' | 'PUT' | 'DELETE', data: Partial<Model>) {
+    if (busy) return
+    if (method === 'PUT' && JSON.stringify(data) === JSON.stringify(model)) {
+      setEditor(null)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const result = await request<Model | null>(method, method === 'POST' ? '' : model.id, data)
+      if (!result) {
+        setModels(models.filter(m => m.id !== model.id))
+        select('')
+      } else {
+        setModels(method === 'POST' ? [...models, result] : models.map(m => m.id === result.id ? result : m))
+        select(result.id)
+      }
+      setEditor(null)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to save diagram.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const actions: Actions = {
+    create: permissions.includes('erd:create'),
+    update: permissions.includes('erd:update'),
+    remove: permissions.includes('erd:delete'),
+    edit: value => { setError(''); setEditor(value) },
+    save: value => void persist('PUT', value),
+  }
+  const labels = new Map(model?.tables.flatMap(t => t.columns.map(c => [c.id, t.name + '.' + c.name] as const)))
+  const title = editor?.kind === 'model' ? (editor.rename ? 'Rename model' : 'New model')
+    : editor?.kind === 'column' ? (editor.column ? 'Edit column' : 'Add column')
+    : editor?.kind === 'link' ? (editor.link.id ? 'Edit relationship' : 'New relationship')
+    : editor?.table ? 'Rename table' : 'New table'
+
+  return <div className="flex flex-col gap-4">
+    <PageHeading title="ER Designer" description="Model tables, keys and relationships. Changes save automatically.">
+      {actions.create && <button className={button} disabled={busy} onClick={() => actions.edit({ kind: 'model' })}>New model</button>}
+    </PageHeading>
+    {error && !editor && <div role="alert" className="text-red-700">{error} <button className={button} onClick={() => {
+      setBusy(true); setError(''); retry(attempt + 1)
+    }}>Reload</button></div>}
+    <section inert={busy} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
+        <select id="er-model" aria-label="Model" value={model?.id ?? ''} className={input + ' max-w-60'} onChange={e => { select(e.target.value); setError('') }}>
+          {models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+        {model && <ERToolbar model={model} actions={actions} inspect={preview => {
+          setFocus(null)
+          setReport(!preview && result ? null : { model, preview })
+        }} deleteModel={() => {
+          if (window.confirm('Delete ' + model.name + ' and all its tables and relationships?')) void persist('DELETE', { revision: model.revision })
+        }}/>}
+        {busy && <span role="status">{model ? 'Saving…' : 'Loading…'}</span>}
+      </div>
+      {result && <ValidationPanel issues={result.issues} focus={id => setFocus({ model, id })}/>}
+      {result?.sql && report?.preview && <SQLPreview name={model.name} sql={result.sql}
+        close={() => setReport({ model, preview: false })}/>}
+      {model?.tables.length ? <>
+        <div className="h-[max(400px,calc(100dvh-20rem))] bg-slate-50">
+          <Suspense fallback="Loading diagram…">
+            <ERCanvas key={model.id + ':' + model.tables.length} model={model} actions={actions}
+              focus={focus?.model === model ? focus : null}/>
+          </Suspense>
+        </div>
+        <div className="border-t border-slate-200 p-3 text-sm text-slate-600">
+          <p>PK Primary key · FK Foreign key · UQ Unique{actions.create && ' · Drag from a key on the right to a column on the left.'}</p>
+          {model.relationships.map(link => <div className="mt-2 flex gap-3" key={link.id}>
+            <button className="break-all enabled:text-blue-800 enabled:hover:underline" disabled={!actions.update}
+              onClick={() => actions.edit({ kind: 'link', link })}>{labels.get(link.source)} → {labels.get(link.target)} ({link.cardinality})</button>
+            {actions.remove && <button className="text-red-700" onClick={() => {
+              if (window.confirm('Remove this relationship?')) actions.save({ ...model, relationships: model.relationships.filter(l => l !== link) })
+            }}>Remove</button>}
+          </div>)}
+        </div>
+      </> : !busy && <p className="p-16 text-center text-slate-500">{model ? 'No tables yet.' : 'No models available.'}</p>}
+    </section>
+    {editor && <ModelDialog title={title} error={error} busy={busy} close={() => { setError(''); setEditor(null) }}
+      name={editor.kind === 'link' ? undefined : editor.kind === 'model' ? (editor.rename ? model.name : '')
+        : editor.kind === 'column' ? editor.column?.name ?? '' : editor.table?.name ?? ''}
+      submit={data => {
+        if (editor.kind === 'model' && !editor.rename) void persist('POST', { name: (data.get('name') as string).trim() })
+        else actions.save(editDiagram(model, editor, data))
+      }}>
+      {editor.kind === 'column' && <ColumnDialog column={editor.column}/>}
+      {editor.kind === 'link' && <RelationshipDialog model={model} link={editor.link}/>}
+    </ModelDialog>}
+  </div>
+}

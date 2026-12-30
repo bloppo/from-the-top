@@ -127,7 +127,7 @@ describe('backend API', () => {
   it('seeds exactly the standard admin catalog in V010', async () => {
     const migration = (await readMigrations()).find(({ version }) => version === 10)
     const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
-    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('designer:') && !name.startsWith('sessions:') && !['page4:read', 'page5:read', 'page6:read', 'page7:read'].includes(name)).sort())
+    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('designer:') && !name.startsWith('erd:') && !name.startsWith('sessions:') && !['page4:read', 'page5:read', 'page6:read', 'page7:read'].includes(name)).sort())
     expect(names).toHaveLength(12)
   })
 

@@ -1,4 +1,4 @@
-import { Box, Club, Crown, FileText, Home, Network, PanelsTopLeft, ShieldCheck, Spade } from 'lucide-react'
+import { Box, Club, Crown, Database, FileText, Home, Network, PanelsTopLeft, ShieldCheck, Spade } from 'lucide-react'
 import { matchPath } from 'react-router'
 
 export const pages = [
@@ -10,6 +10,7 @@ export const pages = [
   { path: '/page6', label: 'Checkers', icon: Crown, anyOf: ['page6:read'] },
   { path: '/page7', label: 'Solitaire', icon: Club, anyOf: ['page7:read'] },
   { path: '/page8', label: 'Domain Designer', icon: Network, anyOf: ['designer:read'] },
+  { path: '/page9', label: 'ER Designer', icon: Database, anyOf: ['erd:read'] },
   {
     path: '/access-control',
     label: 'Access Control',
@@ -99,6 +100,16 @@ export const permissionGroups: PermissionGroup[] = [
       ['designer:create', 'Create models'],
       ['designer:update', 'Edit models'],
       ['designer:delete', 'Delete models'],
+    ],
+  },
+  {
+    title: 'ER Designer',
+    requiredForAdmin: false,
+    options: [
+      ['erd:read', 'View ER diagrams'],
+      ['erd:create', 'Create ER models and elements'],
+      ['erd:update', 'Edit ER models and layouts'],
+      ['erd:delete', 'Delete ER models and elements'],
     ],
   },
 ]

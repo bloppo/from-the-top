@@ -1,0 +1,25 @@
+export type Column = {
+  id: string
+  name: string
+  dataType: string
+  primary: boolean
+  unique: boolean
+  nullable: boolean
+  defaultValue: string
+}
+export type Table = { id: string, name: string, columns: Column[], x: number, y: number }
+export type Link = { id: string, source: string, target: string, cardinality: '1:1' | '1:N' | 'M:N' }
+export type Model = { id: string, name: string, revision: number, tables: Table[], relationships: Link[] }
+export type Editor =
+  | { kind: 'model' | 'table', table?: Table, rename?: boolean }
+  | { kind: 'column', table: Table, column?: Column }
+  | { kind: 'link', link: Link }
+export type Actions = {
+  create: boolean
+  update: boolean
+  remove: boolean
+  edit: (editor: Editor) => void
+  save: (model: Model) => void
+}
+export const button = 'rounded-md border border-blue-200 bg-white px-3 py-1.5 text-sm font-medium text-blue-900 hover:bg-blue-50 disabled:opacity-50'
+export const input = 'block w-full rounded-md border border-slate-300 bg-white p-2 text-sm text-slate-900'

@@ -6,7 +6,8 @@ const requiredAdminPermissions = [
   'sessions:read', 'sessions:revoke',
 ]
 const designerPermissions = ['designer:read', 'designer:create', 'designer:update', 'designer:delete']
-const standardPermissions = [...pagePermissions, ...requiredAdminPermissions, ...designerPermissions]
+const erPermissions = ['erd:read', 'erd:create', 'erd:update', 'erd:delete']
+const standardPermissions = [...pagePermissions, ...requiredAdminPermissions, ...designerPermissions, ...erPermissions]
 const managerPermissions = [
   ...pagePermissions, 'users:read', 'users:create', 'users:update',
   'users:disable', 'users:reset-password',

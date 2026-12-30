@@ -31,9 +31,9 @@ it('matches the server catalog and required admin grants', () => {
 it('keeps mandatory administrator permissions selected during bulk changes', async () => {
   const user = userEvent.setup()
   render(<Selector role="admin" original={requiredAdminPermissions} />)
-  expect(screen.getAllByRole('checkbox')).toHaveLength(22)
+  expect(screen.getAllByRole('checkbox')).toHaveLength(standardPermissions.length)
   await user.click(screen.getByRole('button', { name: 'Select all' }))
-  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(22)
+  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(standardPermissions.length)
   await user.click(screen.getByRole('button', { name: 'Clear all' }))
   const checked = screen.getAllByRole('checkbox', { checked: true })
   expect(checked).toHaveLength(11)
