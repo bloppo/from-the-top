@@ -1,7 +1,7 @@
 import type { GeneratedFile } from './codeGenerationTypes'
 import type { Column, Model } from './types'
 
-function typeName(name: string, used: Set<string>) {
+export function typeName(name: string, used: Set<string>) {
   const words = name.normalize('NFKD').replace(/\p{M}/gu, '').match(/[a-zA-Z0-9]+/g) ?? []
   const stem = words.map(word => word[0].toUpperCase() + word.slice(1)).join('') || 'Table'
   const base = /^(?:\d|(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$)/i.test(stem) ? 'Table' + stem : stem
@@ -72,6 +72,6 @@ export function generateTypeScript(model: Model): GeneratedFile[] {
         ? 'export interface ' + title + ' {\n' + lines.join('\n') + '\n}'
         : 'export type ' + title + ' = Record<string, never>'))
     }
-    return { tableId: table.id, tableName: table.name, filename: name + '.types.ts', warnings, content: blocks.join('\n\n') + '\n' }
+    return { tableId: table.id, tableName: table.name, typeName: name, filename: name + '.types.ts', warnings, content: blocks.join('\n\n') + '\n' }
   })
 }

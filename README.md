@@ -41,6 +41,44 @@ use a recursive JSON type. Unsupported types use `unknown` with a warning.
 Review defaults omitted during live import before using create types.
 These declarations perform no runtime validation or value conversion.
 
+### Generate PostgreSQL repositories
+
+In **ER Designer → Code**, select **Repositories**. Download a table's
+`.repository.ts` and its matching `.types.ts` from **TypeScript Types**.
+Place both in the same directory and compile them together. The generated
+type-only import uses a .js extension for Node-compatible TypeScript builds.
+Generation runs in the browser and executes no database queries.
+
+Pass an existing node-postgres pool or client to a repository. For a
+transaction, import one generated `withTransaction` helper and pass the
+callback's client to all participating repositories. For example, with
+the Customer ordering model and an existing pool and customer ID:
+
+```ts
+import { CustomersRepository, withTransaction } from './Customers.repository.js'
+import { OrdersRepository } from './Orders.repository.js'
+
+const orders = await withTransaction(pool, async client => {
+  const customers = new CustomersRepository(client)
+  if (!await customers.exists(customerId)) return []
+  return new OrdersRepository(client).findByCustomerId(customerId, 50, 0)
+})
+```
+
+- `findAll(limit, offset)` and foreign-key lookups default to 50 rows,
+  accept limits of 1–1,000 and use primary-key order when available.
+- `create` returns the inserted row. Omitted or undefined fields use
+  PostgreSQL defaults. Explicit null values remain null.
+- `findById` and `update` return a row or null. `exists` and `delete`
+  return booleans. Pass a scalar for a single key and an object containing
+  every primary key field for a composite key. Key fields cannot be updated.
+- Tables without primary keys omit key-based operations. Key-only tables
+  omit updates. Model a junction table for many-to-many lookups.
+- The generated code binds values and restricts write fields to modeled
+  columns. Review unknown types and verify deployed keys, search path,
+  date formatting and access controls before integrating. Use trusted
+  schema names and enforce authorization and input validation in the caller.
+
 ### Data dictionary and documentation
 
 Use **Dictionary** to search names, data types, descriptions, business

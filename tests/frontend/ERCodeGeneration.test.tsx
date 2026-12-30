@@ -28,6 +28,18 @@ it('switches between tables, copies the displayed file and refreshes the preview
   expect(screen.getByText('Customers.types.ts')).toBeVisible()
 })
 
+it('keeps the selected table when switching to its repository and back', async () => {
+  const user = userEvent.setup()
+  render(<CodeGeneration model={model}/>)
+  await user.click(screen.getByRole('button', { name: 'Customers' }))
+  await user.click(screen.getByText('Repositories'))
+  expect(screen.getByText('Customers.repository.ts')).toBeVisible()
+  expect((screen.getByLabelText('Repository preview') as HTMLTextAreaElement).value).toContain('class CustomersRepository')
+  expect(screen.getByText(/Updates are omitted/)).toBeVisible()
+  await user.click(screen.getByText('TypeScript Types'))
+  expect(screen.getByText('Customers.types.ts')).toBeVisible()
+})
+
 it('explains how to get started when the model has no tables', () => {
   render(<CodeGeneration model={{ ...model, tables: [] }}/>)
   expect(screen.getByText('Add a table to generate TypeScript.')).toBeVisible()

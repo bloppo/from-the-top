@@ -1,16 +1,26 @@
 import { useMemo, useState } from 'react'
 import { generateTypeScript } from './typescriptGenerator'
+import { generateRepositories } from './repositoryGenerator'
+import type { GenerationMode } from './codeGenerationTypes'
 import CodePreview from './CodePreview'
 import type { Model } from './types'
 
 export default function CodeGeneration({ model }: { model: Model }) {
-  const files = useMemo(() => generateTypeScript(model), [model])
+  const [mode, setMode] = useState<GenerationMode>('TypeScript Types')
+  const files = useMemo(() => mode === 'Repositories' ? generateRepositories(model) : generateTypeScript(model), [model, mode])
   const [selected, select] = useState('')
   const file = files.find(f => f.tableId === selected) ?? files[0]
   return <section className="space-y-4 p-4">
     <header>
       <h2 className="text-lg font-semibold">TypeScript · {model.name} v{model.revision}</h2>
-      <p className="text-sm text-slate-600">Each table exports row, create and update types. Dates, decimals and large integers use strings for JSON transport.</p>
+      <div className="my-2 inline-flex rounded-lg bg-blue-50 p-1">
+        {(['TypeScript Types', 'Repositories'] as const).map(label =>
+          <button key={label} aria-pressed={mode === label} onClick={() => setMode(label)}
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-blue-900 aria-pressed:bg-blue-800 aria-pressed:text-white">{label}</button>)}
+      </div>
+      <p className="text-sm text-slate-600">{mode === 'Repositories'
+        ? 'PostgreSQL repositories use a pg pool or client. Save each repository beside its matching types file. Preview only.'
+        : 'Each table exports row, create and update types. Dates, decimals and large integers use strings for JSON transport.'}</p>
     </header>
     {file ? <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <div className="max-h-60 overflow-y-auto lg:max-h-[60vh]">
@@ -23,7 +33,7 @@ export default function CodeGeneration({ model }: { model: Model }) {
           </button>)}
         </div>
       </div>
-      <CodePreview key={file.tableId + ':' + model.revision} file={file}/>
+      <CodePreview key={file.filename + ':' + model.revision} file={file} mode={mode}/>
     </div> : <p className="rounded-lg bg-slate-50 p-8 text-center text-slate-600">Add a table to generate TypeScript.</p>}
   </section>
 }
