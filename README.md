@@ -361,6 +361,26 @@ using protected operations. Command forms report HTTP 501 until handlers
 are implemented. These screens manage model data and do not generate
 gameplay or domain-specific workflows.
 
+### Live Preview
+
+Choose a project and open **Live Preview** to try its management screens
+without installing the exported app. The preview uses the generated React
+templates, their plain CSS layout and a separate in-memory data service.
+Vite compiles the templates. Project content is supplied as data at runtime.
+
+The dashboard lists aggregate roots and commands. Each collection starts
+with up to three sample records, depending on its field constraints. Try
+search, creation, edits and deletion. Command submissions simulate success
+and do not run business logic. No preview changes are sent to the API,
+saved in Neo4j or included in exports.
+
+Desktop uses the available width. Tablet uses 768 pixels and Mobile uses
+390 pixels. Switching sizes or entering full screen keeps the current
+records. **Reset sample data** returns to the dashboard. Leaving the view
+or switching projects also discards temporary changes. Reopen the preview
+after editing the model to see the updated screens. Validation errors must
+be resolved first.
+
 ## API endpoints
 
 | Method and path | Access | Purpose |

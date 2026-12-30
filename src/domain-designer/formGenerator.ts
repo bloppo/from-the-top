@@ -1,4 +1,4 @@
-import type { GeneratedFile } from './types'
+import type { GeneratedFile } from './types.ts'
 
 export function formFile(): GeneratedFile {
   return { path: 'frontend/src/forms/RecordForm.tsx', content: /* language=TEXT */ `import { useState } from 'react'

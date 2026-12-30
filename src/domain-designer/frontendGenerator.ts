@@ -62,12 +62,18 @@ table { width:100% }
 @media(min-width:768px){ .shell { display:flex } }
 `
 
-function model(project: string, resources: Resource[]) {
-  const definitions = resources.map(({ kind, route, name, fields }) => ({
+export const previewStyles = fallback + styles
+
+export function frontendResources(resources: Resource[]) {
+  return resources.map(({ kind, route, name, fields }) => ({
     kind, route, name, fields,
     title: kind === 'root' ? route.split('/').pop()!.split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')
       : name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
   }))
+}
+
+function model(project: string, resources: Resource[]) {
+  const definitions = frontendResources(resources)
   return /* language=TEXT */ `export type Field = {
   name: string; type: string; required: boolean; identifier: boolean; unique: boolean
   fallback?: string; values?: string[]; target?: string

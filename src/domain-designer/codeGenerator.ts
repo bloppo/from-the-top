@@ -1,5 +1,5 @@
 import { generateFrontend } from './frontendGenerator'
-import { backendConfig, generateBackend, resolveOptions } from './backendGenerator'
+import { backendConfig, generateBackend, resolveOptions, resourcesFor } from './backendGenerator'
 import { generateOperation } from './behaviorGenerator'
 import { generateHandler } from './handlerGenerator'
 import { lineage } from './types'
@@ -25,6 +25,32 @@ const domainOnly: GenerationOptions = {
   behaviors: true, api: false, repositories: false, migrations: false, configuration: false, tests: false,
 }
 
+const structural = (m: Model) => m.kind === 'entity' || m.kind === 'valueObject'
+
+function projectClasses(project: Model, models: Model[], behaviors: boolean) {
+  const selected = models.filter(m => Object.hasOwn(folders, m.kind) &&
+    lineage(models, m).some(p => p.id === project.id))
+  const classes = new Map<string, ClassSpec>()
+  const used = new Set<string>()
+  // Allocate Phase 7A names first so new operations cannot rename existing classes.
+  selected.sort((a, b) => Number(structural(b)) - Number(structural(a)) ||
+    a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  for (const model of selected) {
+    if (!behaviors && !structural(model)) continue
+    const folder = model.rootFor ? 'aggregates' : folders[model.kind as keyof typeof folders]
+    const fields = models.filter(m => (m.kind === 'attribute' || m.kind === 'parameter') && m.parentId === model.id)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    classes.set(model.id, { model, folder, name: identifier(model.name, used), fields })
+  }
+  return classes
+}
+
+export function previewProject(project: Model, models: Model[]) {
+  const report = validateProject(project, models)
+  const resources = report.counts.Error ? [] : resourcesFor(identifier(project.name, new Set()), projectClasses(project, models, true))
+  return { report, resources }
+}
+
 export function generateProject(project: Model, models: Model[], selection = domainOnly) {
   const options = resolveOptions(selection)
   const report = validateProject(project, models)
@@ -32,22 +58,9 @@ export function generateProject(project: Model, models: Model[], selection = dom
   const name = identifier(project.name, new Set())
   if (report.counts.Error) return { report, name, files }
 
-  const selected = models.filter(m => Object.hasOwn(folders, m.kind) &&
-    lineage(models, m).some(p => p.id === project.id))
-  const classes = new Map<string, ClassSpec>()
-  const used = new Set<string>()
-  // Allocate Phase 7A names first so new operations cannot rename existing classes.
-  const structural = (m: Model) => m.kind === 'entity' || m.kind === 'valueObject'
-  selected.sort((a, b) => Number(structural(b)) - Number(structural(a)) ||
-    a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-  for (const model of selected) {
-    if (!options.behaviors && !structural(model)) continue
-    const folder = model.rootFor ? 'aggregates' : folders[model.kind as keyof typeof folders]
-    const fields = models.filter(m => (m.kind === 'attribute' || m.kind === 'parameter') && m.parentId === model.id)
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-    classes.set(model.id, { model, folder, name: identifier(model.name, used), fields })
-  }
+  const classes = projectClasses(project, models, options.behaviors)
   if (!classes.size) return { report, name, files }
+  const used = new Set([...classes.values()].map(spec => spec.name.toLowerCase()))
   for (const spec of classes.values()) {
     const dependencies = (spec.model.links ?? []).map(id => classes.get(id)!)
       .sort((a, b) => a.name.localeCompare(b.name))

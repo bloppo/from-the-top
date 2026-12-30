@@ -107,3 +107,8 @@ export type Resource = {
   kind: 'root' | 'command' | 'type'
   fields: BackendField[]
 }
+
+export type PreviewResource = Omit<Resource, 'label'> & { title: string }
+export type PreviewPayload = Record<string, unknown>
+export type PreviewRecord = { id: string; data: PreviewPayload }
+export type PreviewMode = 'Desktop' | 'Tablet' | 'Mobile'

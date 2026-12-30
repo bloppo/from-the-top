@@ -1,4 +1,4 @@
-import type { GeneratedFile } from './types'
+import type { GeneratedFile } from './types.ts'
 
 const app = /* language=TEXT */ `import { useState } from 'react'
 import { project, resources, label, type Resource } from './model'
