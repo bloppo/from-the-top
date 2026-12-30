@@ -1,3 +1,4 @@
+import { fullProject } from '../../src/domain-designer/backendGenerator'
 import { generateProject } from '../../src/domain-designer/codeGenerator'
 import type { Kind, Model } from '../../src/domain-designer/types'
 
@@ -61,4 +62,14 @@ it('preserves entity names, generates frozen event payloads and includes applica
   expect(file('domain/events/Root2.ts')).toContain('Object.freeze(this)')
   expect(file('application/event-handlers/Root2Handler.ts')).toContain('event: Root2')
   expect(JSON.parse(file('tsconfig.json')).include).toContain('application/**/*.ts')
+})
+
+it('respects the behavior option and blocks all backend files on validation errors', () => {
+  const models = [...base, field('matchId', { identifier: true, dataType: 'UUID' }), make('command', 'StartMatch', 'Match')]
+
+  const result = generateProject(project, models, { ...fullProject, behaviors: false })
+  expect(result.files.find(f => f.path === 'app.ts')?.content).not.toContain('/api/commands/')
+  expect(result.files.map(f => f.path)).toContain('infrastructure/repositories/RootRepository.ts')
+  expect(result.files.some(f => f.path.includes('StartMatch'))).toBe(false)
+  expect(generateProject(project, [...models, field('missing', {})], fullProject).files).toEqual([])
 })

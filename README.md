@@ -287,7 +287,7 @@ object, command, behavior, rule or domain event to produce files.
 
 The ZIP contains a README, a strict TypeScript configuration and a domain
 folder with aggregate roots, other entities, value objects and behavioral
-definitions. Each root appears once. Extract the ZIP and run
+definitions. Each root appears once. For domain-only downloads, extract the ZIP and run
 `tsc -p tsconfig.json` with TypeScript
 5 or later. Constructors accept a single object of named properties when
 attributes exist. Names are normalized for TypeScript and file paths.
@@ -311,6 +311,32 @@ entities, rule interfaces and an event callback when applicable. The model
 does not define execution order, data mappings or rule predicates. Search
 for `TODO` in the generated files to implement these decisions. Calling an
 unfinished handler, behavior or rule raises an error.
+
+#### Optional standalone backend
+
+The full backend is selected by default. Clear **Backend configuration**
+for a domain-only download. **Commands and behaviors** controls operation
+classes and command routes. **Backend tests** enables Express, repositories,
+migrations and configuration. Clearing a prerequisite removes dependent files.
+
+Extract into a fresh directory and use Node.js 22.9 or later. Run
+`npm install`, then `npm test` for a TypeScript build and Supertest checks
+with mocked database calls. Use `npm run build` when tests are excluded.
+No generated code runs on the Designer server.
+
+Integrate authentication and permission checks in the exported
+`api/middleware/authorize.ts`. Access is denied by default. See the generated
+README for routes and permission names. Each aggregate root gets CRUD routes.
+Send the modeled fields as JSON. Responses include a server-assigned UUID
+and a data snapshot. Lists return at most 100 records. PUT preserves modeled
+identifiers. Unique constraints cover root fields only. Valid authorized
+commands return HTTP 501 until connected to their handlers.
+
+For a new deployment configure a dedicated Neo4j database in the extracted
+project's local `.env`. Review the generated Cypher, run `npm run migrate`
+explicitly, then `npm start` for the loopback server. Keep applied migration
+files unchanged. A new export produces a fresh baseline and does not compute
+incremental schema changes.
 
 ## API endpoints
 

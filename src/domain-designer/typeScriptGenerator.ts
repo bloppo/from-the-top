@@ -42,20 +42,23 @@ function defaultExpression(field: Model) {
   }
 }
 
+export function namedFields(fields: Model[]) {
+  const used = new Set<string>()
+  return fields.map(field => ({ field, name: identifier(field.name, used, true) }))
+}
+
 export function classBody(spec: ClassSpec, classes: Map<string, ClassSpec>, imports: Set<string>) {
   const immutable = spec.model.kind !== 'entity'
   const properties: string[] = []
   if (spec.model.kind === 'event') properties.push('  readonly $event = ' + JSON.stringify(spec.name))
   const inputs: string[] = []
   const assignments: string[] = []
-  const used = new Set<string>()
-  for (const field of spec.fields) {
+  for (const { field, name } of namedFields(spec.fields)) {
     if (field.dataType === 'Custom' && field.typeId !== spec.model.id) {
       const target = classes.get(field.typeId!)!
       const prefix = spec.folder === target.folder ? './' : '../' + target.folder + '/'
       imports.add("import type { " + target.name + " } from '" + prefix + target.name + ".js'")
     }
-    const name = identifier(field.name, used, true)
     const type = typeName(field, classes)
     const optional = !field.required && !field.identifier
     const missing = optional && !field.defaultValue

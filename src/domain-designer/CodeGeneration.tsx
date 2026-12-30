@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
 import type { Model } from './types'
+import { fullProject } from './backendGenerator'
+import GenerationOptions from './GenerationOptions'
 import { generateProject } from './codeGenerator'
 import { archive, download } from './codeExport'
 import GeneratedFileTree from './GeneratedFileTree'
@@ -9,10 +11,11 @@ import CodePreview from './CodePreview'
 type Props = { project: Model; models: Model[]; review: () => void }
 
 export default function CodeGeneration({ project, models, review }: Props) {
-  const { report, name, files } = useMemo(() => generateProject(project, models), [project, models])
+  const [options, setOptions] = useState(fullProject)
+  const { report, name, files } = useMemo(() => generateProject(project, models, options), [project, models, options])
   const [path, select] = useState('')
   const [error, setError] = useState('')
-  const current = files.find(f => f.path === path) ?? files[0]
+  const current = files.find(f => f.path === path) ?? files.find(f => f.path.startsWith('domain/')) ?? files[0]
   const { counts } = report
   function saveZip() {
     try {
@@ -26,12 +29,14 @@ export default function CodeGeneration({ project, models, review }: Props) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-xl font-semibold wrap-anywhere">{project.name} · TypeScript</h2>
-        <p className="text-sm text-slate-600">Domain classes, commands, behaviors, rules, events and handlers</p>
+        <p className="text-sm text-slate-600">Domain model and optional Express and Neo4j backend</p>
       </div>
       <button className="action-primary gap-2 disabled:opacity-50" disabled={!current} onClick={saveZip}>
         <Download size={16} />Download ZIP
       </button>
     </div>
+    <GenerationOptions options={options} change={next => { setOptions(next); select(''); setError('') }} />
+    {options.api && current && <p className="text-sm text-slate-600">Generated routes deny access until you configure authorization. Command endpoints return 501 until implemented.</p>}
     <div className={'flex flex-wrap items-center gap-3 rounded-lg p-3 text-sm ' +
       (counts.Error ? 'bg-red-50 text-red-900' : 'bg-blue-50 text-blue-900')}>
       <strong>{counts.Error ? 'Generation blocked' : 'Validation passed'}</strong>
@@ -43,7 +48,7 @@ export default function CodeGeneration({ project, models, review }: Props) {
     {error && <p role="alert">{error}</p>}
     {current ? <div className="grid overflow-hidden rounded-xl border border-slate-200 lg:grid-cols-[minmax(230px,27%)_minmax(0,1fr)]">
       <GeneratedFileTree files={files} current={current.path} select={select} />
-      <CodePreview key={current.path} file={current} />
+      <CodePreview key={current.path + JSON.stringify(options)} file={current} />
     </div> : <p className="py-8 text-center text-sm text-slate-600">
       {counts.Error ? 'Resolve validation errors before generating files.' : 'Add a domain class, command, behavior, rule or event to generate TypeScript.'}
     </p>}

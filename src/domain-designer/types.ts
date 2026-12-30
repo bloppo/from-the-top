@@ -76,3 +76,31 @@ export type GeneratedFile = { path: string; content: string }
 export type ClassSpec = { model: Model; name: string; folder: string; fields: Model[] }
 
 export type LinkedSpec = ClassSpec & { dependencies: ClassSpec[] }
+
+export type GenerationOptions = {
+  behaviors: boolean
+  api: boolean
+  repositories: boolean
+  migrations: boolean
+  configuration: boolean
+  tests: boolean
+}
+
+export type BackendField = {
+  name: string
+  type: string
+  required: boolean
+  identifier: boolean
+  unique: boolean
+  values?: string[]
+  target?: string
+  fallback?: string
+}
+
+export type Resource = {
+  name: string
+  label: string
+  route: string
+  kind: 'root' | 'command' | 'type'
+  fields: BackendField[]
+}
