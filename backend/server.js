@@ -579,6 +579,7 @@ registerDomainDesigner(app, {
 })
 
 registerERDesigner(app, {
+  postgresPool,
   requireAuthentication, requirePermission, runNeo4jQuery, runNeo4jTransaction, auditLog,
 })
 

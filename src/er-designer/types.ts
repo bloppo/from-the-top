@@ -14,6 +14,15 @@ export type Editor =
   | { kind: 'model' | 'table', table?: Table, rename?: boolean }
   | { kind: 'column', table: Table, column?: Column }
   | { kind: 'link', link: Link }
+export type CatalogEntry = { schema: string, name: string }
+export type SourceTable = {
+  name: string
+  schema?: string
+  columns: { name: string, dataType: string, nullable: boolean, hasDefault?: boolean, defaultValue?: string }[]
+  constraints: { kind: 'p' | 'u' | 'f' | 'c', columns: string[], target?: string, schema?: string, field?: string }[]
+}
+export type ImportResult = { model: Model, warnings: string[], errors: string[] }
+
 export type Actions = {
   create: boolean
   update: boolean

@@ -13,9 +13,12 @@ import SQLPreview from './er-designer/SQLPreview'
 import { generateSQL } from './er-designer/sqlGenerator'
 
 const ERCanvas = lazy(() => import('./er-designer/ERCanvas'))
+const ImportDialog = lazy(() => import('./er-designer/ImportDialog'))
 
 export default function Page9() {
   const { permissions } = useAuth()
+  const [importing, setImporting] = useState(false)
+  const canImport = permissions.includes('erd:create') && permissions.includes('erd:import')
   const [models, setModels] = useState<Model[]>([])
   const [selected, select] = useState('')
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -87,6 +90,7 @@ export default function Page9() {
         <select id="er-model" aria-label="Model" value={model?.id ?? ''} className={input + ' max-w-60'} onChange={e => { select(e.target.value); setError('') }}>
           {models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
+        {canImport && <button className={button} onClick={() => setImporting(true)}>Import SQL</button>}
         {model && <ERToolbar model={model} actions={actions} inspect={preview => {
           setFocus(null)
           setReport(!preview && result ? null : { model, preview })
@@ -117,6 +121,14 @@ export default function Page9() {
         </div>
       </> : !busy && <p className="p-16 text-center text-slate-500">{model ? 'No tables yet.' : 'No models available.'}</p>}
     </section>
+    {canImport && importing && <Suspense fallback="Loading import tools…">
+      <ImportDialog close={() => setImporting(false)} saved={value => {
+        setModels(current => [...current, value])
+        select(value.id)
+        setError('')
+        setImporting(false)
+      }}/>
+    </Suspense>}
     {editor && <ModelDialog title={title} error={error} busy={busy} close={() => { setError(''); setEditor(null) }}
       name={editor.kind === 'link' ? undefined : editor.kind === 'model' ? (editor.rename ? model.name : '')
         : editor.kind === 'column' ? editor.column?.name ?? '' : editor.table?.name ?? ''}

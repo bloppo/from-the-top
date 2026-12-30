@@ -18,11 +18,35 @@ deleting connected columns or tables. Drag table headers or use Auto layout.
 Changes save to versioned Neo4j ERModel documents (90 KB per diagram).
 Reload after a concurrent edit.
 
+### Import a schema
+
+Migration V022 grants admin `erd:import`. Sign in again after migration.
+Other roles need `erd:read`, `erd:create` and `erd:import` together.
+Choose **Import SQL**, name the model, select a source and review
+**Preview**. **Import model** creates a separate shared diagram.
+Review names and literal defaults for sensitive information before sharing.
+
+- Paste PostgreSQL DDL or select a .sql file up to 250 KB. The browser
+  parses CREATE TABLE, inline and table constraints, ALTER TABLE ADD COLUMN,
+  ADD CONSTRAINT and selected column alterations. The original script stays
+  local. Use schema-only SQL. Unsupported syntax can prevent parsing.
+  Other parsed statement types are skipped with warnings.
+- Choose **PostgreSQL** for the configured application database. Select a
+  schema and up to 200 tables. Catalog queries read metadata for accessible
+  tables only. Row data and default expressions are excluded.
+
+Schema qualifiers are removed. Composite foreign keys, external references,
+multi-column unique constraints, CHECK rules and referential actions are
+not modeled. Unsupported types such as JSONB may be preserved for editing
+but block SQL generation until changed to supported types.
+
+### Validate and export
+
 Use **Validate** to inspect a model and click a table name to focus it.
 **Generate SQL** checks the model before opening a PostgreSQL preview.
 Errors block export. Warnings flag missing primary keys, possible unlinked
 `_id` fields and junction tables. Copy or download the script for review.
-The designer never runs SQL. Many-to-many links generate junction tables
+The designer never executes imported or generated SQL. Many-to-many links generate junction tables
 only in the export. Foreign keys are added after base tables to allow cycles.
 
 Supported types include TEXT, VARCHAR(n), UUID, BOOLEAN, SMALLINT, INTEGER,

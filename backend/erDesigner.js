@@ -82,6 +82,7 @@ module.exports = function registerERDesigner(app, services) {
   const path = '/api/er-designer'
   const projection = 'm { .id, .name, .revision, .document } AS model'
   app.use(path, requireAuthentication, requirePermission('erd:read'))
+  require('./erImport')(app, path, services, (req, res) => write(req, res, true))
   app.get(path, async (_req, res) => {
     try {
       const records = await runNeo4jQuery('MATCH (m:ERModel) RETURN ' + projection + ' ORDER BY m.nameKey')
@@ -91,13 +92,17 @@ module.exports = function registerERDesigner(app, services) {
     }
   })
 
-  async function write(req, res) {
+  async function write(req, res, importing = false) {
     const create = req.method === 'POST'
     const remove = req.method === 'DELETE'
     const id = create ? randomUUID() : req.params.id
     try {
       const result = await runNeo4jTransaction(async tx => {
         let document = '{"tables":[],"relationships":[]}'
+        if (importing) {
+          check(create && req.body?.tables?.length, 'Select at least one table.')
+          document = validate(req.body).document
+        }
         if (!create) {
           const locked = await tx.run('MATCH (m:ERModel {id: $id}) SET m.lock = true REMOVE m.lock RETURN ' + projection, { id })
           check(locked.records.length, 'Model no longer exists.', 404)
@@ -134,7 +139,8 @@ module.exports = function registerERDesigner(app, services) {
         const saved = await tx.run(query, { id, name, nameKey: name.toLowerCase(), document })
         return unpack(saved.records[0])
       })
-      await auditLog(req, 'erd_' + (create ? 'created' : remove ? 'deleted' : 'updated'), { modelId: id })
+      const action = importing ? 'imported' : create ? 'created' : remove ? 'deleted' : 'updated'
+      await auditLog(req, 'erd_' + action, { modelId: id })
       if (remove) return res.status(204).end()
       res.status(create ? 201 : 200).json(result)
     } catch (error) {
@@ -143,7 +149,7 @@ module.exports = function registerERDesigner(app, services) {
       res.status(503).json({ error: 'Unable to save ER model.' })
     }
   }
-  app.post(path, requirePermission('erd:create'), write)
-  app.put(path + '/:id', write)
-  app.delete(path + '/:id', requirePermission('erd:delete'), write)
+  app.post(path, requirePermission('erd:create'), (req, res) => write(req, res))
+  app.put(path + '/:id', (req, res) => write(req, res))
+  app.delete(path + '/:id', requirePermission('erd:delete'), (req, res) => write(req, res))
 }
