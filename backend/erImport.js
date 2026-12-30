@@ -15,7 +15,7 @@ const metadata = `
       WHERE a.attrelid = t.oid AND a.attnum > 0 AND NOT a.attisdropped
       ORDER BY a.attnum) AS columns,
     ARRAY(SELECT json_build_object(
-      'kind', k.contype,
+      'kind', k.contype, 'name', k.conname,
       'columns', ARRAY(SELECT a.attname FROM unnest(k.conkey) WITH ORDINALITY x(num, pos)
         JOIN pg_catalog.pg_attribute a ON a.attrelid = t.oid AND a.attnum = x.num ORDER BY x.pos),
       'target', r.relname, 'schema', s.nspname, 'field', f.attname)

@@ -1,7 +1,7 @@
 import type { Model } from './types'
 import { validate } from './validation'
 
-const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"'
+export const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"'
 const create = (name: string, rows: string[]) =>
   'CREATE TABLE ' + quote(name) + ' (\n  ' + rows.join(',\n  ') + '\n);'
 

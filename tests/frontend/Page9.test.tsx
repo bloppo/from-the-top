@@ -12,6 +12,7 @@ it('shows models without write controls for readers', async () => {
   jest.mocked(request).mockResolvedValueOnce([model])
   render(<Page9/>)
   expect(await screen.findByText('Commerce')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Compare' })).toBeEnabled()
   expect(screen.queryByText('New model')).toBeNull()
   expect(screen.queryByText('+ Table')).toBeNull()
 })

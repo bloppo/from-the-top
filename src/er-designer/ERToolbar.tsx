@@ -1,11 +1,12 @@
 import { arrange } from './erLayout'
 import { button, type Actions, type Model } from './types'
 
-type Props = { model: Model, actions: Actions, deleteModel: () => void, inspect: (preview: boolean) => void }
+type Props = { model: Model, actions: Actions, deleteModel: () => void, inspect: (preview: boolean) => void, compare: () => void }
 
-export default function ERToolbar({ model, actions, deleteModel, inspect }: Props) {
+export default function ERToolbar({ model, actions, deleteModel, inspect, compare }: Props) {
   return <>
     <button className={button} onClick={() => inspect(false)}>Validate</button>
+    <button className={button} onClick={compare}>Compare</button>
     <button className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800" onClick={() => inspect(true)}>Generate SQL</button>
     {actions.update && <button className={button} onClick={() => actions.edit({ kind: 'model', rename: true })}>Rename</button>}
     {actions.create && <>

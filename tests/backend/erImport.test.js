@@ -61,6 +61,7 @@ it('limits reads to catalog queries with bound selection parameters', async () =
   await agent.get(path + '/catalog').expect(200)
   await agent.post(path + '/preview').send(selection).expect(200)
   expect(mockQuery).toHaveBeenLastCalledWith(expect.stringContaining('pg_catalog.pg_attribute'), ['public', ['Invoice']])
+  expect(mockQuery.mock.calls[1][0]).toContain('k.conname')
   expect(mockQuery.mock.calls[1][0]).not.toContain('Invoice')
   await agent.post(path + '/preview').send({ schema: 'public', tables: [] }).expect(400)
   expect(mockQuery).toHaveBeenCalledTimes(2)

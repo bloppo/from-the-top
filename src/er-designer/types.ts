@@ -19,9 +19,10 @@ export type SourceTable = {
   name: string
   schema?: string
   columns: { name: string, dataType: string, nullable: boolean, hasDefault?: boolean, defaultValue?: string }[]
-  constraints: { kind: 'p' | 'u' | 'f' | 'c', columns: string[], target?: string, schema?: string, field?: string }[]
+  constraints: { kind: 'p' | 'u' | 'f' | 'c', name?: string, columns: string[], target?: string, schema?: string, field?: string }[]
 }
-export type ImportResult = { model: Model, warnings: string[], errors: string[] }
+export type ImportResult = { model: Model, warnings: string[], errors: string[], source?: SourceTable[] }
+export type Baseline = ImportResult & { schema?: string }
 
 export type Actions = {
   create: boolean

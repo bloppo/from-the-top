@@ -18,11 +18,11 @@ export function parseSQL(sql: string): ImportResult {
   const errors: string[] = []
   function constraint(table: SourceTable, key: TableConstraint) {
     if (key.type === 'foreign key') {
-      table.constraints.push({ kind: 'f', columns: key.localColumns.map(c => c.name), target: key.foreignTable.name,
+      table.constraints.push({ kind: 'f', name: key.constraintName?.name, columns: key.localColumns.map(c => c.name), target: key.foreignTable.name,
         schema: key.foreignTable.schema, field: key.foreignColumns?.[0]?.name })
       if (key.onDelete || key.onUpdate) warnings.push(table.name + ' · Referential actions omitted.')
     } else if (key.type === 'check') warnings.push(table.name + ' · CHECK constraint omitted.')
-    else table.constraints.push({ kind: key.type === 'unique' ? 'u' : 'p', columns: key.columns.map(c => c.name) })
+    else table.constraints.push({ kind: key.type === 'unique' ? 'u' : 'p', name: key.constraintName?.name, columns: key.columns.map(c => c.name) })
   }
   function addColumn(table: SourceTable, def: CreateColumnDef) {
     const name = def.name.name
@@ -36,7 +36,7 @@ export function parseSQL(sql: string): ImportResult {
     table.columns.push(column)
     for (const key of def.constraints ?? []) {
       switch (key.type) {
-        case 'primary key': case 'unique': table.constraints.push({ kind: key.type === 'unique' ? 'u' : 'p', columns: [name] }); break
+        case 'primary key': case 'unique': table.constraints.push({ kind: key.type === 'unique' ? 'u' : 'p', name: key.constraintName?.name, columns: [name] }); break
         case 'not null': column.nullable = false; break
         case 'null': break
         case 'default': column.defaultValue = literal(key.default); column.hasDefault = true; break
@@ -144,5 +144,5 @@ export function fromMetadata(source: SourceTable[], warnings: string[] = [], err
     else errors.push(text)
   }
   if (new Blob([JSON.stringify(model)]).size > 89000) errors.push('Model is too large. Import fewer tables.')
-  return { model, warnings, errors }
+  return { model, warnings, errors, source }
 }

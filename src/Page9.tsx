@@ -14,10 +14,12 @@ import { generateSQL } from './er-designer/sqlGenerator'
 
 const ERCanvas = lazy(() => import('./er-designer/ERCanvas'))
 const ImportDialog = lazy(() => import('./er-designer/ImportDialog'))
+const CompareDialog = lazy(() => import('./er-designer/CompareDialog'))
 
 export default function Page9() {
   const { permissions } = useAuth()
   const [importing, setImporting] = useState(false)
+  const [comparing, setComparing] = useState(false)
   const canImport = permissions.includes('erd:create') && permissions.includes('erd:import')
   const [models, setModels] = useState<Model[]>([])
   const [selected, select] = useState('')
@@ -91,7 +93,7 @@ export default function Page9() {
           {models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         {canImport && <button className={button} onClick={() => setImporting(true)}>Import SQL</button>}
-        {model && <ERToolbar model={model} actions={actions} inspect={preview => {
+        {model && <ERToolbar model={model} actions={actions} compare={() => setComparing(true)} inspect={preview => {
           setFocus(null)
           setReport(!preview && result ? null : { model, preview })
         }} deleteModel={() => {
@@ -121,6 +123,9 @@ export default function Page9() {
         </div>
       </> : !busy && <p className="p-16 text-center text-slate-500">{model ? 'No tables yet.' : 'No models available.'}</p>}
     </section>
+    {model && comparing && <Suspense fallback="Loading comparison…">
+      <CompareDialog target={model} models={models} canImport={canImport} close={() => setComparing(false)}/>
+    </Suspense>}
     {canImport && importing && <Suspense fallback="Loading import tools…">
       <ImportDialog close={() => setImporting(false)} saved={value => {
         setModels(current => [...current, value])

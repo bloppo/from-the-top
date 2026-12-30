@@ -40,6 +40,29 @@ multi-column unique constraints, CHECK rules and referential actions are
 not modeled. Unsupported types such as JSONB may be preserved for editing
 but block SQL generation until changed to supported types.
 
+### Compare schemas and preview migrations
+
+Open the desired diagram, choose **Compare**, then select a saved model,
+a PostgreSQL DDL file or pasted script, or a live PostgreSQL schema.
+Live comparison uses the same permissions and catalog limits as import.
+It reads all visible tables in the selected schema. Review the comparison
+direction before exporting. Names are matched exactly. Layout and internal
+IDs are ignored. Saved models are compared as loaded on the page.
+
+Select **Show differences** to review changes. Risky changes are unchecked
+by default. Select each one separately, then choose **Preview migration**
+to copy or download a transactional SQL script. Nothing is executed.
+Unqualified scripts and saved models use the destination search path.
+Live and consistently schema-qualified SQL inputs produce qualified names.
+
+Review partial migrations for dependencies, conversions and backfills.
+Whole-table drops, key replacements, possible column renames, conceptual
+many-to-many changes and unknown constraint names require manual review.
+Constraint drops require a known name from the catalog or input script.
+Live default expressions are not read. The comparison covers modeled
+features only and inherits the import limitations above. Test scripts on
+a disposable database before applying them.
+
 ### Validate and export
 
 Use **Validate** to inspect a model and click a table name to focus it.

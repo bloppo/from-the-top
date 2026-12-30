@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../components/ui/dialog'
 import { button } from './types'
 
-export default function SQLPreview({ name, sql, close }: { name: string, sql: string, close: () => void }) {
+type Props = { name: string, sql: string, close: () => void, migration?: boolean }
+
+export default function SQLPreview({ name, sql, close, migration }: Props) {
   const [notice, setNotice] = useState('')
   async function copy() {
     try {
@@ -21,8 +23,8 @@ export default function SQLPreview({ name, sql, close }: { name: string, sql: st
   }
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="sm:max-w-3xl">
-      <DialogTitle>PostgreSQL preview</DialogTitle>
-      <DialogDescription>{name} · Review before running in an empty schema. Export only.</DialogDescription>
+      <DialogTitle>{migration ? 'PostgreSQL migration' : 'PostgreSQL preview'}</DialogTitle>
+      <DialogDescription>{name} · {migration ? 'Check dependencies and test against a backup before use.' : 'Review before running in an empty schema.'} Export only.</DialogDescription>
       <textarea aria-label="PostgreSQL" readOnly spellCheck={false} value={sql} wrap="off"
         className="h-[50vh] w-full resize-none rounded-lg bg-slate-900 p-4 font-mono text-sm text-sky-100"/>
       <div className="flex flex-wrap items-center gap-2">
