@@ -122,6 +122,41 @@ and authentication errors before publishing. Configure JSON body limits,
 CSRF protection, audit logging and validation for domain-specific rules
 in the integrating application.
 
+### Generate React pages
+
+Open **ER Designer → Code → React Frontend**. Select a table and save
+its **Page**, **Form** and **API client** files alongside the matching
+**TypeScript Types** file. For Orders these are `OrdersPage.tsx`,
+`OrdersForm.tsx`, `OrdersApi.ts` and `Orders.types.ts`. The browser
+only previews and exports the code. No generated routes or pages are
+installed automatically.
+
+Use React with the automatic JSX runtime and TypeScript targeting ES2022.
+Include the generated TSX files in Tailwind's source scan. Register the
+matching Phase 7C API on the same origin and supply the signed-in user's
+permissions, for example:
+
+```tsx
+import OrdersPage from './OrdersPage.js'
+
+export function Orders({ permissions }: { permissions: string[] }) {
+  return <OrdersPage permissions={permissions} />
+}
+```
+
+The list searches the current page locally. Exact-match filters, sortable
+columns and pagination use the API. Edit fetches the latest record and
+sends only changed fields. The form distinguishes null, explicit values
+and database defaults. Zoned timestamps are edited in UTC. Decimal and
+big integer inputs retain string transport values.
+
+Relationship dropdowns load 100 options at a time when the user has read
+access to the parent API. Otherwise the form accepts manual key entry.
+Ambiguous references require manual values. Keyless tables have no edit
+or delete controls. UI permissions complement server authorization. Review
+field access and sensitive columns, and adapt the same-origin fetch client
+to any host-specific CSRF, session refresh or URL requirements.
+
 ### Data dictionary and documentation
 
 Use **Dictionary** to search names, data types, descriptions, business

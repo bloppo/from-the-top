@@ -25,7 +25,7 @@ export default function CodePreview({ file, mode }: { file: GeneratedFile, mode:
       <code className="mr-auto break-all text-sm font-semibold text-slate-800">{file.filename}</code>
       <span role="status" className="text-xs text-slate-700">{notice}</span>
       <button className={button} disabled={!file.content} onClick={copy}>Copy code</button>
-      <button className={button} disabled={!file.content} onClick={download}>Download {mode === 'OpenAPI' ? '.json' : '.ts'}</button>
+      <button className={button} disabled={!file.content} onClick={download}>Download {file.filename.slice(file.filename.lastIndexOf('.'))}</button>
     </div>
     {mode === 'REST APIs' && !!file.content && <p className="border-t bg-blue-50 px-4 py-2 text-sm text-blue-950">
       Requires <code>{file.typeName}.repository.ts</code> and <code>{file.typeName}.types.ts</code>. No endpoints are registered here.

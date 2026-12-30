@@ -60,6 +60,8 @@ export function apiSpecs(model: Model) {
   })
 }
 
+export type ApiSpec = ReturnType<typeof apiSpecs>[number]
+
 function addKeyRoutes(routes: Endpoint[], table: Table, keys: Column[], root: string, permission: (s: string) => string) {
   const single = keys.length === 1
   const params = keys.map((column, i) => ({ name: single ? 'id' : 'key' + (i + 1), column }))

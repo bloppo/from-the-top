@@ -52,6 +52,24 @@ it('shows the selected API and its matching downloadable OpenAPI document', asyn
   expect(JSON.parse((screen.getByLabelText('OpenAPI preview') as HTMLTextAreaElement).value).paths['/api/products'].get).toBeDefined()
 })
 
+it('switches between generated React files without calling the generated API', async () => {
+  const user = userEvent.setup()
+  const fetch = jest.spyOn(globalThis, 'fetch').mockClear()
+  try {
+    render(<CodeGeneration model={model}/>)
+    await user.click(screen.getByText('React Frontend'))
+    expect(screen.getByText('ProductsPage.tsx')).toBeVisible()
+    await user.click(screen.getByText('Form'))
+    expect(screen.getByText('ProductsForm.tsx')).toBeVisible()
+    expect(screen.getByText('Download .tsx')).toBeVisible()
+    await user.click(screen.getByText('API client'))
+    await user.click(screen.getByText('Customers'))
+    expect(screen.getByText('CustomersApi.ts')).toBeVisible()
+    expect(screen.getByText('Download .ts')).toBeVisible()
+    expect(fetch).not.toHaveBeenCalled()
+  } finally { fetch.mockRestore() }
+})
+
 it('explains how to get started when the model has no tables', () => {
   render(<CodeGeneration model={{ ...model, tables: [] }}/>)
   expect(screen.getByText('Add a table to generate TypeScript.')).toBeVisible()

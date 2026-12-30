@@ -44,6 +44,16 @@ export function fieldRule(column: Column) {
   }
 }
 
+export function formRule(column: Column) {
+  const rule = fieldRule(column)
+  return {
+    ...rule,
+    defaulted: !!column.defaultValue.trim() || /^(SMALLSERIAL|SERIAL|BIGSERIAL)$/i.test(column.dataType),
+    zoned: /^(TIMESTAMPTZ|TIMESTAMP WITH TIME ZONE)$/i.test(column.dataType),
+    hint: column.businessDefinition || column.description || '',
+  }
+}
+
 export function validationTemplate(columns: Column[]) {
   return `type Rule = {
   name: string, kind: string, nullable: boolean, primary: boolean, required: boolean,

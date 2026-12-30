@@ -4,6 +4,7 @@ import { generateRepositories } from './repositoryGenerator'
 import { generationModes, type GenerationMode } from './codeGenerationTypes'
 import { generateAPIs } from './apiGenerator'
 import { generateOpenAPI } from './openApiGenerator'
+import { generateReact } from './reactGenerator'
 import CodePreview from './CodePreview'
 import type { Model } from './types'
 
@@ -11,6 +12,7 @@ export default function CodeGeneration({ model }: { model: Model }) {
   const [mode, setMode] = useState<GenerationMode>('TypeScript Types')
   const files = useMemo(() => {
     switch (mode) {
+      case 'React Frontend': return generateReact(model)
       case 'REST APIs': return generateAPIs(model)
       case 'OpenAPI': return generateOpenAPI(model)
       case 'Repositories': return generateRepositories(model)
@@ -18,7 +20,11 @@ export default function CodeGeneration({ model }: { model: Model }) {
     }
   }, [model, mode])
   const [selected, select] = useState('')
-  const file = files.find(f => f.tableId === selected) ?? files[0]
+  const [part, setPart] = useState('Page')
+  const tables = files.filter(f => !f.part || f.part === 'Page')
+  const table = tables.find(f => f.tableId === selected) ?? tables[0]
+  const parts = files.filter(f => f.tableId === table?.tableId)
+  const file = parts.find(f => f.part === part) ?? table
   return <section className="space-y-4 p-4">
     <header>
       <h2 className="text-lg font-semibold">TypeScript · {model.name} v{model.revision}</h2>
@@ -27,7 +33,9 @@ export default function CodeGeneration({ model }: { model: Model }) {
           <button key={label} aria-pressed={mode === label} onClick={() => setMode(label)}
             className="rounded-md px-3 py-1.5 text-sm font-medium text-blue-900 aria-pressed:bg-blue-800 aria-pressed:text-white">{label}</button>)}
       </div>
-      <p className="text-sm text-slate-600">{mode === 'REST APIs'
+      <p className="text-sm text-slate-600">{mode === 'React Frontend'
+        ? 'Save the page, form, API client and matching TypeScript types together. The preview never contacts the generated API.'
+        : mode === 'REST APIs'
         ? 'Express routes require authentication, permission middleware and a matching repository. Preview only.'
         : mode === 'OpenAPI' ? 'OpenAPI 3.1 JSON for the selected table. Review routes and permission names before integration.'
         : mode === 'Repositories'
@@ -36,16 +44,22 @@ export default function CodeGeneration({ model }: { model: Model }) {
     </header>
     {file ? <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <div className="max-h-60 overflow-y-auto lg:max-h-[60vh]">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Tables ({files.length})</h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Tables ({tables.length})</h3>
         <div className="grid gap-1">
-          {files.map(item => <button key={item.tableId} aria-pressed={item === file} onClick={() => select(item.tableId)}
+          {tables.map(item => <button key={item.tableId} aria-pressed={item === table} onClick={() => select(item.tableId)}
             className="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-blue-50 aria-pressed:bg-blue-100 aria-pressed:font-semibold aria-pressed:text-blue-900">
             <span className="break-all">{item.tableName}</span>
             {item.warnings.length > 0 && <span className="rounded bg-amber-100 px-2 text-amber-900" title="Warnings">{item.warnings.length}</span>}
           </button>)}
         </div>
       </div>
-      <CodePreview key={file.filename + ':' + model.revision} file={file} mode={mode}/>
+      <div className="min-w-0 space-y-2">
+        {parts.length > 1 && <div className="flex flex-wrap gap-2">
+          {parts.map(p => <button key={p.filename} aria-pressed={p === file} onClick={() => setPart(p.part!)}
+            className="rounded-md border border-blue-200 px-3 py-1.5 text-sm text-blue-900 aria-pressed:bg-blue-800 aria-pressed:text-white">{p.part}</button>)}
+        </div>}
+        <CodePreview key={file.filename + ':' + model.revision} file={file} mode={mode}/>
+      </div>
     </div> : <p className="rounded-lg bg-slate-50 p-8 text-center text-slate-600">Add a table to generate TypeScript.</p>}
   </section>
 }
