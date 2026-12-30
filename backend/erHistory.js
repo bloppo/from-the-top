@@ -1,12 +1,17 @@
 const { isDeepStrictEqual } = require('node:util')
 
 function describe(current, next) {
+  const docs = model => [model, ...model.tables, ...model.tables.flatMap(t => t.columns), ...model.relationships]
+    .filter(item => item.description || item.businessDefinition)
+    .map(item => [item.id, item.description || '', item.businessDefinition || ''])
+  const documented = !isDeepStrictEqual(docs(current), docs(next))
   const structure = model => model.tables.map(({ id, name, columns }) => ({ id, name, columns }))
   const sameSchema = isDeepStrictEqual(structure(current), structure(next)) &&
     isDeepStrictEqual(current.relationships, next.relationships)
+  if (documented && sameSchema) return ['documentation', 'Updated documentation']
   if (current.name !== next.name && sameSchema) return ['rename', 'Renamed from ' + current.name]
   if (sameSchema) return ['layout', 'Repositioned tables']
-  const changes = []
+  const changes = documented ? ['Updated documentation'] : []
   const columns = model => model.tables.flatMap(t => t.columns)
   for (const [kind, previous, proposed] of [
     ['tables', current.tables, next.tables],

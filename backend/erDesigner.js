@@ -11,6 +11,17 @@ function nameOf(value) {
   return value.trim()
 }
 
+function documentation(item, column = false) {
+  const values = {}
+  for (const key of column ? ['description', 'businessDefinition'] : ['description']) {
+    const text = item?.[key]
+    if (text === undefined) continue
+    check(typeof text === 'string' && text.length <= 1000 && !text.includes('\0'), 'Documentation fields must contain up to 1,000 characters.')
+    if (text.trim()) values[key] = text.trim()
+  }
+  return values
+}
+
 function validate(input) {
   const entries = new Map()
   const columns = new Map()
@@ -34,19 +45,20 @@ function validate(input) {
   const tables = named(input.tables, (table, id, name) => {
     const { x, y } = table
     check([x, y].every(n => Number.isFinite(n) && Math.abs(n) <= 100000))
-    entries.set(id, { kind: 'table', name, x, y })
+    const details = documentation(table)
+    entries.set(id, { kind: 'table', name, x, y, ...details })
     const fields = named(table.columns, (field, key, label) => {
       const { dataType, primary, nullable, unique, defaultValue } = field
       check(typeof dataType === 'string' && /^[A-Z][A-Z0-9_ () ,]{0,39}$/.test(dataType))
       check([primary, nullable, unique].every(flag => typeof flag === 'boolean'))
       check(!primary || !nullable, 'A primary key cannot be nullable.')
       check(typeof defaultValue === 'string' && defaultValue.length <= 200)
-      const column = { id: key, name: label, dataType, primary, nullable, unique, defaultValue }
+      const column = { id: key, name: label, dataType, primary, nullable, unique, defaultValue, ...documentation(field, true) }
       entries.set(key, { kind: 'column', table: id, ...column })
       columns.set(key, column)
       return column
     })
-    return { id, name, x, y, columns: fields }
+    return { id, name, x, y, columns: fields, ...details }
   })
 
   check(Array.isArray(input.relationships))
@@ -64,11 +76,11 @@ function validate(input) {
     const pair = source < target ? source + ':' + target : target + ':' + source
     check(!pairs.has(pair), 'These columns are already linked.')
     pairs.add(pair)
-    const link = { id, source, target, cardinality }
+    const link = { id, source, target, cardinality, ...documentation(item) }
     entries.set(id, { kind: 'relationship', ...link })
     return link
   })
-  const document = JSON.stringify({ tables, relationships })
+  const document = JSON.stringify({ tables, relationships, ...documentation(input) })
   check(Buffer.byteLength(document) <= 90000, 'This model exceeds the 90 KB diagram limit.')
   return { entries, document }
 }
@@ -100,7 +112,7 @@ module.exports = function registerERDesigner(app, services) {
     const id = create ? randomUUID() : req.params.id
     try {
       const result = await runNeo4jTransaction(async tx => {
-        let document = '{"tables":[],"relationships":[]}'
+        let document = JSON.stringify({ tables: [], relationships: [], ...documentation(req.body) })
         let name = req.body?.name
         let label = ''
         let notes = ''
@@ -152,7 +164,7 @@ module.exports = function registerERDesigner(app, services) {
             check(req.session.permissions.includes('erd:' + action), 'Permission denied.', 403)
             changed = true
           }
-          if (current.name !== name) requireGrant('update')
+          if (current.name !== name || current.description !== documentation(next).description) requireGrant('update')
           for (const [key, value] of before) {
             const next = after.get(key)
             if (!next) requireGrant('delete')

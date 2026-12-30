@@ -12,5 +12,6 @@ export default function ColumnDialog({ column }: { column?: Column }) {
       <label><input key={String(primary)} type="checkbox" name="nullable" disabled={primary} defaultChecked={!primary && column?.nullable} /> Nullable</label>
     </div>
     <label>Default value<input className={input} name="defaultValue" maxLength={200} defaultValue={column?.defaultValue} /></label>
+    <label>Business definition<textarea className={input} name="businessDefinition" rows={2} maxLength={1000} defaultValue={column?.businessDefinition}/></label>
   </>
 }

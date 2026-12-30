@@ -78,6 +78,24 @@ it.each(['1:1', '1:N', 'M:N'])('saves a valid %s relationship', async cardinalit
   expect(result.body.relationships).toEqual(relationships)
 })
 
+it('validates documentation and prevents unauthorized description changes', async () => {
+  const reader = await login(['erd:read'])
+  mockRun.mockResolvedValue(row({ model }))
+  const original = { ...draft, tables: [] }
+  await reader.put(path + '/sample').send({ ...original, description: 'New' }).expect(403)
+  await reader.put(path + '/sample').send({ ...original, description: 'x'.repeat(1001) }).expect(400)
+  await reader.put(path + '/sample').send({ ...draft, tables: [{ ...table, description: 12 }] }).expect(400)
+})
+
+it('persists table documentation changes as an edit distinct from layout saves', async () => {
+  const agent = await login(['erd:read', 'erd:update'])
+  mockRun.mockResolvedValueOnce(row({ model: { ...model, document: JSON.stringify(draft) } }))
+    .mockImplementationOnce((_query, params) => row({ model: { ...params, revision: 2 } }))
+  const result = await agent.put(path + '/sample').send({ ...draft, tables: [{ ...table, description: 'Purchases' }] }).expect(200)
+  expect(result.body.tables[0].description).toBe('Purchases')
+  expect(mockRun.mock.calls[3][1].kind).toBe('documentation')
+})
+
 it('stores a diagram in a write transaction', async () => {
   const agent = await login()
   mockRun.mockResolvedValueOnce(row({ model })).mockImplementationOnce((_query, params) => row({ model: { ...params, revision: 2 } }))

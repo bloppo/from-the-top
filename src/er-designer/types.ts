@@ -1,4 +1,6 @@
 export type Column = {
+  description?: string
+  businessDefinition?: string
   id: string
   name: string
   dataType: string
@@ -7,9 +9,9 @@ export type Column = {
   nullable: boolean
   defaultValue: string
 }
-export type Table = { id: string, name: string, columns: Column[], x: number, y: number }
-export type Link = { id: string, source: string, target: string, cardinality: '1:1' | '1:N' | 'M:N' }
-export type Model = { id: string, name: string, revision: number, tables: Table[], relationships: Link[] }
+export type Table = { id: string, name: string, columns: Column[], x: number, y: number, description?: string }
+export type Link = { id: string, source: string, target: string, cardinality: '1:1' | '1:N' | 'M:N', description?: string }
+export type Model = { id: string, name: string, revision: number, tables: Table[], relationships: Link[], description?: string }
 export type Version = Pick<Model, 'revision' | 'name'> & {
   actor: string
   kind: string

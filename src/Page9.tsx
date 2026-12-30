@@ -12,6 +12,8 @@ import ValidationPanel from './er-designer/ValidationPanel'
 import SQLPreview from './er-designer/SQLPreview'
 import { generateSQL } from './er-designer/sqlGenerator'
 
+const DataDictionary = lazy(() => import('./er-designer/DataDictionary'))
+const Documentation = lazy(() => import('./er-designer/Documentation'))
 const ERCanvas = lazy(() => import('./er-designer/ERCanvas'))
 const ImportDialog = lazy(() => import('./er-designer/ImportDialog'))
 const CompareDialog = lazy(() => import('./er-designer/CompareDialog'))
@@ -22,6 +24,7 @@ export default function Page9() {
   const [importing, setImporting] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
+  const [view, setView] = useState<'Diagram' | 'Dictionary' | 'Documentation'>('Diagram')
   const canImport = permissions.includes('erd:create') && permissions.includes('erd:import')
   const [models, setModels] = useState<Model[]>([])
   const [selected, select] = useState('')
@@ -77,10 +80,10 @@ export default function Page9() {
     save: value => void persist('PUT', value),
   }
   const labels = new Map(model?.tables.flatMap(t => t.columns.map(c => [c.id, t.name + '.' + c.name] as const)))
-  const title = editor?.kind === 'model' ? (editor.rename ? 'Rename model' : 'New model')
+  const title = editor?.kind === 'model' ? (editor.rename ? 'Edit model' : 'New model')
     : editor?.kind === 'column' ? (editor.column ? 'Edit column' : 'Add column')
     : editor?.kind === 'link' ? (editor.link.id ? 'Edit relationship' : 'New relationship')
-    : editor?.table ? 'Rename table' : 'New table'
+    : editor?.table ? 'Edit table' : 'New table'
 
   return <div className="flex flex-col gap-4">
     <PageHeading title="ER Designer" description="Model tables, keys and relationships. Changes save automatically.">
@@ -95,7 +98,9 @@ export default function Page9() {
           {models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         {canImport && <button className={button} onClick={() => setImporting(true)}>Import SQL</button>}
-        {model && <ERToolbar model={model} actions={actions} history={() => setShowHistory(true)} compare={() => setComparing(true)} inspect={preview => {
+        {model && <ERToolbar model={model} actions={actions} view={view} show={setView}
+          history={() => setShowHistory(true)} compare={() => setComparing(true)} inspect={preview => {
+          if (!preview) setView('Diagram')
           setFocus(null)
           setReport(!preview && result ? null : { model, preview })
         }} deleteModel={() => {
@@ -103,10 +108,13 @@ export default function Page9() {
         }}/>}
         {busy && <span role="status">{model ? 'Saving…' : 'Loading…'}</span>}
       </div>
-      {result && <ValidationPanel issues={result.issues} focus={id => setFocus({ model, id })}/>}
+      {result && <ValidationPanel issues={result.issues} focus={id => { setView('Diagram'); setFocus({ model, id }) }}/>}
       {result?.sql && report?.preview && <SQLPreview name={model.name} sql={result.sql}
         close={() => setReport({ model, preview: false })}/>}
-      {model?.tables.length ? <>
+      {model && view !== 'Diagram' ? <Suspense fallback="Loading documentation…">
+        {view === 'Dictionary' ? <DataDictionary key={model.id} model={model} actions={actions}/> :
+          <Documentation model={model} actions={actions}/>}
+      </Suspense> : model?.tables.length ? <>
         <div className="h-[max(400px,calc(100dvh-20rem))] bg-slate-50">
           <Suspense fallback="Loading diagram…">
             <ERCanvas key={model.id + ':' + model.tables.length} model={model} actions={actions}
@@ -147,8 +155,11 @@ export default function Page9() {
     {editor && <ModelDialog title={title} error={error} busy={busy} close={() => { setError(''); setEditor(null) }}
       name={editor.kind === 'link' ? undefined : editor.kind === 'model' ? (editor.rename ? model.name : '')
         : editor.kind === 'column' ? editor.column?.name ?? '' : editor.table?.name ?? ''}
+      description={editor.kind === 'link' ? editor.link.description : editor.kind === 'model' ? (editor.rename ? model.description : '')
+        : editor.kind === 'column' ? editor.column?.description : editor.table?.description}
       submit={data => {
-        if (editor.kind === 'model' && !editor.rename) void persist('POST', { name: (data.get('name') as string).trim() })
+        const description = (data.get('description') as string).trim()
+        if (editor.kind === 'model' && !editor.rename) void persist('POST', { name: (data.get('name') as string).trim(), ...(description ? { description } : {}) })
         else actions.save(editDiagram(model, editor, data))
       }}>
       {editor.kind === 'column' && <ColumnDialog column={editor.column}/>}

@@ -18,6 +18,25 @@ deleting connected columns or tables. Drag table headers or use Auto layout.
 Changes save to versioned Neo4j ERModel documents (90 KB per diagram).
 Reload after a concurrent edit.
 
+### Data dictionary and documentation
+
+Use **Dictionary** to search names, data types, descriptions, business
+definitions and relationships. Filter by table or key and click a heading
+to sort. **Export CSV** saves only the visible rows in their current order.
+Coverage measures the share of tables and columns with a description or
+business definition. A composite primary key counts once per table.
+
+With update access, click a table or column name to edit it. Use
+**Documentation → Edit descriptions** for the model overview, tables
+and relationships. Each text field accepts up to 1,000 characters within
+the existing 90 KB model limit. These fields are shared, versioned and
+restored with the diagram. Keep sensitive information out of descriptions.
+
+Readers can download the complete report as HTML or Markdown, or use
+**Print / Save PDF** and select the browser's PDF destination. The report
+includes the revision, statistics, constraints, relationships and validation
+findings. SQL import and export do not transfer documentation.
+
 ### Version history
 
 Migration V023 records the current state of each existing model as its first

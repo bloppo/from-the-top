@@ -10,11 +10,12 @@ type Props = {
   busy: boolean
   children?: ReactNode
   name?: string
+  description?: string
 }
 
-export default function ModelDialog({ title, close, submit, error, busy, children, name }: Props) {
+export default function ModelDialog({ title, close, submit, error, busy, children, name, description }: Props) {
   return <Dialog open onOpenChange={open => { if (!open && !busy) close() }}>
-    <DialogContent>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogTitle>{title}</DialogTitle>
       <DialogDescription>Changes are saved to this diagram only.</DialogDescription>
       <form className="grid gap-4 text-sm" onSubmit={event => {
@@ -22,6 +23,7 @@ export default function ModelDialog({ title, close, submit, error, busy, childre
         submit(new FormData(event.currentTarget))
       }}>
         {name !== undefined && <label>Name<input className={input} required maxLength={80} name="name" defaultValue={name} /></label>}
+        <label>Description<textarea className={input} name="description" maxLength={1000} rows={2} defaultValue={description}/></label>
         {children}
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <div className="flex justify-end gap-2">

@@ -14,6 +14,8 @@ it('shows models without write controls for readers', async () => {
   expect(await screen.findByText('Commerce')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Compare' })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'History' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Dictionary' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Documentation' })).toBeEnabled()
   expect(screen.queryByText('New model')).toBeNull()
   expect(screen.queryByText('+ Table')).toBeNull()
 })
