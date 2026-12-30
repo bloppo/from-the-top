@@ -84,6 +84,9 @@ export type GenerationOptions = {
   migrations: boolean
   configuration: boolean
   tests: boolean
+  frontend: boolean
+  tailwind: boolean
+  frontendTests: boolean
 }
 
 export type BackendField = {

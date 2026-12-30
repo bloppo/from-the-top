@@ -1,3 +1,4 @@
+import { generateFrontend } from './frontendGenerator'
 import { backendConfig, generateBackend, resolveOptions } from './backendGenerator'
 import { generateOperation } from './behaviorGenerator'
 import { generateHandler } from './handlerGenerator'
@@ -20,6 +21,7 @@ const folders = {
 }
 
 const domainOnly: GenerationOptions = {
+  frontend: false, tailwind: false, frontendTests: false,
   behaviors: true, api: false, repositories: false, migrations: false, configuration: false, tests: false,
 }
 
@@ -56,7 +58,18 @@ export function generateProject(project: Model, models: Model[], selection = dom
     if (kind === 'command' || kind === 'event') files.push(generateHandler(linked, used))
   }
   const backend = options.configuration ? generateBackend(name, classes, options) : undefined
-  if (backend) files.push(...backend.files)
+  if (backend) {
+    files.push(...backend.files)
+    if (options.frontend) {
+      files.push(...generateFrontend(project.name, backend.resources, options))
+      backend.instructions.push('', '## React frontend', '',
+        'In frontend/ run `npm install`, then `npm run dev`. Use `npm run build` for production.',
+        'Vite proxies /api to http://127.0.0.1:3000. Set API_TARGET to change the backend URL.',
+        'Serve the built frontend and /api on the same origin. Configure backend authorization first.',
+        'Search covers the first 100 records returned by each list endpoint.',
+        ...(options.frontendTests ? ['Run `npm test` inside frontend/ for mocked UI tests.'] : []))
+    }
+  }
   files.sort((a, b) => a.path.localeCompare(b.path))
   const readme = [
     '# ' + name + ' domain model', '',

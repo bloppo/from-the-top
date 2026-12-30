@@ -73,3 +73,11 @@ it('respects the behavior option and blocks all backend files on validation erro
   expect(result.files.some(f => f.path.includes('StartMatch'))).toBe(false)
   expect(generateProject(project, [...models, field('missing', {})], fullProject).files).toEqual([])
 })
+
+it('shares route names between the API and React frontend while keeping backend compilation isolated', () => {
+  const { files } = generateProject(project, [...base, make('command', 'MovePiece', 'Match')], fullProject)
+  const source = (path: string) => files.find(f => f.path === path)!.content
+  for (const path of ['app.ts', 'frontend/src/model.ts']) expect(source(path)).toContain('/api/commands/move-piece')
+  expect(JSON.parse(source('tsconfig.json')).exclude).toContain('frontend')
+  expect(source('frontend/src/model.ts')).not.toContain('NEO4J')
+})

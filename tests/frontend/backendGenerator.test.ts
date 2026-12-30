@@ -27,3 +27,10 @@ it('includes prerequisites without embedding credentials or starting servers in 
   expect(source('tests/api.test.ts')).not.toContain('.listen(')
   expect(JSON.parse(source('package.json')).scripts.start).not.toContain('migrate')
 })
+
+it('requires the API for the React frontend even without generated backend tests', () => {
+  const options = resolveOptions({ ...fullProject, frontend: false, tailwind: false, api: false, tests: false })
+  expect(options.frontend).toBe(true)
+  expect(options.api).toBe(true)
+  expect(options.tests).toBe(false)
+})

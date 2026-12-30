@@ -6,14 +6,16 @@ import { namedFields } from './typeScriptGenerator'
 import type { ClassSpec, GeneratedFile, GenerationOptions, Resource } from './types'
 
 export const fullProject: GenerationOptions = {
+  frontend: true, tailwind: true, frontendTests: true,
   behaviors: true, api: true, repositories: true, migrations: true, configuration: true, tests: true,
 }
 
 export function resolveOptions(options: GenerationOptions): GenerationOptions {
-  const api = options.api || options.tests
+  const frontend = options.frontend || options.tailwind || options.frontendTests
+  const api = options.api || options.tests || frontend
   const repositories = options.repositories || api
   const migrations = options.migrations || repositories
-  return { ...options, api, repositories, migrations, configuration: options.configuration || migrations }
+  return { ...options, frontend, api, repositories, migrations, configuration: options.configuration || migrations }
 }
 
 function plural(name: string) {
@@ -78,7 +80,7 @@ export const backendConfig = {
     target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', strict: true,
     rootDir: '.', outDir: 'dist', types: ['node'], skipLibCheck: true,
   },
-  include: ['**/*.ts'], exclude: ['dist', 'node_modules'],
+  include: ['**/*.ts'], exclude: ['dist', 'node_modules', 'frontend'],
 }
 
 export function generateBackend(name: string, classes: Map<string, ClassSpec>, options: GenerationOptions) {
@@ -110,5 +112,5 @@ export function generateBackend(name: string, classes: Map<string, ClassSpec>, o
     files.push(...backendTests(resources))
     instructions.push('', 'Run `npm test` for Supertest checks with a mocked database. No Neo4j connection is required.')
   }
-  return { files, instructions }
+  return { files, instructions, resources }
 }

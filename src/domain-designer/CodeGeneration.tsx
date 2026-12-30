@@ -29,7 +29,7 @@ export default function CodeGeneration({ project, models, review }: Props) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-xl font-semibold wrap-anywhere">{project.name} · TypeScript</h2>
-        <p className="text-sm text-slate-600">Domain model and optional Express and Neo4j backend</p>
+        <p className="text-sm text-slate-600">TypeScript domain model with optional React, Express and Neo4j projects</p>
       </div>
       <button className="action-primary gap-2 disabled:opacity-50" disabled={!current} onClick={saveZip}>
         <Download size={16} />Download ZIP

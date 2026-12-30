@@ -338,6 +338,29 @@ explicitly, then `npm start` for the loopback server. Keep applied migration
 files unchanged. A new export produces a fresh baseline and does not compute
 incremental schema changes.
 
+#### Generated React frontend
+
+**React frontend** adds a separate React and TypeScript project under
+`frontend/` and includes the Express API and its prerequisites. **Tailwind
+styling** adds the Tailwind Vite plugin. Clearing it keeps a plain CSS layout.
+**Frontend tests** adds Vitest, jsdom and Testing Library with mocked API
+responses. Clearing the frontend option also clears both of these options.
+
+Use Node.js 22.13 or newer. From the extracted project's `frontend/` folder
+run `npm install` and `npm run dev`. Run `npm test` when frontend tests
+are included and `npm run build` to create `frontend/dist/`. The Vite dev
+server proxies `/api` to `http://127.0.0.1:3000` by default. Set the
+`API_TARGET` environment variable before starting Vite to change it.
+For production serve the frontend and API on the same origin.
+
+The dashboard links to aggregate root collections and commands. Search
+filters the loaded list of up to 100 records. Forms preserve identifiers
+during edits and use nested controls for custom types. Generated screens
+use the backend's existing access checks. Configure authentication before
+using protected operations. Command forms report HTTP 501 until handlers
+are implemented. These screens manage model data and do not generate
+gameplay or domain-specific workflows.
+
 ## API endpoints
 
 | Method and path | Access | Purpose |

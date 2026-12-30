@@ -2,6 +2,7 @@ import { resolveOptions } from './backendGenerator'
 import type { GenerationOptions as Options } from './types'
 
 const labels: Record<keyof Options, string> = {
+  frontend: 'React frontend', tailwind: 'Tailwind styling', frontendTests: 'Frontend tests',
   behaviors: 'Commands and behaviors', api: 'Express REST API', repositories: 'Neo4j repositories',
   migrations: 'Database migrations', configuration: 'Backend configuration', tests: 'Backend tests',
 }
@@ -13,7 +14,14 @@ export default function GenerationOptions({ options, change }: { options: Option
       if (!next.configuration) next.migrations = false
       if (!next.migrations) next.repositories = false
       if (!next.repositories) next.api = false
-      if (!next.api) next.tests = false
+      if (!next.api) {
+        next.tests = false
+        next.frontend = false
+      }
+      if (!next.frontend) {
+        next.tailwind = false
+        next.frontendTests = false
+      }
     }
     change(resolveOptions(next))
   }
