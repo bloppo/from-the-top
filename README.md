@@ -3,6 +3,19 @@
 Authenticated React/Vite frontend with an Express API, Neo4j persistence, and
 role-based authorization.
 
+### ER Designer model backups
+
+Use **Export Model** to save the selected diagram as versioned JSON or **Export All**
+to download a ZIP with one JSON file per loaded model. Reload first to include
+recent changes by other users. Backups contain the current diagram, positions,
+keys, relationships, defaults and documentation. Review defaults and descriptions
+for sensitive information before sharing. Version history and database rows are excluded.
+
+With create and import permissions, choose **Import Model** and select one JSON
+file (extract it first for ZIP backups). Review the diagram, choose an unused
+name and select **Import as new model**. **Duplicate** requires create permission
+and copies the selected revision directly. Both operations start a new history.
+
 ### ER Designer project export
 
 Open a model and select **Code → Live Preview** to try the generated React pages

@@ -17,12 +17,14 @@ const DataDictionary = lazy(() => import('./er-designer/DataDictionary'))
 const Documentation = lazy(() => import('./er-designer/Documentation'))
 const ERCanvas = lazy(() => import('./er-designer/ERCanvas'))
 const ImportDialog = lazy(() => import('./er-designer/ImportDialog'))
+const ModelImportDialog = lazy(() => import('./er-designer/ModelImportDialog'))
 const CompareDialog = lazy(() => import('./er-designer/CompareDialog'))
 const HistoryDialog = lazy(() => import('./er-designer/HistoryDialog'))
 
 export default function Page9() {
   const { permissions } = useAuth()
   const [importing, setImporting] = useState(false)
+  const [copyMode, setCopyMode] = useState<'import' | 'duplicate' | null>(null)
   const [comparing, setComparing] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [view, setView] = useState<DesignerView>('Diagram')
@@ -99,7 +101,9 @@ export default function Page9() {
           {models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         {canImport && <button className={button} onClick={() => setImporting(true)}>Import SQL</button>}
+        {canImport && <button className={button} onClick={() => setCopyMode('import')}>Import Model</button>}
         {model && <ERToolbar model={model} actions={actions} view={view} show={setView}
+          models={models} duplicate={() => setCopyMode('duplicate')}
           history={() => setShowHistory(true)} compare={() => setComparing(true)} inspect={preview => {
           if (!preview) setView('Diagram')
           setFocus(null)
@@ -154,6 +158,17 @@ export default function Page9() {
         setImporting(false)
       }}/>
     </Suspense>}
+    {((copyMode === 'import' && canImport) || (copyMode === 'duplicate' && model && actions.create)) &&
+      <Suspense fallback="Loading model preview…">
+        <ModelImportDialog models={models} source={copyMode === 'duplicate' ? model : undefined}
+          close={() => setCopyMode(null)} saved={value => {
+            setModels(current => [...current, value])
+            select(value.id)
+            setView('Diagram')
+            setError('')
+            setCopyMode(null)
+          }}/>
+      </Suspense>}
     {editor && <ModelDialog title={title} error={error} busy={busy} close={() => { setError(''); setEditor(null) }}
       name={editor.kind === 'link' ? undefined : editor.kind === 'model' ? (editor.rename ? model.name : '')
         : editor.kind === 'column' ? editor.column?.name ?? '' : editor.table?.name ?? ''}
