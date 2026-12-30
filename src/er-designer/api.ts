@@ -2,8 +2,9 @@ import { authenticatedFetch } from '../auth'
 import type { Model } from './types'
 
 type Selection = { schema: string, tables: string[] }
+type Snapshot = { revision: number, label: string, notes: string }
 
-export async function request<T>(method: string, id = '', data?: Partial<Model> | Selection, signal?: AbortSignal): Promise<T> {
+export async function request<T>(method: string, id = '', data?: Partial<Model> | Selection | Snapshot, signal?: AbortSignal): Promise<T> {
   const result = await authenticatedFetch('/api/er-designer' + (id ? '/' + id : ''), {
     method, signal, cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },

@@ -10,6 +10,14 @@ export type Column = {
 export type Table = { id: string, name: string, columns: Column[], x: number, y: number }
 export type Link = { id: string, source: string, target: string, cardinality: '1:1' | '1:N' | 'M:N' }
 export type Model = { id: string, name: string, revision: number, tables: Table[], relationships: Link[] }
+export type Version = Pick<Model, 'revision' | 'name'> & {
+  actor: string
+  kind: string
+  createdAt: number
+  description: string
+  label: string
+  notes: string
+}
 export type Editor =
   | { kind: 'model' | 'table', table?: Table, rename?: boolean }
   | { kind: 'column', table: Table, column?: Column }

@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto')
+const history = require('./erHistory')
 const { isDeepStrictEqual } = require('node:util')
 
 function check(condition, message = 'Invalid diagram.', status = 400) {
@@ -82,7 +83,8 @@ module.exports = function registerERDesigner(app, services) {
   const path = '/api/er-designer'
   const projection = 'm { .id, .name, .revision, .document } AS model'
   app.use(path, requireAuthentication, requirePermission('erd:read'))
-  require('./erImport')(app, path, services, (req, res) => write(req, res, true))
+  require('./erImport')(app, path, services, (req, res) => write(req, res, 'import'))
+  history.register(app, path, services, write, unpack)
   app.get(path, async (_req, res) => {
     try {
       const records = await runNeo4jQuery('MATCH (m:ERModel) RETURN ' + projection + ' ORDER BY m.nameKey')
@@ -92,14 +94,30 @@ module.exports = function registerERDesigner(app, services) {
     }
   })
 
-  async function write(req, res, importing = false) {
-    const create = req.method === 'POST'
+  async function write(req, res, mode = '') {
+    const create = req.method === 'POST' && !['restore', 'snapshot'].includes(mode)
     const remove = req.method === 'DELETE'
     const id = create ? randomUUID() : req.params.id
     try {
       const result = await runNeo4jTransaction(async tx => {
         let document = '{"tables":[],"relationships":[]}'
-        if (importing) {
+        let name = req.body?.name
+        let label = ''
+        let notes = ''
+        let entry = ['create', 'Created model']
+        let historical
+        if (mode === 'restore' || mode === 'duplicate') {
+          check(/^[1-9]\d*$/.test(req.params.revision), 'Invalid version.')
+          const version = await tx.run(history.readVersion, { id: req.params.id, revision: req.params.revision })
+          check(version.records.length, 'Version no longer available.', 404)
+          historical = unpack(version.records[0])
+          if (mode === 'duplicate') {
+            document = validate(historical).document
+            entry = ['duplicate', 'Copied ' + historical.name + ' v' + historical.revision]
+          }
+        }
+        if (mode === 'import') {
+          entry = ['import', 'Imported model']
           check(create && req.body?.tables?.length, 'Select at least one table.')
           document = validate(req.body).document
         }
@@ -109,11 +127,24 @@ module.exports = function registerERDesigner(app, services) {
           const current = unpack(locked.records[0])
           check(current.revision === req.body?.revision, 'Model changed. Reload before editing.', 409)
           if (remove) {
+            await tx.run('MATCH (v:ERVersion {modelId: $id}) DELETE v', { id })
             await tx.run('MATCH (m:ERModel {id: $id}) DELETE m', { id })
             return null
           }
+          let next = req.body
+          if (mode === 'snapshot') {
+            label = nameOf(req.body.label)
+            check(typeof (req.body.notes ?? '') === 'string' && (req.body.notes ?? '').length <= 500, 'Notes must be at most 500 characters.')
+            notes = (req.body.notes ?? '').trim()
+            next = current
+            entry = ['snapshot', 'Named snapshot']
+          } else if (mode === 'restore') {
+            next = historical
+            entry = ['restore', 'Restored v' + historical.revision]
+          }
+          name = next.name
           const before = validate(current).entries
-          const proposed = validate(req.body)
+          const proposed = validate(next)
           const after = proposed.entries
           document = proposed.document
           let changed = false
@@ -121,7 +152,7 @@ module.exports = function registerERDesigner(app, services) {
             check(req.session.permissions.includes('erd:' + action), 'Permission denied.', 403)
             changed = true
           }
-          if (current.name !== req.body.name) requireGrant('update')
+          if (current.name !== name) requireGrant('update')
           for (const [key, value] of before) {
             const next = after.get(key)
             if (!next) requireGrant('delete')
@@ -131,16 +162,20 @@ module.exports = function registerERDesigner(app, services) {
             }
           }
           for (const key of after.keys()) if (!before.has(key)) requireGrant('create')
-          check(changed, 'No changes to save.')
+          check(changed || mode === 'snapshot' || mode === 'restore', 'No changes to save.')
+          if (!mode) entry = history.describe(current, next)
         }
-        const name = nameOf(req.body?.name)
+        name = nameOf(name)
         const query = (create ? 'CREATE' : 'MATCH') + ' (m:ERModel {id: $id}) ' +
           'SET m.name = $name, m.nameKey = $nameKey, m.document = $document, m.revision = coalesce(m.revision, 0) + 1 RETURN ' + projection
         const saved = await tx.run(query, { id, name, nameKey: name.toLowerCase(), document })
-        return unpack(saved.records[0])
+        const model = unpack(saved.records[0])
+        await history.record(tx, model, req.session.username, entry, label, notes)
+        return model
       })
-      const action = importing ? 'imported' : create ? 'created' : remove ? 'deleted' : 'updated'
-      await auditLog(req, 'erd_' + action, { modelId: id })
+      const action = { import: 'imported', restore: 'restored', snapshot: 'snapshot', duplicate: 'duplicated' }[mode] ||
+        (create ? 'created' : remove ? 'deleted' : 'updated')
+      await auditLog(req, 'erd_' + action, { modelId: id, revision: result?.revision, sourceRevision: req.params.revision })
       if (remove) return res.status(204).end()
       res.status(create ? 201 : 200).json(result)
     } catch (error) {

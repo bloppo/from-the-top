@@ -15,11 +15,13 @@ import { generateSQL } from './er-designer/sqlGenerator'
 const ERCanvas = lazy(() => import('./er-designer/ERCanvas'))
 const ImportDialog = lazy(() => import('./er-designer/ImportDialog'))
 const CompareDialog = lazy(() => import('./er-designer/CompareDialog'))
+const HistoryDialog = lazy(() => import('./er-designer/HistoryDialog'))
 
 export default function Page9() {
   const { permissions } = useAuth()
   const [importing, setImporting] = useState(false)
   const [comparing, setComparing] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
   const canImport = permissions.includes('erd:create') && permissions.includes('erd:import')
   const [models, setModels] = useState<Model[]>([])
   const [selected, select] = useState('')
@@ -93,11 +95,11 @@ export default function Page9() {
           {models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         {canImport && <button className={button} onClick={() => setImporting(true)}>Import SQL</button>}
-        {model && <ERToolbar model={model} actions={actions} compare={() => setComparing(true)} inspect={preview => {
+        {model && <ERToolbar model={model} actions={actions} history={() => setShowHistory(true)} compare={() => setComparing(true)} inspect={preview => {
           setFocus(null)
           setReport(!preview && result ? null : { model, preview })
         }} deleteModel={() => {
-          if (window.confirm('Delete ' + model.name + ' and all its tables and relationships?')) void persist('DELETE', { revision: model.revision })
+          if (window.confirm('Permanently delete ' + model.name + ', its tables, relationships and entire version history?')) void persist('DELETE', { revision: model.revision })
         }}/>}
         {busy && <span role="status">{model ? 'Saving…' : 'Loading…'}</span>}
       </div>
@@ -123,6 +125,14 @@ export default function Page9() {
         </div>
       </> : !busy && <p className="p-16 text-center text-slate-500">{model ? 'No tables yet.' : 'No models available.'}</p>}
     </section>
+    {model && showHistory && <Suspense fallback="Loading history…">
+      <HistoryDialog model={model} permissions={permissions} close={() => setShowHistory(false)} saved={value => {
+        setModels(current => value.id === model.id ? current.map(m => m.id === value.id ? value : m) : [...current, value])
+        select(value.id)
+        setError('')
+        setShowHistory(false)
+      }}/>
+    </Suspense>}
     {model && comparing && <Suspense fallback="Loading comparison…">
       <CompareDialog target={model} models={models} canImport={canImport} close={() => setComparing(false)}/>
     </Suspense>}

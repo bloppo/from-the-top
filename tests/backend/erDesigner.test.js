@@ -84,4 +84,7 @@ it('stores a diagram in a write transaction', async () => {
   const result = await agent.put(path + '/sample').send(draft).expect(200)
   expect(result.body.tables).toEqual([table])
   expect(mockWrite).toHaveBeenCalled()
+  expect(mockRun).toHaveBeenLastCalledWith(expect.stringContaining('CREATE (:ERVersion'), expect.objectContaining({
+    actor: 'artist', kind: 'edit', description: expect.stringContaining('tables +1'),
+  }))
 })

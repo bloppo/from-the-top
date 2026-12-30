@@ -18,6 +18,26 @@ deleting connected columns or tables. Drag table headers or use Auto layout.
 Changes save to versioned Neo4j ERModel documents (90 KB per diagram).
 Reload after a concurrent edit.
 
+### Version history
+
+Migration V023 records the current state of each existing model as its first
+available version. Earlier revisions cannot be reconstructed. Subsequent saves
+record the diagram, username, timestamp and change summary in the same
+transaction. Consecutive layout saves by one user within five minutes of the
+previous layout save share the newest entry, so revision numbers can skip.
+
+Choose **History** to view versions. Use **New snapshot** to preserve the
+current model with a name and optional notes. Select a version to preview
+changes from the current diagram or choose another starting version.
+**Duplicate** creates an independent model. **Restore version** requires
+confirmation and saves the historical name, schema and positions as a new
+revision, keeping the previous revision available. Reload after conflicts.
+
+History and notes are visible to model readers. Snapshot and restore require
+update access. Restoring added or removed elements also requires the relevant
+create or delete grant. Copying requires create access. Deleting a model
+permanently removes all its versions, including named snapshots.
+
 ### Import a schema
 
 Migration V022 grants admin `erd:import`. Sign in again after migration.
