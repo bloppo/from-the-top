@@ -54,6 +54,7 @@ it('checks an empty target and previews qualified SQL without applying changes',
   await user.selectOptions(screen.getByLabelText('Target schema'), 'test"schema')
   await user.click(screen.getByText('Check readiness'))
   expect(await screen.findByText('Preliminary checks passed')).toBeVisible()
+  expect(screen.queryByText('Review deployment')).toBeNull()
   expect(request).toHaveBeenLastCalledWith('POST', 'deployment/check', { schema: 'test"schema', tables: ['Invoice'] })
   await user.click(screen.getByText('Preview SQL'))
   expect((await screen.findByLabelText('PostgreSQL') as HTMLTextAreaElement).value).toContain('CREATE TABLE "test""schema"."Invoice"')
@@ -75,4 +76,29 @@ it('clears stale results on target change or failed recheck', async () => {
   await user.click(screen.getByText('Check readiness'))
   expect(await screen.findByRole('alert')).toHaveTextContent('Schema unavailable')
   expect(screen.getByText('Preview SQL')).toBeDisabled()
+})
+
+it('requires an exact schema confirmation and sends only review identity, never SQL', async () => {
+  const user = userEvent.setup()
+  const review = { database: 'shop', token: 'review', expiresAt: Date.now() + 300000, statements: ['CREATE TABLE example (id INTEGER)'] }
+  jest.mocked(request).mockResolvedValueOnce(['public']).mockResolvedValueOnce(empty)
+    .mockResolvedValueOnce(review).mockResolvedValueOnce({ statementCount: 1 })
+  render(<DeploymentDialog model={model} canDeploy close={jest.fn()}/>)
+  await screen.findByRole('option', { name: 'public' })
+  await user.selectOptions(screen.getByLabelText('Target schema'), 'public')
+  await user.click(screen.getByText('Check readiness'))
+  await user.click(await screen.findByText('Review deployment'))
+  expect(await screen.findByLabelText('Deployment SQL')).toHaveValue(review.statements[0] + ';')
+  const confirm = screen.getByText('Deploy now')
+  const input = screen.getByLabelText(/to confirm/)
+  await user.type(input, 'Public')
+  expect(confirm).toBeDisabled()
+  await user.clear(input)
+  await user.type(input, 'public')
+  await user.click(confirm)
+  expect(request).toHaveBeenLastCalledWith('POST', 'deployment/execute', {
+    modelId: 'one', revision: 2, schema: 'public', token: 'review', expiresAt: review.expiresAt, confirmation: 'public',
+  })
+  expect(await screen.findByRole('status')).toHaveTextContent('Deployment committed')
+  expect(screen.queryByText('Review deployment')).toBeNull()
 })

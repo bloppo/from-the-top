@@ -25,6 +25,8 @@ it('matches the server catalog and required admin grants', () => {
   expect(permissionLimit('manager')).toEqual(backend.managerPermissions)
   expect(permissionLimit('auditor')).toEqual(backend.auditorPermissions)
   expect(standardPermissions).toEqual(backend.standardPermissions)
+  expect(standardPermissions).toContain('erd:deploy')
+  expect(permissionLimit('manager')).not.toContain('erd:deploy')
   expect(requiredAdminPermissions).toEqual(backend.requiredAdminPermissions)
 })
 

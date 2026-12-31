@@ -111,6 +111,7 @@ export const permissionGroups: PermissionGroup[] = [
       ['erd:update', 'Edit ER models and layouts'],
       ['erd:delete', 'Delete ER models and elements'],
       ['erd:import', 'Import ER models and inspect PostgreSQL metadata'],
+      ['erd:deploy', 'Deploy approved PostgreSQL schema changes'],
     ],
   },
 ]

@@ -12,8 +12,11 @@ jest.mock('neo4j-driver', () => ({
 }))
 process.env.NEO4J_PASSWORD = 'test'
 const mockQuery = jest.fn()
+const mockConnect = jest.fn()
 jest.mock('../../backend/erDeployment', () => (app, base, services) =>
-  jest.requireActual('../../backend/erDeployment')(app, base, { ...services, postgresPool: { query: mockQuery } }))
+  jest.requireActual('../../backend/erDeployment')(app, base, {
+    ...services, postgresPool: { query: mockQuery, connect: mockConnect },
+  }))
 const { app, closeNeo4j } = require('../../backend/server')
 const path = '/api/er-designer/deployment'
 const all = ['erd:read', 'erd:create', 'erd:import']
@@ -31,6 +34,7 @@ async function login(permissions = all) {
 beforeEach(() => {
   mockRun.mockReset()
   mockQuery.mockReset()
+  mockConnect.mockReset()
   mockWrite.mockClear()
 })
 afterAll(closeNeo4j)
@@ -80,4 +84,123 @@ it('rejects invalid input, inaccessible schemas and incomplete inventories', asy
   await check(selection).expect(400)
   const response = await check(selection).expect(503)
   expect(response.text).not.toContain('private database detail')
+})
+
+const { buildPlan } = require('../../backend/erDeploymentPlan')
+const target = { modelId: 'demo-model', schema: 'shop', revision: 3 }
+const snapshot = { database: 'test', canCreate: true, readOnly: false, incomplete: false, conflicts: [], tables: [] }
+const key = { id: 'a', name: 'id', dataType: 'INTEGER', primary: true, unique: false, nullable: false, defaultValue: '' }
+const table = { name: 'Customer', columns: [key] }
+const diagram = { tables: [table], relationships: [] }
+
+async function review(saved = diagram, catalog = snapshot) {
+  const agent = await login([...all, 'erd:deploy'])
+  mockRun.mockResolvedValue(row({ model: { revision: 3, document: JSON.stringify(saved) } }))
+  mockQuery.mockResolvedValue({ rows: [catalog] })
+  const { body } = await agent.post(path + '/prepare').send(target).expect(200)
+  expect(mockConnect).not.toHaveBeenCalled()
+  const client = { query: jest.fn().mockResolvedValue({ rows: [snapshot] }), release: jest.fn() }
+  mockConnect.mockResolvedValue(client)
+  return { agent, client, statements: body.statements, execution: {
+    ...target, token: body.token, expiresAt: body.expiresAt, confirmation: 'shop',
+  } }
+}
+
+it('introduces deployment through the admin migration and enforces the extra grant', async () => {
+  const migrations = await require('../../backend/migrate').readMigrations()
+  expect(migrations.find(m => m.version === 24).statements[0]).toContain("name: 'erd:deploy'")
+  const agent = await login()
+  for (const action of ['prepare', 'execute']) await agent.post(path + '/' + action).send(target).expect(403)
+  expect(mockConnect).not.toHaveBeenCalled()
+})
+
+it('requires the exact target, rejects supplied SQL and checks review expiry', async () => {
+  const { agent, execution } = await review()
+  for (const change of [{ confirmation: 'SHOP' }, { sql: 'SELECT 1' }, { schema: 'pg_catalog' }]) {
+    await agent.post(path + '/execute').send({ ...execution, ...change }).expect(400)
+  }
+  await agent.post(path + '/execute').send({ ...execution, expiresAt: 0 }).expect(409)
+  expect(mockConnect).not.toHaveBeenCalled()
+})
+
+it('commits only reviewed statements with an audit event on the same connection', async () => {
+  const { agent, execution, client, statements } = await review()
+  expect(statements[0]).toContain('CREATE TABLE "shop"."Customer"')
+  await agent.post(path + '/execute').send(execution).expect(200, { statementCount: 1 })
+  expect(client.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO audit_events'),
+    expect.arrayContaining(['erd_deployed', 'artist']))
+  expect(client.query).toHaveBeenCalledWith({ text: statements[0], queryMode: 'extended' })
+  expect(client.query).toHaveBeenLastCalledWith('COMMIT')
+  expect(client.release).toHaveBeenCalledTimes(1)
+})
+
+it.each(['catalog', 'revision', 'token', 'statement', 'audit'])('rolls back on %s failure', async failure => {
+  const { agent, execution, client } = await review()
+  if (failure === 'revision') mockRun.mockResolvedValueOnce(row({ model: { revision: 4 } }))
+  if (failure === 'token') execution.token = 'changed'
+  client.query.mockImplementation(async sql => {
+    if ((failure === 'statement' && sql.text) || (failure === 'audit' && String(sql).includes('INSERT INTO audit_events'))) {
+      throw new Error('private details')
+    }
+    return { rows: [failure === 'catalog' ? { ...snapshot, schemaOid: 123 } : snapshot] }
+  })
+  const result = await agent.post(path + '/execute').send(execution)
+    .expect(['statement', 'audit'].includes(failure) ? 503 : 409)
+  expect(result.text).not.toContain('private details')
+  expect(client.query).toHaveBeenLastCalledWith('ROLLBACK')
+  expect(client.query).not.toHaveBeenCalledWith('COMMIT')
+  expect(client.release).toHaveBeenCalledTimes(1)
+})
+
+it('checks the catalog again after obtaining table locks and stops if it changed', async () => {
+  const extra = { ...key, id: 'b', name: 'value', primary: false, nullable: true }
+  const catalog = { ...snapshot, tables: [{ name: table.name, owned: true, columns: [key],
+    constraints: [{ kind: 'p', columns: ['id'] }] }] }
+  const saved = { ...diagram, tables: [{ ...table, columns: [key, extra] }] }
+  const { agent, client, execution } = await review(saved, catalog)
+  let locked = false
+  client.query.mockImplementation(async sql => {
+    if (sql === 'LOCK TABLE ONLY "shop"."Customer" IN ACCESS EXCLUSIVE MODE') locked = true
+    return { rows: [locked ? { ...catalog, schemaOid: 20 } : catalog] }
+  })
+  await agent.post(path + '/execute').send(execution).expect(409)
+  expect(locked).toBe(true)
+  expect(client.query).toHaveBeenLastCalledWith('ROLLBACK')
+  expect(client.query.mock.calls.some(([sql]) => sql.text)).toBe(false)
+})
+
+it('reports an uncertain commit and removes the connection from the pool', async () => {
+  const { agent, client, execution } = await review()
+  client.query.mockImplementation(async sql => {
+    if (sql === 'COMMIT') throw new Error('Connection lost')
+    return { rows: [snapshot] }
+  })
+  const response = await agent.post(path + '/execute').send(execution).expect(503)
+  expect(response.body.error).toMatch(/Commit unconfirmed/)
+  expect(client.release).toHaveBeenCalledWith(true)
+})
+
+it('limits changes to existing tables and rejects infrastructure targets and invalid types', () => {
+  const live = { ...snapshot, tables: [{ name: table.name, owned: true, columns: [key],
+    constraints: [{ kind: 'p', columns: ['id'] }] }] }
+  const extra = { ...key, id: 'b', name: 'value', primary: false, nullable: true }
+  const plan = columns => buildPlan({ ...diagram, tables: [{ ...table, columns }] }, 'shop', live)
+  expect(plan([key, extra]).statements).toEqual(['ALTER TABLE ONLY "shop"."Customer" ADD COLUMN "value" INTEGER'])
+  expect(() => plan([{ ...key, dataType: 'TEXT' }])).toThrow(/match/)
+  expect(() => plan([key, { ...extra, nullable: false }])).toThrow(/nullable/)
+  expect(() => plan([key, { ...extra, dataType: 'MYSTERY' }])).toThrow(/Unsupported/)
+  expect(() => plan([key, { ...extra, defaultValue: '5' }])).toThrow(/nullable/)
+  for (const name of ['app_sessions', 'audit_events']) {
+    expect(() => buildPlan({ ...diagram, tables: [{ ...table, name }] }, 'shop', snapshot)).toThrow(/protected/)
+  }
+})
+
+it('adds foreign keys after both new tables and quotes identifiers and literals', () => {
+  const fk = { ...key, id: 'b', name: 'customer', primary: false }
+  const text = { ...fk, id: 'c', dataType: 'TEXT', name: 'note', defaultValue: "O'Brien" }
+  const plan = buildPlan({ tables: [table, { name: 'Order"Item', columns: [fk, text] }],
+    relationships: [{ source: 'a', target: 'b', cardinality: '1:N' }] }, 'shop', snapshot)
+  expect(plan.statements[1]).toContain('"Order""Item"')
+  expect(plan.statements[1]).toContain("E'O''Brien'")
+  expect(plan.statements[2]).toContain('FOREIGN KEY ("customer") REFERENCES "shop"."Customer" ("id")')
 })

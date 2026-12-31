@@ -173,7 +173,7 @@ export default function Page9() {
       }}/>
     </Suspense>}
     {model && canImport && planning && <Suspense fallback="Loading deployment planner…">
-      <DeploymentDialog model={model} close={() => setPlanning(false)}/>
+      <DeploymentDialog model={model} canDeploy={permissions.includes('erd:deploy')} close={() => setPlanning(false)}/>
     </Suspense>}
     {copyMode === 'domain' && canImportDomain && <Suspense fallback="Loading domain import…">
       <DomainImportDialog models={models} close={() => setCopyMode(null)} saved={acceptCopy}/>

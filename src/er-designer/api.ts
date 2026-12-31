@@ -2,9 +2,14 @@ import { authenticatedFetch } from '../auth'
 import type { Model } from './types'
 
 type Selection = { schema: string, tables: string[] }
+type DeploymentTarget = { modelId: string, revision: number, schema: string }
+type DeploymentExecution = DeploymentTarget & { confirmation: string, token: string, expiresAt: number }
+export type DeploymentReview = { database: string, statements: string[], token: string, expiresAt: number }
 type Snapshot = { revision: number, label: string, notes: string }
 
-export async function request<T>(method: string, id = '', data?: Partial<Model> | Selection | Snapshot, signal?: AbortSignal): Promise<T> {
+type Payload = Partial<Model> | Selection | Snapshot | DeploymentTarget | DeploymentExecution
+
+export async function request<T>(method: string, id = '', data?: Payload, signal?: AbortSignal): Promise<T> {
   const result = await authenticatedFetch('/api/er-designer' + (id ? '/' + id : ''), {
     method, signal, cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },

@@ -24,6 +24,38 @@ cannot guarantee data compatibility, locking behavior, dependencies or all
 required privileges. Recheck after changes and test scripts on a disposable
 database before considering any deployment.
 
+### Controlled PostgreSQL deployment
+
+Apply Neo4j migration `V024__Add_er_deploy_permission.cypher` through the
+existing backend migration runner (`npm run migrate` in `backend`). Review
+pending migrations first. Restart the backend and sign in again. V024 grants
+`erd:deploy` to the admin role. Deployment requires this grant in addition
+to all three planner permissions. Only grant it to trusted operators.
+
+1. Back up the database and use a dedicated schema. Test first on a disposable copy.
+2. Run **Check readiness**. Review any differences against the saved model.
+3. Choose **Review deployment**. The server prepares SQL independently of the
+   download preview and its checkboxes. Only the statements in this confirmation
+   will be applied. Tables absent from the model are left alone.
+4. Check the database, schema, model revision and SQL. Type the exact schema
+   name and choose **Deploy now**. The review expires after five minutes and
+   is specific to this session and server process.
+
+Supported changes include new tables with keys and typed defaults, foreign
+keys between new tables, and new nullable columns without defaults or
+constraints on existing ordinary tables. Changes to existing columns, key
+removal, many-to-many expansion, inherited tables and unverifiable existing
+defaults require manual review outside this workflow. Application session and
+audit tables are protected. No client SQL is accepted.
+
+The server checks the saved model revision and catalog again. Deployment can
+briefly take exclusive locks on modeled existing tables. Lock waits time out
+after three seconds and each statement has a 15-second timeout. A failed
+transaction rolls back. Success is audited in the same transaction and failure
+is logged separately. A lost connection at commit can leave the outcome
+unknown. Inspect the live schema and audit log before any retry. Committed
+changes require a separate recovery plan.
+
 ### Import from Domain Designer
 
 In **ER Designer → Import Domain**, choose a project and optionally limit it to

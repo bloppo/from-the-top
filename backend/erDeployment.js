@@ -5,7 +5,7 @@ const accessible = `n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
 const schemas = `SELECT n.nspname AS name FROM pg_catalog.pg_namespace n
   WHERE ${accessible} ORDER BY n.nspname`
 
-const inspect = `SELECT current_database() AS database,
+const inspect = `SELECT current_database() AS database, n.oid AS "schemaOid",
   current_setting('transaction_read_only')::boolean AS "readOnly",
   has_schema_privilege(n.oid, 'CREATE') AS "canCreate",
   EXISTS (SELECT FROM pg_catalog.pg_class t WHERE t.relnamespace = n.oid
@@ -14,7 +14,9 @@ const inspect = `SELECT current_database() AS database,
   ARRAY(SELECT t.relname::text FROM pg_catalog.pg_class t WHERE t.relnamespace = n.oid
     AND (t.relkind NOT IN ('r','p') OR t.relispartition) AND t.relname = ANY($2::text[])) AS conflicts,
   ARRAY(SELECT row_to_json(info) FROM (
-    SELECT t.relname AS name, pg_has_role(t.relowner, 'USAGE') AS owned,
+    SELECT t.relname AS name, t.oid, pg_has_role(t.relowner, 'USAGE') AS owned,
+      (t.relkind <> 'r' OR t.relhassubclass OR EXISTS
+        (SELECT FROM pg_catalog.pg_inherits i WHERE i.inhrelid = t.oid)) AS inherited,
     ARRAY(SELECT json_build_object(
       'name', a.attname, 'dataType', format_type(a.atttypid, a.atttypmod),
       'nullable', NOT a.attnotnull, 'hasDefault', a.atthasdef OR a.attidentity <> '')
@@ -30,7 +32,7 @@ const inspect = `SELECT current_database() AS database,
       LEFT JOIN pg_catalog.pg_class r ON r.oid = k.confrelid
       LEFT JOIN pg_catalog.pg_namespace s ON s.oid = r.relnamespace
       LEFT JOIN pg_catalog.pg_attribute f ON f.attrelid = r.oid AND f.attnum = k.confkey[1]
-      WHERE k.conrelid = t.oid AND k.contype IN ('p','u','f','c')) AS constraints
+      WHERE k.conrelid = t.oid AND k.contype IN ('p','u','f','c') ORDER BY k.oid) AS constraints
     FROM pg_catalog.pg_class t
     WHERE t.relnamespace = n.oid AND t.relkind IN ('r','p') AND NOT t.relispartition
       AND has_table_privilege(t.oid, 'SELECT')
@@ -38,9 +40,11 @@ const inspect = `SELECT current_database() AS database,
   ) info) AS tables
   FROM pg_catalog.pg_namespace n WHERE ${accessible} AND n.nspname = $1`
 
-module.exports = function registerDeployment(app, base, { requirePermission, postgresPool }) {
+module.exports = function registerDeployment(app, base, services) {
+  const { requirePermission, postgresPool } = services
   const path = base + '/deployment'
   app.use(path, requirePermission('erd:import'), requirePermission('erd:create'))
+  require('./erDeploymentExecutor')(app, path, services, inspect)
   app.get(path + '/schemas', async (_req, res) => {
     res.set('Cache-Control', 'no-store')
     if (!postgresPool) return res.status(503).json({ error: 'PostgreSQL is unavailable.' })

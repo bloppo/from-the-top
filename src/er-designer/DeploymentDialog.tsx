@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../components/ui/dialog'
-import { request } from './api'
+import { request, type DeploymentReview } from './api'
+import DeploymentConfirmation from './DeploymentConfirmation'
 import { button, input, type Model } from './types'
 import { planDeployment, type DeploymentPlan, type Snapshot } from './deploymentPlanner'
 import DeploymentSummary from './DeploymentSummary'
@@ -8,7 +9,11 @@ import SchemaDiffPanel from './SchemaDiffPanel'
 import MigrationPreview from './MigrationPreview'
 import { generateMigration } from './migrationGenerator'
 
-export default function DeploymentDialog({ model, close }: { model: Model, close: () => void }) {
+type Props = { model: Model, close: () => void, canDeploy?: boolean }
+
+export default function DeploymentDialog({ model, close, canDeploy = false }: Props) {
+  const [review, setReview] = useState<DeploymentReview | null>(null)
+  const [notice, setNotice] = useState('')
   const [schemas, setSchemas] = useState<string[]>([])
   const [schema, setSchema] = useState('')
   const [plan, setPlan] = useState<DeploymentPlan | null>(null)
@@ -32,6 +37,8 @@ export default function DeploymentDialog({ model, close }: { model: Model, close
   }, [attempt])
 
   function clear() {
+    setReview(null)
+    setNotice('')
     setError('')
     setPlan(null)
     setSelected(new Set())
@@ -48,6 +55,20 @@ export default function DeploymentDialog({ model, close }: { model: Model, close
     } finally { setBusy(false) }
   }
 
+  async function prepare() {
+    setBusy(true)
+    setError('')
+    try {
+      setReview(await request<DeploymentReview>('POST', 'deployment/prepare', {
+        modelId: model.id, revision: model.revision, schema,
+      }))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to prepare deployment.')
+    } finally { setBusy(false) }
+  }
+
+  if (review && canDeploy) return <DeploymentConfirmation model={model} schema={schema} review={review}
+    back={clear} done={message => { clear(); setNotice(message) }}/>
   if (preview && sql) return <MigrationPreview name={model.name} sql={sql} close={() => setPreview(false)}/>
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
@@ -66,6 +87,7 @@ export default function DeploymentDialog({ model, close }: { model: Model, close
         }}>Refresh schemas</button>
       </div>
       {busy && <p role="status">Reading PostgreSQL catalog…</p>}
+      {notice && <p role="status" className="text-emerald-800">{notice}</p>}
       {!model.tables.length && <p>Add a table before planning a deployment.</p>}
       {error && <p role="alert" className="text-red-800">{error}</p>}
       {plan && <>
@@ -80,7 +102,10 @@ export default function DeploymentDialog({ model, close }: { model: Model, close
       </>}
       <div className="flex justify-end gap-2">
         <button className={button} onClick={close}>Close</button>
-        <button className={button} disabled={!sql} onClick={() => setPreview(true)}>Preview SQL</button>
+        <button className={button} disabled={busy || !sql} onClick={() => setPreview(true)}>Preview SQL</button>
+        {canDeploy && plan && <button className={button}
+          disabled={busy || plan.status === 'Blocked' || !plan.diff.changes.length}
+          onClick={() => void prepare()}>Review deployment</button>}
       </div>
     </DialogContent>
   </Dialog>

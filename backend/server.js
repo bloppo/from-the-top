@@ -135,7 +135,8 @@ async function auditLog(request, eventType, details = {}) {
   const metadata = {}
   for (const key of [
     'role', 'changedPassword', 'changedRole', 'disabled', 'previousRoles', 'newRoles',
-    'previousDisabled', 'added', 'removed', 'revokedCount', 'modelId', 'modelKind',
+      'previousDisabled', 'added', 'removed', 'revokedCount', 'modelId', 'modelKind',
+      'revision', 'schema', 'statementCount', 'outcome',
   ]) {
     if (details[key] !== undefined) metadata[key] = details[key]
   }
@@ -580,6 +581,9 @@ registerDomainDesigner(app, {
 
 registerERDesigner(app, {
   postgresPool,
+  recordDeployment: (client, req, metadata) => createPostgresAuditLogStore(client).record({
+    eventType: 'erd_deployed', actorUsername: req.session.username, ipAddress: req.ip, metadata,
+  }),
   requireAuthentication, requirePermission, runNeo4jQuery, runNeo4jTransaction, auditLog,
 })
 

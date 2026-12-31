@@ -17,7 +17,8 @@ export default function DeploymentSummary({ plan }: { plan: DeploymentPlan }) {
     </dl>
     {blockers.map(message => <p role="alert" className="text-red-800" key={message}>{message}</p>)}
     <p>High risk includes type conversions and drops. Manual changes have no SQL.
-      Risky operations start excluded. Selections only affect the preview.</p>
+      Risky operations start excluded. Selections only affect the downloadable SQL preview.
+      Deployment uses a separate server review of new tables and nullable column additions.</p>
     <p className="text-slate-600">Catalog checks cannot verify row data, every dependency or all runtime privileges.</p>
   </section>
 }
