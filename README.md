@@ -131,6 +131,37 @@ file (extract it first for ZIP backups). Review the diagram, choose an unused
 name and select **Import as new model**. **Duplicate** requires create permission
 and copies the selected revision directly. Both operations start a new history.
 
+### Generate an application from both designers
+
+With `erd:read` and `designer:read`, open **ER Designer → Code → Generate
+Application**. Select a domain project, optionally choose a bounded context,
+and enter an application name. Use a saved ER model created with **Import
+Domain** or choose **Derive from domain (temporary)** to preview a schema
+without saving it. You need an open ER model to reach the Code view.
+
+The generator checks the selected schema against the domain mapping. Matching
+uses table and column names, PostgreSQL types, nullability, defaults, keys
+and relationships. Layout and diagram identifiers can differ. Resolve
+structural differences before downloading. Expand each entity to inspect
+embedded field paths and referenced keys. Neither source model is updated.
+
+**Download Application ZIP** includes one React, Express and PostgreSQL project.
+Open its README for installation instructions. Run `npm install` and
+`npm run build` in the extracted directory. With mapping tests enabled,
+`npm test` checks entity conversion and insert calls with mock repositories.
+No database is required for these tests.
+
+- `application/mappings` supplies typed row conversions, reference resolvers
+  and repository insert helpers. Callers provide entity lookups when reading
+  foreign keys. The generated API uses the mappings to validate enum inputs.
+- `documentation/mappings.json` records field paths and implementation tasks.
+  `documentation/domain.json` describes the selected domain and its links.
+- Optional commands, behaviors, business rules and event handlers are
+  scaffolding. Their unimplemented methods throw until you supply the logic.
+  Generated CRUD routes operate independently of command handlers.
+- Review descriptions, column defaults and model names before sharing. The
+  ZIP includes no application records or environment credentials.
+
 ### ER Designer project export
 
 Open a model and select **Code → Live Preview** to try the generated React pages

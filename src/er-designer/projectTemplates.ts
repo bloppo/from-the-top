@@ -17,12 +17,26 @@ const tsconfig = {
   include: ['frontend', 'backend', 'shared', 'vite.config.ts'],
 }
 
-export function projectTemplates(names: string[], labels: string[], permissions: string[]) {
+type Application = { name: string, paths: (string | undefined)[] }
+
+export function projectTemplates(names: string[], labels: string[], permissions: string[], application?: Application) {
   const imports = names.flatMap(n => [
     `import { register${n}Api } from './routes/${n}.api.js'`,
     `import { ${n}Repository } from './repositories/${n}.repository.js'`,
   ])
   const register = names.map(n => `register${n}Api<RequestHandler>(app, new ${n}Repository(pool), access)`)
+  if (application) {
+    names.forEach((name, i) => {
+      imports.push(`import { validChoices as choices${i} } from '../application/mappings/${name}.js'`)
+      register.unshift(`app.use(${JSON.stringify(application.paths[i])}, (req, res, next) => {
+  if (['POST', 'PATCH'].includes(req.method) && req.body && !choices${i}(req.body)) {
+    res.status(400).json({ error: 'Invalid enum value.' })
+    return
+  }
+  next()
+})`)
+    })
+  }
   const server = `import express, { type RequestHandler } from 'express'
 import { Pool } from 'pg'
 ${imports.join('\n')}
@@ -70,7 +84,7 @@ function App({ permissions }: { permissions: string[] }) {
   const [selected, select] = useState(0)
   const Page = pages[selected]
   return <main className="mx-auto max-w-7xl space-y-6 p-6">
-    <nav className="flex flex-wrap gap-2">{labels.map((label, i) =>
+    ${application ? '<h1 className="text-2xl font-semibold">{' + JSON.stringify(application.name) + '}</h1>\n    ' : ''}<nav className="flex flex-wrap gap-2">{labels.map((label, i) =>
       <button key={i} aria-pressed={selected === i} onClick={() => select(i)}
         className="rounded-md bg-blue-100 px-4 py-2 aria-pressed:bg-blue-800 aria-pressed:text-white">{label}</button>)}</nav>
     <Page permissions={permissions}/>

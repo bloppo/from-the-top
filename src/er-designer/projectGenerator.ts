@@ -16,6 +16,7 @@ export function checkImports(files: Project['files']) {
   for (const [path, content] of Object.entries(files)) {
     if (!/\.tsx?$/.test(path)) continue
     for (const [, target] of content.matchAll(/^import (?:.* from )?'([^']+)'/gm)) {
+      if (target === 'node:test' || target === 'node:assert/strict') continue
       if (target.startsWith('.')) {
         const local = new URL(target, 'https://project.local/' + path).pathname.slice(1).replace(/\.js$/, '.ts')
         if (files[local] || files[local + 'x']) continue
@@ -26,7 +27,7 @@ export function checkImports(files: Project['files']) {
   return errors
 }
 
-export function generateProject(model: Model): Project {
+export function generateProject(model: Model, applicationName?: string): Project {
   const { sql, issues } = generateSQL(model)
   const errors: string[] = []
   const warnings: string[] = []
@@ -45,7 +46,8 @@ export function generateProject(model: Model): Project {
   const types = generateTypeScript(model)
   const permissions = new Set(specs.flatMap(s => s.routes.map(r => r.permission)))
   const files: Project['files'] = {
-    ...projectTemplates(types.map(t => t.typeName), types.map(t => t.tableName), [...permissions]),
+    ...projectTemplates(types.map(t => t.typeName), types.map(t => t.tableName), [...permissions],
+      applicationName ? { name: applicationName, paths: specs.map(s => s.routes.find(r => r.method === 'findAll')?.path) } : undefined),
     'database/schema.sql': sql,
     'documentation/model.md': documentation(model, 'md'),
   }
@@ -77,6 +79,7 @@ export function generateProject(model: Model): Project {
       })
     }
   }
-  errors.push(...checkImports(files))
+  // Combined exports check the complete import graph after attaching domain mappings.
+  if (!applicationName) errors.push(...checkImports(files))
   return { files, errors, warnings: [...new Set(warnings)] }
 }

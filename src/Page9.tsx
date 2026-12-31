@@ -136,7 +136,8 @@ export default function Page9() {
       {result?.sql && report?.preview && <SQLPreview name={model.name} sql={result.sql}
         close={() => setReport({ model, preview: false })}/>}
       {model && view !== 'Diagram' ? <Suspense fallback="Loading view…">
-        {view === 'Code' ? <CodeGeneration key={model.id} model={model}/> :
+        {view === 'Code' ? <CodeGeneration key={model.id} model={model}
+          applicationModels={permissions.includes('designer:read') ? models : undefined}/> :
           view === 'Dictionary' ? <DataDictionary key={model.id} model={model} actions={actions}/> :
           <Documentation model={model} actions={actions}/>}
       </Suspense> : model?.tables.length ? <>

@@ -13,7 +13,10 @@ import type { Model } from './types'
 
 const LivePreview = lazy(() => import('./LivePreview'))
 
-export default function CodeGeneration({ model }: { model: Model }) {
+const ApplicationGeneratorDialog = lazy(() => import('./ApplicationGeneratorDialog'))
+
+export default function CodeGeneration({ model, applicationModels }: { model: Model, applicationModels?: Model[] }) {
+  const [application, showApplication] = useState(false)
   const [preview, showPreview] = useState(false)
   const project = useMemo(() => generateProject(model), [model])
   const blocked = project.errors.length > 0
@@ -40,6 +43,10 @@ export default function CodeGeneration({ model }: { model: Model }) {
     <div className="flex flex-wrap items-center gap-2">
       <button className={button} disabled={blocked} onClick={() => showPreview(true)}>Live Preview</button>
       <button className={button} disabled={blocked} onClick={() => downloadProject(project)}>Download Project ZIP</button>
+      {applicationModels && <button className={button} onClick={() => showApplication(true)}>Generate Application</button>}
+      {applicationModels && application && <Suspense fallback="Loading generator…">
+        <ApplicationGeneratorDialog model={model} models={applicationModels} close={() => showApplication(false)}/>
+      </Suspense>}
       {!!project.warnings.length && <details className="text-sm text-amber-800">
         <summary>Project warnings ({project.warnings.length})</summary>
         {project.warnings.map(message => <p key={message}>{message}</p>)}
