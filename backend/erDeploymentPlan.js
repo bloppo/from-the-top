@@ -45,7 +45,8 @@ function buildPlan(model, schema, snapshot) {
   const unique = new Set(model.relationships.filter(r => r.cardinality === '1:1').map(r => r.target))
   const tables = new Map()
   for (const table of model.tables) {
-    requirePlan(!/^(app_sessions|audit_events|audit_events_id_seq)$/i.test(table.name), 'Application infrastructure is protected.')
+    requirePlan(!/^(app_sessions|audit_events|audit_events_id_seq|deployment_history)$/i.test(table.name),
+      'Application infrastructure is protected.')
     requirePlan(table.columns.length && !tables.has(table.name), 'Invalid or empty table.')
     tables.set(table.name, table)
     const keys = table.columns.filter(c => c.primary)

@@ -136,7 +136,7 @@ async function auditLog(request, eventType, details = {}) {
   for (const key of [
     'role', 'changedPassword', 'changedRole', 'disabled', 'previousRoles', 'newRoles',
       'previousDisabled', 'added', 'removed', 'revokedCount', 'modelId', 'modelKind',
-      'revision', 'schema', 'statementCount', 'outcome',
+      'revision', 'schema', 'statementCount', 'outcome', 'deploymentId',
   ]) {
     if (details[key] !== undefined) metadata[key] = details[key]
   }

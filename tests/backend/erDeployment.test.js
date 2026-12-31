@@ -130,22 +130,30 @@ it('commits only reviewed statements with an audit event on the same connection'
   expect(client.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO audit_events'),
     expect.arrayContaining(['erd_deployed', 'artist']))
   expect(client.query).toHaveBeenCalledWith({ text: statements[0], queryMode: 'extended' })
+  const calls = client.query.mock.calls
+  const insert = calls.findIndex(([sql]) => String(sql).includes('INSERT INTO er_operations.deployment_history'))
+  expect(insert).toBeGreaterThan(calls.findIndex(([sql]) => sql.text === statements[0]))
+  expect(calls[insert][1]).toEqual(expect.arrayContaining(['committed', JSON.stringify(statements), '[]']))
   expect(client.query).toHaveBeenLastCalledWith('COMMIT')
   expect(client.release).toHaveBeenCalledTimes(1)
 })
 
-it.each(['catalog', 'revision', 'token', 'statement', 'audit'])('rolls back on %s failure', async failure => {
+it.each(['catalog', 'revision', 'token', 'statement', 'audit', 'history'])('rolls back on %s failure', async failure => {
   const { agent, execution, client } = await review()
   if (failure === 'revision') mockRun.mockResolvedValueOnce(row({ model: { revision: 4 } }))
   if (failure === 'token') execution.token = 'changed'
   client.query.mockImplementation(async sql => {
-    if ((failure === 'statement' && sql.text) || (failure === 'audit' && String(sql).includes('INSERT INTO audit_events'))) {
+    if ((failure === 'statement' && sql.text) || (failure === 'audit' && String(sql).includes('INSERT INTO audit_events')) ||
+        (failure === 'history' && String(sql).includes('INSERT INTO er_operations.deployment_history'))) {
       throw new Error('private details')
     }
     return { rows: [failure === 'catalog' ? { ...snapshot, schemaOid: 123 } : snapshot] }
   })
   const result = await agent.post(path + '/execute').send(execution)
-    .expect(['statement', 'audit'].includes(failure) ? 503 : 409)
+    .expect(['statement', 'audit', 'history'].includes(failure) ? 503 : 409)
+  expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO er_operations.deployment_history'),
+    expect.arrayContaining(['failed']))
+  expect(JSON.stringify(mockQuery.mock.calls)).not.toContain('private details')
   expect(result.text).not.toContain('private details')
   expect(client.query).toHaveBeenLastCalledWith('ROLLBACK')
   expect(client.query).not.toHaveBeenCalledWith('COMMIT')
@@ -177,6 +185,11 @@ it('reports an uncertain commit and removes the connection from the pool', async
   })
   const response = await agent.post(path + '/execute').send(execution).expect(503)
   expect(response.body.error).toMatch(/Commit unconfirmed/)
+  const success = client.query.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO er_operations.deployment_history'))
+  const uncertain = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO er_operations.deployment_history'))
+  expect(uncertain[1][0]).toBe(success[1][0])
+  expect(uncertain[1]).toContain('unknown')
+  expect(uncertain[0]).toContain('ON CONFLICT (id) DO NOTHING')
   expect(client.release).toHaveBeenCalledWith(true)
 })
 
@@ -190,7 +203,7 @@ it('limits changes to existing tables and rejects infrastructure targets and inv
   expect(() => plan([key, { ...extra, nullable: false }])).toThrow(/nullable/)
   expect(() => plan([key, { ...extra, dataType: 'MYSTERY' }])).toThrow(/Unsupported/)
   expect(() => plan([key, { ...extra, defaultValue: '5' }])).toThrow(/nullable/)
-  for (const name of ['app_sessions', 'audit_events']) {
+  for (const name of ['app_sessions', 'audit_events', 'deployment_history']) {
     expect(() => buildPlan({ ...diagram, tables: [{ ...table, name }] }, 'shop', snapshot)).toThrow(/protected/)
   }
 })

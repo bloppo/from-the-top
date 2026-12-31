@@ -5,6 +5,16 @@ type Selection = { schema: string, tables: string[] }
 type DeploymentTarget = { modelId: string, revision: number, schema: string }
 type DeploymentExecution = DeploymentTarget & { confirmation: string, token: string, expiresAt: number }
 export type DeploymentReview = { database: string, statements: string[], token: string, expiresAt: number }
+export type DeploymentRun = {
+  id: string, recordedAt: string, actor: string | null, modelId: string | null, modelName: string | null,
+  revision: string | null, database: string, schema: string | null, outcome: 'committed' | 'failed' | 'unknown',
+  durationMs: string | null, statementCount: number | null, errorMessage: string | null, hasBaseline: boolean,
+}
+export type DeploymentRecord = DeploymentRun & { statements: string[] | null }
+export type DriftReport = {
+  id: string, recordedAt: string,
+  changes: { table: string, name?: string, kind: string, change: string, fields?: string[] }[],
+}
 type Snapshot = { revision: number, label: string, notes: string }
 
 type Payload = Partial<Model> | Selection | Snapshot | DeploymentTarget | DeploymentExecution

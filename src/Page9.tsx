@@ -21,6 +21,7 @@ const ModelImportDialog = lazy(() => import('./er-designer/ModelImportDialog'))
 const DomainImportDialog = lazy(() => import('./er-designer/DomainImportDialog'))
 const CompareDialog = lazy(() => import('./er-designer/CompareDialog'))
 const DeploymentDialog = lazy(() => import('./er-designer/DeploymentDialog'))
+const DeploymentHistoryDialog = lazy(() => import('./er-designer/DeploymentHistoryDialog'))
 const HistoryDialog = lazy(() => import('./er-designer/HistoryDialog'))
 
 export default function Page9() {
@@ -29,10 +30,12 @@ export default function Page9() {
   const [copyMode, setCopyMode] = useState<'import' | 'duplicate' | 'domain' | null>(null)
   const [comparing, setComparing] = useState(false)
   const [planning, setPlanning] = useState(false)
+  const [showDeployments, setShowDeployments] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [view, setView] = useState<DesignerView>('Diagram')
   const canImport = permissions.includes('erd:create') && permissions.includes('erd:import')
   const canImportDomain = canImport && permissions.includes('designer:read')
+  const canDeploy = canImport && permissions.includes('erd:deploy')
   const [models, setModels] = useState<Model[]>([])
   const [selected, select] = useState('')
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -115,9 +118,11 @@ export default function Page9() {
         {canImport && <button className={button} onClick={() => setImporting(true)}>Import SQL</button>}
         {canImport && <button className={button} onClick={() => setCopyMode('import')}>Import Model</button>}
         {canImportDomain && <button className={button} onClick={() => setCopyMode('domain')}>Import Domain</button>}
+        {!model && canDeploy && <button className={button} onClick={() => setShowDeployments(true)}>Deployment History</button>}
         {model && <ERToolbar model={model} actions={actions} view={view} show={setView}
           models={models} duplicate={() => setCopyMode('duplicate')}
           plan={canImport ? () => setPlanning(true) : undefined}
+          deployments={canDeploy ? () => setShowDeployments(true) : undefined}
           history={() => setShowHistory(true)} compare={() => setComparing(true)} inspect={preview => {
           if (!preview) setView('Diagram')
           setFocus(null)
@@ -173,7 +178,10 @@ export default function Page9() {
       }}/>
     </Suspense>}
     {model && canImport && planning && <Suspense fallback="Loading deployment planner…">
-      <DeploymentDialog model={model} canDeploy={permissions.includes('erd:deploy')} close={() => setPlanning(false)}/>
+      <DeploymentDialog model={model} canDeploy={canDeploy} close={() => setPlanning(false)}/>
+    </Suspense>}
+    {canDeploy && showDeployments && <Suspense fallback="Loading deployment history…">
+      <DeploymentHistoryDialog close={() => setShowDeployments(false)}/>
     </Suspense>}
     {copyMode === 'domain' && canImportDomain && <Suspense fallback="Loading domain import…">
       <DomainImportDialog models={models} close={() => setCopyMode(null)} saved={acceptCopy}/>

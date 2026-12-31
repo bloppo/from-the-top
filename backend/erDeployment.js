@@ -1,5 +1,5 @@
 // One catalog snapshot per check. Never accept SQL or read application rows.
-const accessible = `n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+const accessible = `n.nspname !~ '^pg_' AND n.nspname NOT IN ('information_schema', 'er_operations')
   AND has_schema_privilege(n.oid, 'USAGE')`
 
 const schemas = `SELECT n.nspname AS name FROM pg_catalog.pg_namespace n
@@ -45,6 +45,7 @@ module.exports = function registerDeployment(app, base, services) {
   const path = base + '/deployment'
   app.use(path, requirePermission('erd:import'), requirePermission('erd:create'))
   require('./erDeploymentExecutor')(app, path, services, inspect)
+  require('./erDeploymentHistory').register(app, path, services)
   app.get(path + '/schemas', async (_req, res) => {
     res.set('Cache-Control', 'no-store')
     if (!postgresPool) return res.status(503).json({ error: 'PostgreSQL is unavailable.' })

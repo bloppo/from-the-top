@@ -56,6 +56,46 @@ is logged separately. A lost connection at commit can leave the outcome
 unknown. Inspect the live schema and audit log before any retry. Committed
 changes require a separate recovery plan.
 
+### Deployment History and drift checks
+
+Before enabling deployment on this version, back up the application database.
+Apply [001_er_deployment_history.sql](backend/migrations/001_er_deployment_history.sql)
+to the PostgreSQL database used by the backend. Use the application owner and
+the same search path as the backend so the existing `audit_events` table is
+visible. For example, from the repository root with a configured psql service:
+
+```sh
+psql "service=from_the_top" -v ON_ERROR_STOP=1 -f backend/migrations/001_er_deployment_history.sql
+```
+
+Replace the example service name with your PostgreSQL connection profile.
+This SQL file is separate from the Neo4j migration runner. It creates the
+protected `er_operations.deployment_history` table and indexes and imports
+available older audit summaries. Reapplying it does not duplicate those rows.
+Restart the backend after installation. No additional role grant is required
+beyond the deployment permissions, including `erd:deploy`.
+
+In **ER Designer → Deployment History**, search by model, user, database or
+schema. Filter the latest results by outcome. Open **Details** for read-only
+SQL, elapsed time before commit, actor, target and model revision. A failed
+attempt lists statements submitted up to the failure. An uncertain result
+requires verification before retrying. Older audit records have no SQL,
+duration or catalog snapshot. History remains available after model deletion.
+
+**Check schema drift** reads the live catalog and compares it with the last
+successful deployment to that database and schema, even when viewing an
+older run or another model. It compares ordinary and partitioned parent
+tables, columns, defaults, keys, checks and foreign keys. It excludes row
+data, standalone indexes, views, triggers, child partitions and grants.
+Renames appear as removals and additions. Missing baselines and incomplete
+access are reported explicitly. This check never applies changes.
+
+Successful deployments require their history record and post-change schema
+snapshot to commit with the DDL. Failure logging is best effort after rollback.
+Protect the history table and its backups like the schema itself. SQL and
+catalog definitions can contain sensitive default values. No automatic
+retention cleanup runs.
+
 ### Import from Domain Designer
 
 In **ER Designer → Import Domain**, choose a project and optionally limit it to

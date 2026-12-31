@@ -3,12 +3,12 @@ import { exportModels } from './modelExport'
 import { button, designerViews, type Actions, type DesignerView, type Model } from './types'
 
 type Props = {
-  models: Model[], duplicate: () => void, plan?: () => void
+  models: Model[], duplicate: () => void, plan?: () => void, deployments?: () => void
   model: Model, actions: Actions, deleteModel: () => void, inspect: (preview: boolean) => void,
   compare: () => void, history: () => void, view: DesignerView, show: (view: DesignerView) => void
 }
 
-export default function ERToolbar({ model, models, duplicate, actions, deleteModel, inspect, compare, history, view, show, plan }: Props) {
+export default function ERToolbar({ model, models, duplicate, actions, deleteModel, inspect, compare, history, view, show, plan, deployments }: Props) {
   return <>
     <div className="flex flex-wrap gap-1 rounded-lg bg-blue-50 p-1">
       {designerViews.map(label =>
@@ -18,6 +18,7 @@ export default function ERToolbar({ model, models, duplicate, actions, deleteMod
     <button className={button} onClick={() => inspect(false)}>Validate</button>
     <button className={button} onClick={compare}>Compare</button>
     {plan && <button className={button} onClick={plan}>Plan deployment</button>}
+    {deployments && <button className={button} onClick={deployments}>Deployment History</button>}
     <button className={button} onClick={history}>History</button>
     <button className={button} onClick={() => exportModels(model)}>Export Model</button>
     <button className={button} onClick={() => exportModels(models)}>Export All</button>
