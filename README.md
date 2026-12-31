@@ -3,6 +3,27 @@
 Authenticated React/Vite frontend with an Express API, Neo4j persistence, and
 role-based authorization.
 
+### PostgreSQL deployment planning
+
+Open **ER Designer → Plan deployment**, select a schema in the configured
+PostgreSQL database and choose **Check readiness**. This requires `erd:read`,
+`erd:create` and `erd:import`. Restart the backend after installing this update.
+The planner reads catalog metadata only. It never applies migrations.
+
+The comparison covers the entire selected schema, including unrelated tables.
+Use an isolated target schema when possible. Empty schemas are supported.
+Inaccessible tables or more than 200 tables prevent a complete check.
+The planner checks the connection's read-only setting, schema creation rights,
+ownership of affected tables and conflicting relation names.
+
+Review warnings, manual changes and omissions before using **Preview SQL**.
+Type conversions and drops are high risk. Risky steps are excluded unless
+selected explicitly. A blocked plan can still show draft SQL for review when
+only permissions or connection settings are blocking it. A passing check
+cannot guarantee data compatibility, locking behavior, dependencies or all
+required privileges. Recheck after changes and test scripts on a disposable
+database before considering any deployment.
+
 ### Import from Domain Designer
 
 In **ER Designer → Import Domain**, choose a project and optionally limit it to

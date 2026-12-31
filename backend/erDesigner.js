@@ -96,6 +96,7 @@ module.exports = function registerERDesigner(app, services) {
   const projection = 'm { .id, .name, .revision, .document } AS model'
   app.use(path, requireAuthentication, requirePermission('erd:read'))
   require('./erImport')(app, path, services, (req, res) => write(req, res, 'import'))
+  require('./erDeployment')(app, path, services)
   history.register(app, path, services, write, unpack)
   app.get(path, async (_req, res) => {
     try {

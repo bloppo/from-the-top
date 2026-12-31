@@ -20,6 +20,7 @@ const ImportDialog = lazy(() => import('./er-designer/ImportDialog'))
 const ModelImportDialog = lazy(() => import('./er-designer/ModelImportDialog'))
 const DomainImportDialog = lazy(() => import('./er-designer/DomainImportDialog'))
 const CompareDialog = lazy(() => import('./er-designer/CompareDialog'))
+const DeploymentDialog = lazy(() => import('./er-designer/DeploymentDialog'))
 const HistoryDialog = lazy(() => import('./er-designer/HistoryDialog'))
 
 export default function Page9() {
@@ -27,6 +28,7 @@ export default function Page9() {
   const [importing, setImporting] = useState(false)
   const [copyMode, setCopyMode] = useState<'import' | 'duplicate' | 'domain' | null>(null)
   const [comparing, setComparing] = useState(false)
+  const [planning, setPlanning] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [view, setView] = useState<DesignerView>('Diagram')
   const canImport = permissions.includes('erd:create') && permissions.includes('erd:import')
@@ -115,6 +117,7 @@ export default function Page9() {
         {canImportDomain && <button className={button} onClick={() => setCopyMode('domain')}>Import Domain</button>}
         {model && <ERToolbar model={model} actions={actions} view={view} show={setView}
           models={models} duplicate={() => setCopyMode('duplicate')}
+          plan={canImport ? () => setPlanning(true) : undefined}
           history={() => setShowHistory(true)} compare={() => setComparing(true)} inspect={preview => {
           if (!preview) setView('Diagram')
           setFocus(null)
@@ -168,6 +171,9 @@ export default function Page9() {
         setError('')
         setImporting(false)
       }}/>
+    </Suspense>}
+    {model && canImport && planning && <Suspense fallback="Loading deployment planner…">
+      <DeploymentDialog model={model} close={() => setPlanning(false)}/>
     </Suspense>}
     {copyMode === 'domain' && canImportDomain && <Suspense fallback="Loading domain import…">
       <DomainImportDialog models={models} close={() => setCopyMode(null)} saved={acceptCopy}/>
