@@ -1,0 +1,24 @@
+.sculpture-preview .sculpture-sheet {
+  width: 100%;
+  height: 100%;
+  max-height: 68vh;
+}
+#sculpture-print { display: none; }
+@media print {
+  body:has(> #sculpture-print), html:has(#sculpture-print) {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+  body:has(> #sculpture-print) > :not(#sculpture-print) { display: none !important; }
+  #sculpture-print { display: block; }
+  #sculpture-print .sculpture-sheet {
+    display: block;
+    max-width: none;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+  #sculpture-print .sculpture-sheet + .sculpture-sheet { break-before: page; }
+}

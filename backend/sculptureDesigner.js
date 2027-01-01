@@ -8,18 +8,57 @@ function check(ok, message, status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status })
 }
 
+function fabricationSettings(value) {
+  if (value === undefined) return
+  const {tabs,output} = value ?? {}
+  const {settings,overrides} = tabs ?? {}
+  const {paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions} = output ?? {}
+  check(['US Letter','US Legal','A4','A3'].includes(paper) &&
+    ['Automatic','Portrait','Landscape'].includes(orientation) &&
+    ['Selected panel','Selected pattern','All unique patterns','All panels'].includes(scope) &&
+    Number.isFinite(margin) && margin >= 0 && margin <= 70 &&
+    [calibration,panelIds,edgeIds,foldLines,dimensions,settings?.enabled,settings?.foldLines,settings?.dimensions]
+      .every(v => typeof v === 'boolean'),'Invalid fabrication settings.')
+  function size(input) {
+    const {depth,clearance,taper,shape} = input ?? {}
+    check([depth,clearance,taper].every(Number.isFinite) && depth > 0 && clearance >= 0 && taper >= 0 && taper < 90 &&
+      ['Rectangular','Trapezoidal'].includes(shape),'Invalid tab dimensions.')
+    return {depth,clearance,taper,shape}
+  }
+  const clean = {}
+  check(overrides && typeof overrides === 'object' && !Array.isArray(overrides) &&
+    Object.keys(overrides).length <= 15000,'Invalid tab overrides.')
+  for (const [id,entry] of Object.entries(overrides)) {
+    check(/^E(?:0[1-9]|[1-9]\d{1,4})$/.test(id) && entry && typeof entry === 'object' && !Array.isArray(entry) &&
+      (entry.owner == null || (typeof entry.owner === 'string' && /^P(?:0[1-9]|[1-9]\d{1,4})$/.test(entry.owner))),
+    'Invalid tab assignment.')
+    clean[id] = {owner:entry.owner,dimensions:entry.dimensions === undefined ? undefined : size(entry.dimensions)}
+  }
+  return {tabs:{settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
+    overrides:clean},output:{paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions}}
+}
+
 function configuration(input) {
+  const fabrication = fabricationSettings(input?.fabrication)
   const { geometryVersion, modelType, edgeLength, unit, frequency, projection, display } = input ?? {}
   const { edges, surfaces, labels, separation } = display ?? {}
   check([edges,surfaces,labels].every(value => typeof value === 'boolean') &&
     Number.isInteger(separation) && separation >= 0 && separation <= 100, 'Invalid display settings.')
-  if (geometryVersion === 2) return validateMesh(input, {edges,surfaces,labels,separation})
+  if (geometryVersion === 2) return validateMesh(input, {edges,surfaces,labels,separation}, fabrication)
   check(geometryVersion === 1 && unit === 'mm' &&
     ['Tetrahedron','Cube','Octahedron','Dodecahedron','Icosahedron'].includes(modelType) &&
     Number.isFinite(edgeLength) && edgeLength >= 0.01 && edgeLength <= 1000000 &&
     Number.isInteger(frequency) && frequency >= 1 && frequency <= 4 &&
     ['Flat','Spherical'].includes(projection), 'Invalid or unsupported sculpture configuration.')
-  return { geometryVersion, modelType, edgeLength, unit, frequency, projection, display: { edges, surfaces, labels, separation } }
+  if (fabrication) {
+    const [faces,sides] = {Tetrahedron:[4,3],Cube:[6,4],Octahedron:[8,3],Dodecahedron:[12,5],Icosahedron:[20,3]}[modelType]
+    const panels = frequency === 1 ? faces : faces*(sides === 3 ? 1 : sides)*frequency**2
+    for (const [id,{owner}] of Object.entries(fabrication.tabs.overrides)) {
+      check(Number(id.slice(1)) <= panels*(frequency === 1 ? sides : 3)/2 &&
+        (!owner || Number(owner.slice(1)) <= panels),'Unknown tab edge or panel.')
+    }
+  }
+  return { fabrication, geometryVersion, modelType, edgeLength, unit, frequency, projection, display: { edges, surfaces, labels, separation } }
 }
 
 function unpack(record) {

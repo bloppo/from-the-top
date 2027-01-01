@@ -40,6 +40,16 @@ it('keeps a manual tab owner across workspace changes',async () => {
   expect(screen.getByLabelText('Tab owner')).toHaveValue('P05')
 })
 
+it('opens a unique export with quantity and can switch to all copies',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByText('Pattern Library'))
+  await user.click(screen.getByText('Export A01'))
+  expect(screen.getByText(/A01 × 20/)).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Export scope'),'All panels')
+  expect(screen.getByText('20 outlines · 20 sheets')).toBeVisible()
+})
+
 it('offers simplification for imported meshes only', async () => {
   const user = userEvent.setup()
   render(<Page10/>)

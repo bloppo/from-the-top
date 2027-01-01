@@ -1,3 +1,4 @@
+import { restore } from './persistence'
 import { authenticatedFetch } from '../auth'
 import type { Configuration, SavedDesign } from './types'
 
@@ -19,7 +20,11 @@ export type LibraryDesign = Omit<SavedDesign,'configuration'> & { configuration:
   Extract<Configuration, {geometryVersion:1}> |
   {geometryVersion:2, modelType:'Imported', filename:string, format:string, panelCount:number, originalPanels?:number} }
 export const listDesigns = () => request<LibraryDesign[]>('?summary=1')
-export const openDesign = (id: string) => request<SavedDesign>('/' + id)
+export async function openDesign(id:string) {
+  const design = await request<SavedDesign>('/'+id)
+  restore(design.configuration)
+  return design
+}
 export const saveDesign = (draft: Draft, current?: SavedDesign) => current
   ? request<SavedDesign>('/' + current.id, 'PUT', { ...draft, revision: current.revision })
   : request<SavedDesign>('', 'POST', draft)

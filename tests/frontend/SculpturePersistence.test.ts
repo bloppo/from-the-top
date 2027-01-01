@@ -1,3 +1,4 @@
+import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { blank, matches, panelCount, restore, serialize } from '../../src/sculpture-designer/persistence'
 import { solidNames } from '../../src/sculpture-designer/types'
 import { solid } from '../../src/sculpture-designer/solids'
@@ -11,6 +12,17 @@ it.each(solidNames)('restores %s parameters and panel counts', name => {
     expect(matches(serialize(saved.name,saved.length,saved.settings,saved.display),original)).toBe(true)
     expect(solid(saved.name,saved.length,saved.settings).panels).toHaveLength(panelCount(original))
   }
+})
+
+it('restores legacy defaults, tab overrides and printing preferences',() => {
+  expect(restore(blank).fabrication).toEqual(defaults)
+  const fabrication = {output:{...defaults.output,margin:13},tabs:{settings:{...defaults.tabs.settings,enabled:true},
+    overrides:{E01:{owner:'P05',dimensions:defaults.tabs.settings},E02:{owner:null}}}}
+  const saved = {...blank,fabrication}
+  expect(matches(saved,blank)).toBe(false)
+  expect(restore(JSON.parse(JSON.stringify(saved))).fabrication).toEqual(fabrication)
+  fabrication.tabs.overrides.E01.owner = 'P19'
+  expect(() => restore(saved)).toThrow(/tab assignment/)
 })
 
 it('restores version 2 geometry and detects scale changes', () => {

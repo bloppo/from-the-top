@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { defaults } from '../../src/sculpture-designer/exportSettings'
 import SculptureToolbar from '../../src/sculpture-designer/SculptureToolbar'
 import { blank } from '../../src/sculpture-designer/persistence'
 import * as api from '../../src/sculpture-designer/api'
@@ -13,6 +14,14 @@ const design = {id:'one',name:'Globe',revision:1,configuration:blank,description
 beforeEach(() => {
   mockPermissions.splice(1)
   jest.clearAllMocks()
+})
+
+it('reports invalid preferences and prevents saving without blocking workspace navigation',() => {
+  mockPermissions.push('sculpture:create')
+  const fabrication = {...defaults,output:{...defaults.output,margin:NaN}}
+  render(<SculptureToolbar configuration={{...blank,fabrication}} load={jest.fn()} invalid={false} switchTo={jest.fn()}/>)
+  expect(screen.getByText('Save')).toBeDisabled()
+  expect(screen.getByText('Export & Print')).toBeEnabled()
 })
 
 it('searches the shared library and opens a fresh copy for readers', async () => {

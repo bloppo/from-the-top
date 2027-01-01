@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { FlatPanel, PanelPattern } from './types'
 
-type Props = {
+type Props = { openExport?:(id:string) => void,
   patterns: PanelPattern[], panels: FlatPanel[], byPanel: Map<string,PanelPattern>,
   panel: FlatPanel, pattern: PanelPattern, library: boolean, select: (id:string) => void
 }
 
-export default function PatternLibrary({patterns,panels,byPanel,panel,pattern,library,select}: Props) {
+export default function PatternLibrary({patterns,panels,byPanel,panel,pattern,library,select,openExport}: Props) {
   const [query,search] = useState('')
   const [page,setPage] = useState(0)
   const term = query.trim().toUpperCase()
@@ -15,6 +15,9 @@ export default function PatternLibrary({patterns,panels,byPanel,panel,pattern,li
   const size = 30
   return <section>
     <h2 className="font-semibold">{library ? 'Patterns' : 'Panels'}</h2>
+    {openExport && <button className="mt-2 rounded-md bg-blue-100 px-2 py-1 text-blue-900" onClick={() => openExport(panel.id)}>
+      Export {library ? pattern.code : panel.id}
+    </button>}
     <input type="search" aria-label="Search panels or patterns" placeholder="Panel or pattern ID"
       className="my-2 w-full rounded-md border border-slate-300 p-2" value={query}
       onChange={e => {search(e.target.value); setPage(0)}}/>

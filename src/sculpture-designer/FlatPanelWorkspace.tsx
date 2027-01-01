@@ -11,9 +11,9 @@ import { fabricate, tabTotals } from './fabricationPatterns'
 import TabProperties from './TabProperties'
 import type { Sculpture, DevelopmentSettings, TabSession } from './types'
 
-type Props = { tabs?:TabSession, setTabs?:(tabs:TabSession) => void, model: Sculpture, selected: string, select: (id:string) => void, library: boolean, openAssembly?:(id:string) => void }
+type Props = { openExport?:(id:string) => void, tabs?:TabSession, setTabs?:(tabs:TabSession) => void, model: Sculpture, selected: string, select: (id:string) => void, library: boolean, openAssembly?:(id:string) => void }
 
-export default function FlatPanelWorkspace({model,selected,select,library,openAssembly,tabs,setTabs}: Props) {
+export default function FlatPanelWorkspace({model,selected,select,library,openAssembly,openExport,tabs,setTabs}: Props) {
   const [local,setLocal] = useState(defaultTabs)
   const session = tabs ?? local
   const update = setTabs ?? setLocal
@@ -42,7 +42,7 @@ export default function FlatPanelWorkspace({model,selected,select,library,openAs
   return <div className="grid min-h-0 gap-3 text-sm tabular-nums xl:flex-1 xl:grid-cols-[16rem_minmax(0,1fr)_17rem]">
     <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-3">
       <FlatPanelControls {...{settings,change}} tabs={session.settings} setTabs={next => update({...session,settings:next})}/>
-      <PatternLibrary key={String(library)} {...{library,patterns,panels,byPanel,panel,pattern,select}}/>
+      <PatternLibrary key={String(library)} {...{library,patterns,panels,byPanel,panel,pattern,select,openExport}}/>
     </aside>
     <FlatPanelViewer key={panel.id} tabs={session.settings} {...{panel,settings,selected,select,graph,active,pick}}/>
     <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4">

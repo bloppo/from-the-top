@@ -4,6 +4,8 @@ import { solid } from './sculpture-designer/solids'
 import { blank, restore, serialize } from './sculpture-designer/persistence'
 import type { Configuration, ImportedConfiguration, Workspace } from './sculpture-designer/types'
 import { defaultTabs } from './sculpture-designer/tabAssignment'
+import ExportWorkspace from './sculpture-designer/ExportWorkspace'
+import { defaultOutput } from './sculpture-designer/exportSettings'
 import FlatPanelWorkspace from './sculpture-designer/FlatPanelWorkspace'
 import AssemblyWorkspace from './sculpture-designer/AssemblyWorkspace'
 import { importedSculpture } from './sculpture-designer/meshNormalization'
@@ -16,6 +18,7 @@ import ModelControls from './sculpture-designer/ModelControls'
 import PropertiesInspector from './sculpture-designer/PropertiesInspector'
 
 export default function Page10() {
+  const [output,setOutput] = useState(defaultOutput)
   const [tabs,setTabs] = useState(defaultTabs)
   const [workspace, setWorkspace] = useState<Workspace>('3D Model')
   const [length, resize] = useState(blank.edgeLength)
@@ -37,7 +40,8 @@ export default function Page10() {
     resize(restored.length)
     setSettings(restored.settings)
     setDisplay(restored.display)
-    setTabs(defaultTabs)
+    setTabs(restored.fabrication.tabs)
+    setOutput(restored.fabrication.output)
     setSelected('')
     setInvalid(false)
     reset(value => value + 1)
@@ -79,10 +83,16 @@ export default function Page10() {
     if (event.key === 'Escape' && (workspace === '3D Model' || workspace === 'Assembly')) select('')
   }}>
     <PageHeading title="Sculpture Designer" description="Inspect flat panels, shared edges and fold angles." />
-    <SculptureToolbar configuration={imported ? {...imported,display:config.display} : config}
+    <SculptureToolbar configuration={{...(imported ? {...imported,display:config.display} : config),fabrication:{tabs,output}}}
       load={load} invalid={invalid} previewing={previewing} workspace={workspace} switchTo={setWorkspace}/>
-    {workspace === 'Assembly' ? <AssemblyWorkspace {...{model,selected,select,tabs}} openFlat={() => setWorkspace('Flat Panels')}/> :
+    {workspace === 'Export & Print' ? <ExportWorkspace {...{model,selected,select,tabs}} settings={output} change={setOutput}/> :
+    workspace === 'Assembly' ? <AssemblyWorkspace {...{model,selected,select,tabs}} openFlat={() => setWorkspace('Flat Panels')}/> :
     workspace !== '3D Model' ? <FlatPanelWorkspace {...{model,selected,select,tabs,setTabs}} library={workspace === 'Pattern Library'}
+      openExport={id => {
+        select(id)
+        setOutput({...output,scope:workspace === 'Pattern Library' ? 'Selected pattern' : 'Selected panel'})
+        setWorkspace('Export & Print')
+      }}
       openAssembly={id => {select(id);setWorkspace('Assembly')}}/> :
     <div className="grid min-h-0 gap-3 xl:flex-1 xl:grid-cols-[12rem_minmax(0,1fr)_17rem]">
       <ModelControls key={generation} setInvalid={setInvalid} resize={changeSize} filename={imported?.filename}

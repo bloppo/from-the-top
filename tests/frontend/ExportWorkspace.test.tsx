@@ -1,0 +1,27 @@
+import { render,screen,fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import ExportWorkspace from '../../src/sculpture-designer/ExportWorkspace'
+import { defaults } from '../../src/sculpture-designer/exportSettings'
+import { solid } from '../../src/sculpture-designer/solids'
+
+it('prints one true-size sheet per panel and removes the isolated print container',async () => {
+  const user = userEvent.setup()
+  const print = jest.spyOn(window,'print').mockImplementation(() => {
+    expect(document.querySelectorAll('#sculpture-print .sculpture-sheet')).toHaveLength(6)
+    expect(document.querySelector('#sculpture-print g rect')?.getAttribute('width')).toBe('25')
+  })
+  try {
+    render(<ExportWorkspace model={solid('Cube',100)} selected="P01" select={jest.fn()} tabs={defaults.tabs}
+      settings={{...defaults.output,scope:'All panels'}} change={jest.fn()}/>)
+    await user.click(screen.getByText('Print or save PDF'))
+    expect(print).toHaveBeenCalledTimes(1)
+    fireEvent(window,new Event('afterprint'))
+    expect(document.querySelector('#sculpture-print')).toBeNull()
+  } finally { print.mockRestore() }
+})
+it('prevents export with invalid tabs',() => {
+  render(<ExportWorkspace model={solid('Cube',5)} selected="P01" select={jest.fn()}
+    tabs={{settings:{...defaults.tabs.settings,enabled:true},overrides:{}}} settings={defaults.output} change={jest.fn()}/>)
+  expect(screen.getByRole('alert')).toHaveTextContent('invalid tabs')
+  expect(screen.queryByText('Download SVG')).toBeNull()
+})

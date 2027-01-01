@@ -27,7 +27,7 @@ export default function TabControls({settings,change}:{settings:TabSettings,chan
         onChange={e => change({...settings,foldLines:e.target.checked})}/> Tab fold lines</label>
       <label className="block"><input type="checkbox" checked={settings.dimensions}
         onChange={e => change({...settings,dimensions:e.target.checked})}/> Tab dimensions</label>
-      <p className="text-slate-600">Automatic ownership. Select an edge to edit. Session only.</p>
+      <p className="text-slate-600">Automatic ownership. Select an edge to edit. Save the design to keep changes.</p>
     </>}
   </fieldset>
 }

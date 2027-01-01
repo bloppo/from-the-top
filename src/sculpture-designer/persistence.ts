@@ -1,4 +1,8 @@
 import type { Configuration, Display, SolidConfiguration, SolidName, TessellationSettings } from './types'
+import { preferences, settingsKey } from './exportSettings'
+import { checkAssignments } from './tabAssignment'
+import { solid } from './solids'
+import { importedSculpture } from './meshNormalization'
 import { verifiedMesh } from './meshValidation'
 import { validateDisplay } from './validation'
 import { bounds } from './geometry'
@@ -15,6 +19,7 @@ export const blank = serialize('Icosahedron', 100,
   { surfaces: true, edges: true, labels: true, separation: 0, isolated: false })
 
 export function restore(config: Configuration) {
+  const fabrication = preferences(config.fabrication)
   if (!validateDisplay(config.display) || config.unit !== 'mm') throw new Error('Unsupported sculpture configuration.')
   if (config.geometryVersion === 2) {
     if (config.modelType !== 'Imported' || !['OBJ','GLB'].includes(config.format) ||
@@ -31,7 +36,8 @@ export function restore(config: Configuration) {
         throw new Error('Invalid simplification metadata.')
       }
     }
-    return { name: blank.modelType, length: bounds(mesh.positions).longest,
+    if (Object.keys(fabrication.tabs.overrides).length) checkAssignments(importedSculpture(mesh),fabrication.tabs)
+    return { fabrication, name: blank.modelType, length: bounds(mesh.positions).longest,
       settings: {frequency:1, projection:'Flat' as const, preserveDiameter:true as const},
       display:{...config.display, isolated:false}, imported:{...config,mesh} }
   }
@@ -42,11 +48,15 @@ export function restore(config: Configuration) {
     !['Flat','Spherical'].includes(projection)) {
     throw new Error('Unsupported sculpture configuration.')
   }
-  return { name: modelType, length: edgeLength, settings: {frequency, projection, preserveDiameter: true as const},
+  if (Object.keys(fabrication.tabs.overrides).length) {
+    checkAssignments(solid(modelType,edgeLength,{frequency,projection,preserveDiameter:true}),fabrication.tabs)
+  }
+  return { fabrication, name: modelType, length: edgeLength, settings: {frequency, projection, preserveDiameter: true as const},
     display: {...display, isolated: false}, imported: undefined }
 }
 
 export function matches(a: Configuration, b: Configuration) {
+  if (settingsKey(a.fabrication) !== settingsKey(b.fabrication)) return false
   if (a.geometryVersion === 2 || b.geometryVersion === 2) {
     return a.geometryVersion === 2 && b.geometryVersion === 2 && a.filename === b.filename &&
       a.simplification?.originalPanels === b.simplification?.originalPanels &&

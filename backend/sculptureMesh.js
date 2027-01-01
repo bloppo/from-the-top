@@ -1,5 +1,5 @@
 // Recheck every imported document on the server, independent of the browser report.
-function validateMesh(input, display) {
+function validateMesh(input, display, fabrication) {
   function requireValid(ok, message = 'Invalid imported mesh.') {
     if (!ok) throw Object.assign(new Error(message), {status:400})
   }
@@ -27,6 +27,7 @@ function validateMesh(input, display) {
   requireValid(span >= 0.01 && span <= 1000000.001, 'Invalid mesh dimensions.')
   const faces = new Set()
   const directed = new Set()
+  const owners = new Map()
   const referenced = new Set()
   for (const face of triangles) {
     requireValid(Array.isArray(face) && face.length === 3 &&
@@ -43,9 +44,22 @@ function validateMesh(input, display) {
       const side = face[i]+':'+face[(i+1)%3]
       requireValid(!directed.has(side),'Non-manifold edge or inconsistent orientation.')
       directed.add(side)
+      if (fabrication) {
+        const a = face[i], b = face[(i+1)%3]
+        const edge = Math.min(a,b)+':'+Math.max(a,b)
+        if (!owners.has(edge)) owners.set(edge,[])
+        owners.get(edge).push('P'+String(faces.size).padStart(2,'0'))
+      }
     }
   }
   requireValid(referenced.size === positions.length,'Unreferenced mesh vertex.')
+  if (fabrication) {
+    const edges = [...owners.values()]
+    for (const [id,{owner}] of Object.entries(fabrication.tabs.overrides)) {
+      const panels = edges[Number(id.slice(1))-1]
+      requireValid(panels?.length === 2 && (!owner || panels.includes(owner)),'Invalid mesh tab assignment.')
+    }
+  }
   let simplification
   if (input.simplification !== undefined) {
     const { originalPanels, resultPanels, settings, estimatedPercent } = input.simplification ?? {}
@@ -58,7 +72,7 @@ function validateMesh(input, display) {
       typeof preserveBoundaries === 'boolean','Invalid simplification metadata.')
     simplification = {originalPanels,resultPanels,estimatedPercent,settings:{targetPanels,errorPercent,preserveBoundaries}}
   }
-  return { geometryVersion:2, modelType, unit, filename, format, mesh:{positions,triangles},
+  return { fabrication, geometryVersion:2, modelType, unit, filename, format, mesh:{positions,triangles},
     options:{center,mergeVertices,scale,units}, display, simplification }
 }
 

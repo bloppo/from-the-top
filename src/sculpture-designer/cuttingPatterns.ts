@@ -1,0 +1,32 @@
+import { validateOutline } from './exportValidation'
+import type { AssemblyGraph, CuttingPattern, ExportSettings, FlatPanel, Point2D } from './types'
+
+export function cuttingPattern(panel:FlatPanel,code:string,quantity:number,graph:AssemblyGraph,o:ExportSettings):CuttingPattern {
+  validateOutline(panel)
+  const f = panel.fabrication
+  const {width,height} = f ?? panel
+  // Convert the upward Y axis to SVG coordinates without mirroring the physical pattern.
+  const project = (p:Point2D) => ({x:p.x-(f?.minX ?? 0),y:height+(f?.minY ?? 0)-p.y})
+  const outline = (f?.outline ?? panel.vertices).map(project)
+  const folds:CuttingPattern['folds'] = [], annotations:CuttingPattern['annotations'] = []
+  const vertices = panel.vertices.map(project)
+  const center = vertices.reduce((sum,p) => ({x:sum.x+p.x/vertices.length,y:sum.y+p.y/vertices.length}),{x:0,y:0})
+  if (o.panelIds) annotations.push({point:center,text:panel.id,angle:0})
+  panel.edges.forEach((edge,i) => {
+    const tab = f?.tabs[i]
+    if (tab) {
+      const joint = graph.byEdge.get(edge.id)?.instruction
+      if (!joint || !tab.geometry) throw new Error('Missing hinge for '+edge.id)
+      const points = tab.geometry.points
+      folds.push({start:project(points[0]),end:project(points[3]),direction:joint.direction})
+    }
+    if (!o.edgeIds && !o.dimensions) return
+    const a = vertices[i], b = vertices[(i+1)%vertices.length]
+    const mid = {x:(a.x+b.x)/2,y:(a.y+b.y)/2}
+    const point = {x:mid.x*.78+center.x*.22,y:mid.y*.78+center.y*.22}
+    const angle = Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI
+    const text = [o.edgeIds && edge.id,o.dimensions && edge.length.toFixed(2)+' mm'].filter(Boolean).join(' ')
+    annotations.push({point,text,angle:angle > 90 ? angle-180 : angle < -90 ? angle+180 : angle})
+  })
+  return {panel,code,quantity,width,height,outline,folds,annotations}
+}

@@ -39,6 +39,24 @@ const draft = { name:'Studio', configuration, description:'Test' }
 const design = { id:'one', name:'Studio', description:'Test', revision:1, document:JSON.stringify(configuration) }
 const current = row({ design })
 
+it('validates fabrication preferences before saving and round trips overrides',async () => {
+  const agent = await login()
+  const settings = {shape:'Rectangular',depth:10,clearance:2,taper:30,enabled:true,foldLines:true,dimensions:true}
+  const fabrication = {tabs:{settings,overrides:{E01:{owner:null},E02:{dimensions:{shape:'Rectangular',depth:5,clearance:1,taper:0}}}},
+    output:{scope:'All panels',paper:'A4',orientation:'Portrait',margin:10,calibration:true,panelIds:true,edgeIds:true,foldLines:true,dimensions:false}}
+  const config = {...configuration,fabrication}
+  mockRun.mockResolvedValue(row({design:{...design,document:JSON.stringify(config)}}))
+  const saved = await agent.post(path).send({...draft,configuration:config}).expect(201)
+  expect(saved.body.configuration.fabrication).toEqual(fabrication)
+  const write = mockRun.mock.calls.find(([,params]) => params?.document)
+  expect(JSON.parse(write[1].document).fabrication).toEqual(fabrication)
+  for (const bad of [{...fabrication,output:{...fabrication.output,margin:-1}},
+    {...fabrication,tabs:{settings,overrides:{E99999:{owner:null}}}},
+    {...fabrication,tabs:{settings:{...settings,depth:0},overrides:{}}}]) {
+    await agent.post(path).send({...draft,configuration:{...config,fabrication:bad}}).expect(400)
+  }
+})
+
 it('round trips an imported mesh and rejects invalid documents before writing', async () => {
   const agent = await login()
   const mesh = {positions:[[0,0,0],[10,0,0],[0,10,0]],triangles:[[0,1,2]]}

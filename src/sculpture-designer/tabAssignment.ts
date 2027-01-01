@@ -5,6 +5,17 @@ export const defaultTabs:TabSession = {
   overrides:{}
 }
 
+export function checkAssignments(model:import('./types').Sculpture,tabs:TabSession) {
+  if (!Object.keys(tabs.overrides).length) return
+  const joints = new Map(model.joints.map(j => [j.edge.id,j.edge]))
+  for (const [id,{owner}] of Object.entries(tabs.overrides)) {
+    const edge = joints.get(id)
+    if (!edge || (owner != null && !edge.panels.some(p => p.id === owner))) {
+      throw new Error('Invalid tab assignment for '+id)
+    }
+  }
+}
+
 export function tabOwner(connection:AssemblyConnection, session:TabSession) {
   if (!session.settings.enabled || !connection.instruction) return
   const {edge} = connection

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth'
 import { deleteDesign, duplicateDesign, openDesign, renameDesign, saveDesign } from './api'
+import { settingsError } from './exportSettings'
 import { blank, matches } from './persistence'
 import ImportMeshDialog from './ImportMeshDialog'
 import SculptureDialog, { type Action } from './SculptureDialog'
@@ -15,6 +16,7 @@ export default function SculptureToolbar({ configuration, load, invalid, preview
   const [current, setCurrent] = useState<SavedDesign>()
   const [action, setAction] = useState<Action>()
   const [importing, setImporting] = useState(false)
+  const error = configuration.fabrication && settingsError(configuration.fabrication)
   const dirty = invalid || !matches(configuration, current?.configuration ?? blank)
   const create = permissions.includes('sculpture:create')
   const update = permissions.includes('sculpture:update')
@@ -75,8 +77,8 @@ export default function SculptureToolbar({ configuration, load, invalid, preview
       setCurrent(undefined)
       setImporting(false)
     }}/>}
-    {(current ? update : create) && <button className={button} disabled={invalid || previewing} onClick={() => setAction('Save')}>Save</button>}
-    {create && <button className={button} disabled={invalid || previewing} onClick={() => setAction('Save As')}>Save As</button>}
+    {(current ? update : create) && <button className={button} disabled={invalid || previewing || !!error} onClick={() => setAction('Save')}>Save</button>}
+    {create && <button className={button} disabled={invalid || previewing || !!error} onClick={() => setAction('Save As')}>Save As</button>}
     {current && create && <button className={button} onClick={() => setAction('Duplicate')}>Duplicate</button>}
     {current && update && <button className={button} onClick={() => setAction('Rename')}>Rename</button>}
     {current && remove && <button className="rounded-md px-3 py-1.5 text-red-800 hover:bg-red-50"
@@ -87,12 +89,13 @@ export default function SculptureToolbar({ configuration, load, invalid, preview
     </p>
     {action && <SculptureDialog {...{action, current, submit}} close={() => setAction(undefined)}/>}
     {switchTo && <div className="ml-auto flex rounded-lg bg-slate-100 p-1">
-      {(['3D Model','Flat Panels','Pattern Library','Assembly'] as const).map(name =>
+      {(['3D Model','Flat Panels','Pattern Library','Assembly','Export & Print'] as const).map(name =>
         <button key={name} disabled={invalid || previewing} aria-pressed={workspace === name}
           onClick={() => switchTo(name)}
           className="rounded-md px-3 py-1.5 font-medium hover:bg-blue-100 aria-pressed:bg-blue-800 aria-pressed:text-white disabled:opacity-50">
           {name}
         </button>)}
     </div>}
+    {error && <small className="text-red-800">{error}</small>}
   </section>
 }

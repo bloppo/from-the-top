@@ -1,7 +1,13 @@
+import { developPanel } from './panelDevelopment'
+import type { Sculpture } from './types'
 import { tabOwner } from './tabAssignment'
 import { makeTab } from './tabGeometry'
 import { checkTabs } from './tabValidation'
 import type { AssemblyGraph, FlatPanel, JoiningTab, Point2D, TabSession, TabValidationReport } from './types'
+
+export function preparePanels(model:Sculpture,graph:AssemblyGraph,tabs:TabSession) {
+  return model.panels.map(p => fabricate(developPanel(p),graph,tabs))
+}
 
 export function fabricate(panel:FlatPanel, graph:AssemblyGraph, session:TabSession):FlatPanel {
   if (!session.settings.enabled) return panel

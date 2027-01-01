@@ -16,7 +16,21 @@ export type FabricationPattern = TabValidationReport & {
 export type FlatPanel = PatternDimensions & { id: string, vertices: FlatVertex[], edges: FlatEdge[], fabrication?:FabricationPattern }
 export type PanelPattern = { code: string, representative: FlatPanel, panels: FlatPanel[] }
 export type DevelopmentSettings = { grid: boolean, labels: boolean, dimensions: boolean, angles: boolean, neighbors: boolean, folds: boolean }
-export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly'
+export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly' | 'Export & Print'
+export type PrintSettings = {
+  paper:'US Letter'|'US Legal'|'A4'|'A3', orientation:'Automatic'|'Portrait'|'Landscape',
+  margin:number, calibration:boolean
+}
+export type ExportSettings = PrintSettings & {
+  scope:'Selected panel'|'Selected pattern'|'All unique patterns'|'All panels',
+  panelIds:boolean, edgeIds:boolean, dimensions:boolean, foldLines:boolean
+}
+export type FabricationSettings = { tabs:TabSession, output:ExportSettings }
+export type CuttingPattern = {
+  panel:FlatPanel, code:string, quantity:number, width:number, height:number,
+  outline:Point2D[], folds:{start:Point2D,end:Point2D,direction:Joint['fold']}[],
+  annotations:{point:Point2D,text:string,angle:number}[]
+}
 export type FoldInstruction = { direction: Joint['fold'], interiorDegrees: number, foldDegrees: number }
 export type AssemblyGroup = { id: string, panels: Panel[] }
 export type AssemblyConnection = {
@@ -55,12 +69,14 @@ export type Reduction = {
   mesh: MeshGeometry, metadata: SimplificationResult, before: MeshMeasurements, after: MeshMeasurements
 }
 export type ImportedConfiguration = {
+  fabrication?: FabricationSettings
   simplification?: SimplificationResult
   geometryVersion: 2, modelType: 'Imported', unit: 'mm', filename: string, format: 'OBJ' | 'GLB'
   mesh: MeshGeometry, options: ImportSettings, display: Omit<Display, 'isolated'>
 }
 export type Configuration = SolidConfiguration | ImportedConfiguration
 export type SolidConfiguration = {
+  fabrication?: FabricationSettings
   geometryVersion: 1
   modelType: SolidName
   edgeLength: number

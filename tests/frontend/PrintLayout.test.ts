@@ -1,0 +1,26 @@
+import { printLayout } from '../../src/sculpture-designer/printLayout'
+import { defaultOutput } from '../../src/sculpture-designer/exportSettings'
+import type { CuttingPattern } from '../../src/sculpture-designer/types'
+
+const pattern = (width:number,height:number) => ({width,height} as CuttingPattern)
+
+it('chooses landscape when it avoids a split and keeps millimeter units',() => {
+  const layout = printLayout([pattern(220,110)],defaultOutput)
+  expect(layout.width).toBe(279.4)
+  expect(layout.height).toBe(215.9)
+  expect(layout.count).toBe(1)
+})
+it('places matching crosses across ten millimeters of overlap and indexes multiple patterns',() => {
+  const layout = printLayout([pattern(350,400),pattern(20,20)],{...defaultOutput,paper:'A4',orientation:'Portrait'})
+  expect(layout.count).toBe(5)
+  expect(layout.tiled).toBe(1)
+  const [a,b,c] = [0,1,2].map(layout.sheet)
+  expect(b.x-a.x).toBe(layout.w-10)
+  expect(c.y-a.y).toBe(layout.h-10)
+  expect(a.marks[0].x+a.x).toBe(b.marks[0].x+b.x)
+  expect(layout.sheet(4).pattern.width).toBe(20)
+})
+it('rejects impossible margins and empty selections',() => {
+  expect(() => printLayout([],{...defaultOutput})).toThrow()
+  expect(() => printLayout([pattern(10,10)],{...defaultOutput,margin:200})).toThrow()
+})

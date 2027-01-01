@@ -1093,5 +1093,19 @@ tabs use zero taper. A dashed hinge replaces the corresponding cut segment.
 Red edges indicate invalid tabs. Totals exclude invalid tabs and sheet waste.
 Overlap checks apply to tabs on the same flat panel. They do not simulate folded
 collisions. The flange preview omits material thickness and bend allowances.
-Settings and assignments survive workspace switches within the current design
-session. Loading a design or replacing its topology resets them.
+Save the design to retain settings and assignments. Replacing its topology
+resets the assignments. Older designs open with tabs disabled.
+
+## Sculpture Designer · Export & Print
+
+Export one panel, a pattern with its quantity, all unique patterns or all panels.
+Use **All panels** to retain individual matching edge IDs. SVG uses a continuous
+millimeter canvas with a 1 mm border around each outline. Cut, fold and annotation
+groups are separate. Invalid tabs block affected patterns.
+
+Choose Letter, Legal, A4 or A3. Use the workspace print button and select the
+matching paper, 100% scale, no additional margins and no browser headers or
+footers. Measure the 25 mm square before cutting. Large patterns have 10 mm
+overlap. Align the crosses and join the sheets before cutting. For more than
+100 pages, navigate to each successive batch and print separately. Save as PDF
+through the browser print dialog. Export preferences are saved with the design.
