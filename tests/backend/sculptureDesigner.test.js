@@ -46,7 +46,9 @@ it('validates fabrication preferences before saving and round trips overrides',a
     enabled:true,showOriginal:true,showCompensated:true}
   const gussets = {enabled:true,shape:'Triangular',contact:20,count:1,clearance:10,relief:1,inherit:true,
     thickness:1.5,labels:true,overrides:{'G01-1':28,'G02-1':null}}
-  const fabrication = {tabs:{settings,material,gussets,overrides:{E01:{owner:null},E02:{dimensions:{shape:'Rectangular',depth:5,clearance:1,taper:0}}}},
+  const ribs = {enabled:true,style:'Ring',horizontal:1,vertical:1,transverse:0,ringWidth:15,inherit:true,
+    thickness:1.5,clearance:0.5,slotClearance:0.2,automaticSlots:true,labels:true,overrides:{RH01:10,RV01:null}}
+  const fabrication = {tabs:{settings,material,gussets,ribs,overrides:{E01:{owner:null},E02:{dimensions:{shape:'Rectangular',depth:5,clearance:1,taper:0}}}},
     output:{scope:'All panels',paper:'A4',orientation:'Portrait',margin:10,calibration:true,panelIds:true,edgeIds:true,foldLines:true,dimensions:false}}
   const config = {...configuration,fabrication}
   mockRun.mockResolvedValue(row({design:{...design,document:JSON.stringify(config)}}))
@@ -55,6 +57,8 @@ it('validates fabrication preferences before saving and round trips overrides',a
   const write = mockRun.mock.calls.find(([,params]) => params?.document)
   expect(JSON.parse(write[1].document).fabrication).toEqual(fabrication)
   for (const bad of [{...fabrication,output:{...fabrication.output,margin:-1}},
+    {...fabrication,tabs:{...fabrication.tabs,ribs:{...ribs,slotClearance:-1}}},
+    {...fabrication,tabs:{...fabrication.tabs,ribs:{...ribs,overrides:{bad:10}}}},
     {...fabrication,tabs:{...fabrication.tabs,gussets:{...gussets,count:0}}},
     {...fabrication,tabs:{...fabrication.tabs,gussets:{...gussets,overrides:{'G99999-1':12}}}},
     {...fabrication,tabs:{...fabrication.tabs,material:{...material,kFactor:2}}},

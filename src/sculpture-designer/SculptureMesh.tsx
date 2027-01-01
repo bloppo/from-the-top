@@ -4,7 +4,7 @@ import { Color, DoubleSide, FrontSide, InstancedMesh, Matrix4, Quaternion, Vecto
 import { bounds, diameter } from './geometry'
 import type { Display, Panel, Sculpture } from './types'
 
-export type SceneProps = { translucent?:boolean, joint?:string, model: Sculpture, display: Display, selected: string, select: (id: string) => void }
+export type SceneProps = { hideShell?:boolean, translucent?:boolean, joint?:string, model: Sculpture, display: Display, selected: string, select: (id: string) => void }
 
 export function PanelLabel({ panel, center }: { panel: Pick<Panel,'id'> & Partial<Pick<Panel,'normal'>>, center: Vector3 }) {
   const { gl, invalidate } = useThree()

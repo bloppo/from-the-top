@@ -1,3 +1,6 @@
+import { defaultRibs } from '../../src/sculpture-designer/ribSettings'
+import { generateRibs } from '../../src/sculpture-designer/ribGeneration'
+import { ribCut } from '../../src/sculpture-designer/cuttingPatterns'
 import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { generateGussets } from '../../src/sculpture-designer/gussetGeneration'
 import { gussetCut } from '../../src/sculpture-designer/cuttingPatterns'
@@ -39,4 +42,12 @@ it('exports adjusted exterior width and four shifted folds',() => {
   const xml = new DOMParser().parseFromString(svgDocument([cut],defaults.output),'image/svg+xml')
   expect(parseFloat(xml.documentElement.getAttribute('width')!)).toBeCloseTo(102+2*(4+1.05*Math.PI))
   expect(xml.querySelectorAll('[data-layer=fold] path')).toHaveLength(4)
+})
+
+it('exports the interior and exterior of a ring in separate closed cuts',() => {
+  const data = generateRibs(solid('Cube',100),{...defaults.tabs,ribs:{...defaultRibs,enabled:true,vertical:0,style:'Ring'}})
+  const p = ribCut(data.items[0],'RP01',1,defaults.output)
+  const xml = new DOMParser().parseFromString(svgDocument([p],defaults.output),'image/svg+xml')
+  expect(xml.querySelectorAll('[data-layer=cut] path')).toHaveLength(2)
+  expect(xml.documentElement.getAttribute('width')).toBe('98mm')
 })

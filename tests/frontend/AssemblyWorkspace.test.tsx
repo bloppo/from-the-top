@@ -1,3 +1,4 @@
+import { defaultRibs } from '../../src/sculpture-designer/ribSettings'
 import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { defaultTabs } from '../../src/sculpture-designer/tabAssignment'
 import { render,screen } from '@testing-library/react'
@@ -25,4 +26,10 @@ it('filters connections, inspects signed angles and follows panel links',async (
   expect(screen.getByText('0 matches')).toBeVisible()
   await user.click(screen.getByRole('button',{name:/P01 · V/}))
   expect(select).toHaveBeenCalledWith('P01')
+})
+
+it('shows the ribs touching a cube panel',() => {
+  render(<AssemblyWorkspace model={solid('Cube',100)} selected="P01" select={jest.fn()} openFlat={jest.fn()}
+    tabs={{...defaultTabs,ribs:{...defaultRibs,enabled:true}}}/>)
+  expect(screen.getByText('Ribs crossing selected panels')).toBeVisible()
 })

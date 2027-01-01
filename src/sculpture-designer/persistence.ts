@@ -1,4 +1,5 @@
 import type { Configuration, Display, SolidConfiguration, SolidName, TessellationSettings } from './types'
+import { defaultRibs } from './ribSettings'
 import { defaultGussets } from './gussetSettings'
 import { defaultMaterial } from './materialProfiles'
 import { preferences, settingsKey } from './exportSettings'
@@ -22,7 +23,8 @@ export const blank = serialize('Icosahedron', 100,
 
 export function restore(config: Configuration) {
   const saved = preferences(config.fabrication)
-  const fabrication = {...saved,tabs:{...saved.tabs,gussets:saved.tabs.gussets ?? defaultGussets,material:saved.tabs.material ?? defaultMaterial}}
+  const fabrication = {...saved,tabs:{...saved.tabs,ribs:saved.tabs.ribs ?? defaultRibs,
+    gussets:saved.tabs.gussets ?? defaultGussets,material:saved.tabs.material ?? defaultMaterial}}
   if (!validateDisplay(config.display) || config.unit !== 'mm') throw new Error('Unsupported sculpture configuration.')
   if (config.geometryVersion === 2) {
     if (config.modelType !== 'Imported' || !['OBJ','GLB'].includes(config.format) ||

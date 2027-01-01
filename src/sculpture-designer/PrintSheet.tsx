@@ -10,6 +10,9 @@ export default function PrintSheet({layout,settings,index}:{layout:PrintLayout,s
     viewBox={`0 0 ${width} ${height}`} aria-label={'Sheet '+(index+1)} fontFamily="sans-serif" fontSize={font}>
     <rect width="100%" height="100%" fill="white"/>
     <text x={margin} y={margin+3}>{p.code} × {p.quantity} {settings.panelIds && p.panel.id}</text>
+    {p.rib && settings.calibration && <text x={margin} y={margin+12}>
+      {p.rib.thickness} mm stock · {p.rib.slots.length} slots
+    </text>}
     {p.gusset && settings.calibration && <text x={margin} y={margin+12}>
       {p.gusset.edge.id} · {p.gusset.geometry.angle.toFixed(2)}° · {p.gusset.thickness} mm
     </text>}

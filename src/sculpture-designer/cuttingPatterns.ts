@@ -1,6 +1,30 @@
-import type { Gusset } from './types'
+import { localPaths } from './ribPatterns'
+import type { Gusset, Rib } from './types'
 import { validateOutline } from './exportValidation'
 import type { AssemblyGraph, CuttingPattern, ExportSettings, FlatPanel, Point2D } from './types'
+
+export function ribCut(r:Rib,code:string,quantity:number,o:ExportSettings):CuttingPattern {
+  const [outline,...holes] = localPaths(r)
+  const annotations:CuttingPattern['annotations'] = []
+  let best = 0, point = {x:0,y:0}
+  // Choose a wide solid interval so the ID stays out of openings and slots.
+  for (let i=1;i<20;i++) {
+    const y = r.height*i/20
+    const hits:number[] = []
+    for (const path of [outline,...holes]) path.forEach((a,j) => {
+      const b = path[(j+1)%path.length]
+      if ((a.y > y) !== (b.y > y)) hits.push(a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y))
+    })
+    hits.sort((a,b) => a-b)
+    for (let k=1;k<hits.length;k+=2) {
+      const score = (hits[k]-hits[k-1])*(1-Math.abs(i-10)/30)
+      if (score > best) { best = score; point = {x:(hits[k]+hits[k-1])/2,y} }
+    }
+  }
+  const text = [o.panelIds && r.id,o.dimensions && r.width.toFixed(2)+' × '+r.height.toFixed(2)+' mm'].filter(Boolean).join(' · ')
+  if (text) annotations.push({point,text,angle:0})
+  return {rib:r,panel:{id:r.id,area:r.area},code,quantity,width:r.width,height:r.height,outline,holes,annotations,folds:[]}
+}
 
 export function gussetCut(g:Gusset,code:string,quantity:number,o:ExportSettings):CuttingPattern {
   const {width,height,outline,area,angle,contact} = g.geometry

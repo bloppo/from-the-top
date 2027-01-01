@@ -18,6 +18,24 @@ function materialProfile(value) {
   return {name,thickness,radius,kFactor,correction,reference,enabled,showOriginal,showCompensated}
 }
 
+function ribSettings(value) {
+  if (value === undefined) return
+  const {enabled,style,horizontal,vertical,transverse,ringWidth,inherit,thickness,clearance,slotClearance,
+    automaticSlots,labels,overrides} = value ?? {}
+  check([enabled,inherit,automaticSlots,labels].every(v => typeof v === 'boolean') &&
+    ['Solid','Ring','Interlocking'].includes(style) &&
+    [horizontal,vertical,transverse].every(n => Number.isInteger(n) && n >= 0 && n <= 24) &&
+    [ringWidth,thickness,clearance,slotClearance].every(v => Number.isFinite(v) && v >= 0 && v <= 1e6) &&
+    ringWidth > 0 && thickness > 0 && overrides && typeof overrides === 'object' && !Array.isArray(overrides),
+  'Invalid rib settings.')
+  for (const [id,n] of Object.entries(overrides)) {
+    check(/^R[HVT](0[1-9]|1\d|2[0-4])$/.test(id) &&
+      (n === null || (Number.isFinite(n) && Math.abs(n) <= 1e9)),'Invalid rib position.')
+  }
+  return {enabled,style,horizontal,vertical,transverse,ringWidth,inherit,thickness,clearance,slotClearance,
+    automaticSlots,labels,overrides}
+}
+
 function gussetSettings(value) {
   if (value === undefined) return
   const {enabled,shape,contact,count,clearance,relief,inherit,thickness,labels,overrides} = value ?? {}
@@ -41,7 +59,8 @@ function fabricationSettings(value) {
   check(['US Letter','US Legal','A4','A3'].includes(paper) &&
     ['Automatic','Portrait','Landscape'].includes(orientation) &&
     ['Selected panel','Selected pattern','All unique patterns','All panels',
-      'Selected gusset','All gussets','Unique gusset patterns','Complete fabrication set'].includes(scope) &&
+      'Selected gusset','All gussets','Unique gusset patterns',
+      'Selected rib','All ribs','Unique rib patterns','Complete fabrication set'].includes(scope) &&
     Number.isFinite(margin) && margin >= 0 && margin <= 70 &&
     [calibration,panelIds,edgeIds,foldLines,dimensions,settings?.enabled,settings?.foldLines,settings?.dimensions]
       .every(v => typeof v === 'boolean'),'Invalid fabrication settings.')
@@ -60,7 +79,7 @@ function fabricationSettings(value) {
     'Invalid tab assignment.')
     clean[id] = {owner:entry.owner,dimensions:entry.dimensions === undefined ? undefined : size(entry.dimensions)}
   }
-  return {tabs:{material:materialProfile(tabs.material),gussets:gussetSettings(tabs.gussets),
+  return {tabs:{ribs:ribSettings(tabs.ribs),material:materialProfile(tabs.material),gussets:gussetSettings(tabs.gussets),
     settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
     overrides:clean},output:{paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions}}
 }

@@ -1162,3 +1162,35 @@ tabs, bend radii, assembly access or load capacity. Test fit a sample.
 set including the individual panels. A unique sheet identifies a representative
 piece and its quantity. Use all copies for individual joint labels. Preview
 measurements and print output use millimeters.
+
+## Sculpture Designer · Internal ribs
+
+Open **Ribs** and enable **Generate ribs**. A new frame starts with one horizontal
+rib (XZ, positioned along Y) and one vertical rib (XY, along Z). Transverse ribs
+use YZ and move along X. Choose up to 24 per orientation. Automatic positions
+divide the model bounds evenly. Enter an absolute model coordinate in mm to
+move an individual rib. **Automatic** clears the override. Restore removed ribs
+from the inventory. Save the sculpture to retain these choices. Replacing its
+topology clears the frame. Old designs open with ribs disabled.
+
+**Solid** fills the section. **Ring** subtracts an opening with the specified
+rim width. **Interlocking** forces automatic slots on solid profiles. Automatic
+slots are also available for solid and ring sections. Two crossing pieces are
+cut from opposing ends toward the midpoint of each shared span. Slot width
+equals the mating stock thickness plus the total slot gap. For 1.5 mm stock
+and a 0.2 mm gap this gives a 1.7 mm cut. Test a joint in the chosen stock
+before cutting a full frame. Cutter kerf and springback are not simulated.
+
+The outer skin uses the material thickness set in Flat Panels. The panel gap
+is additional clearance. Disable **Use panel stock** for a separate rib gauge.
+Use **Isolate rib** to hide the shell and other ribs. Red marks invalid parts
+and orange flags possible gusset interference. Change positions to resolve
+collisions, especially three-way crossings. Open or ambiguous sections,
+disconnected loops, collapsed openings and unresolved collisions block export
+of affected parts. The fit checks are geometric estimates. Check assembly
+access, strength and adhesive clearances separately.
+
+In **Export & Print**, select an individual rib, all ribs, unique rib patterns
+or the complete fabrication set. A ring's inner contour is cut separately.
+Required area excludes openings and slots. Pattern matching preserves drawing
+orientation. SVG and print output use millimeters at actual size.

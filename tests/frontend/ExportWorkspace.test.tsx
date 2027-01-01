@@ -1,3 +1,4 @@
+import { defaultRibs } from '../../src/sculpture-designer/ribSettings'
 import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { render,screen,fireEvent } from '@testing-library/react'
@@ -41,5 +42,13 @@ it('blocks flanges shorter than their setback',() => {
     tabs={{settings:{...defaults.tabs.settings,enabled:true,depth:1},overrides:{},material:{...defaultMaterial,enabled:true}}}
     settings={defaults.output} change={jest.fn()}/>)
   expect(screen.getByRole('alert')).toHaveTextContent('invalid tabs')
+  expect(screen.queryByText('Download SVG')).toBeNull()
+})
+
+it('blocks a three-way rib crossing',() => {
+  render(<ExportWorkspace model={solid('Cube',100)} selected="" select={jest.fn()}
+    tabs={{...defaults.tabs,ribs:{...defaultRibs,enabled:true,transverse:1}}}
+    settings={{...defaults.output,scope:'All ribs'}} change={jest.fn()}/>)
+  expect(screen.getByRole('alert')).toHaveTextContent('Overlapping slots')
   expect(screen.queryByText('Download SVG')).toBeNull()
 })

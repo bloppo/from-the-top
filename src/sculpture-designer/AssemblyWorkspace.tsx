@@ -6,6 +6,7 @@ import AssemblyViewport from './AssemblyViewport'
 import AssemblyProperties from './AssemblyProperties'
 import { developPanel } from './panelDevelopment'
 import { fabricate } from './fabricationPatterns'
+import { generateRibs } from './ribGeneration'
 import { generateGussets } from './gussetGeneration'
 import { tabOwner } from './tabAssignment'
 import type { Sculpture, TabSession } from './types'
@@ -20,6 +21,7 @@ export default function AssemblyWorkspace({model,selected,select,openFlat,tabs}:
   const panel = model.panels.find(p => p.id === selected)
   const connection = graph.byEdge.get(selected)
   const supports = useMemo(() => tabs?.gussets?.enabled ? generateGussets(model,tabs) : undefined,[model,tabs])
+  const frame = useMemo(() => tabs?.ribs?.enabled ? generateRibs(model,tabs,supports) : undefined,[model,tabs,supports])
   const owner = tabs?.settings.enabled && connection?.instruction ? tabOwner(connection,tabs) ?? 'Removed' : undefined
   const source = connection?.edge.panels.find(p => p.id === owner)
   const tab = tabs?.material?.enabled && source ?
@@ -27,6 +29,7 @@ export default function AssemblyWorkspace({model,selected,select,openFlat,tabs}:
   return <div className="grid min-h-0 gap-3 text-sm tabular-nums xl:flex-1 xl:grid-cols-[15rem_minmax(0,1fr)_17rem]">
     <AssemblyControls {...{graph,selected,select,surfaces,setSurfaces,colors,setColors}}/>
     <AssemblyViewport {...{model,graph,selected,select,surfaces,colors}}/>
-    <AssemblyProperties gussets={supports?.items.filter(g => g.edge === connection?.edge)} owner={owner} tab={tab} {...{connection,panel,report,select,openFlat}}/>
+    <AssemblyProperties ribs={frame?.items.filter(r => r.panels.some(id => id === panel?.id || connection?.edge.panels.some(p => p.id === id)))}
+      gussets={supports?.items.filter(g => g.edge === connection?.edge)} owner={owner} tab={tab} {...{connection,panel,report,select,openFlat}}/>
   </div>
 }

@@ -6,7 +6,7 @@ export default function ExportControls({settings,change,panelIds,current,select}
   const field = 'mt-1 block w-full rounded-md border border-slate-300 bg-white p-2'
   return <aside className="space-y-3 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
     <h2 className="font-semibold">Export &amp; Print</h2>
-    <label className="block">{settings.scope.toLowerCase().includes('gusset') ? 'Source gusset' : 'Source panel'}
+    <label className="block">{settings.scope.toLowerCase().includes('rib') ? 'Source rib' : settings.scope.toLowerCase().includes('gusset') ? 'Source gusset' : 'Source panel'}
       <select value={current} className={field} onChange={e => select(e.target.value)}>
         {panelIds.map(id => <option key={id}>{id}</option>)}
       </select>

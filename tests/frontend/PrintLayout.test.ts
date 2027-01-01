@@ -1,3 +1,6 @@
+import { defaultRibs } from '../../src/sculpture-designer/ribSettings'
+import { generateRibs } from '../../src/sculpture-designer/ribGeneration'
+import { ribCut } from '../../src/sculpture-designer/cuttingPatterns'
 import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { generateGussets } from '../../src/sculpture-designer/gussetGeneration'
 import { gussetCut } from '../../src/sculpture-designer/cuttingPatterns'
@@ -34,4 +37,10 @@ it('places matching crosses across ten millimeters of overlap and indexes multip
 it('rejects impossible margins and empty selections',() => {
   expect(() => printLayout([],{...defaultOutput})).toThrow()
   expect(() => printLayout([pattern(10,10)],{...defaultOutput,margin:200})).toThrow()
+})
+
+it('tiles oversized rib contours at actual size',() => {
+  const data = generateRibs(solid('Cube',500),{...defaultTabs,ribs:{...defaultRibs,enabled:true}})
+  const p = ribCut(data.items[0],'RP01',1,defaultOutput)
+  expect(printLayout([p],defaultOutput).count).toBeGreaterThan(1)
 })

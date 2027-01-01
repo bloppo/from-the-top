@@ -1,11 +1,11 @@
 import CompensationProperties from './CompensationProperties'
-import type { JoiningTab, Gusset } from './types'
+import type { JoiningTab, Gusset, Rib } from './types'
 import { edgeLength } from './geometry'
 import type { AssemblyConnection, AssemblyReport, Panel } from './types'
 
-type Props = { gussets?:Gusset[], tab?:JoiningTab, owner?:string, connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
+type Props = { ribs?:Rib[], gussets?:Gusset[], tab?:JoiningTab, owner?:string, connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
 
-export default function AssemblyProperties({connection,panel,report,select,openFlat,owner,tab,gussets}:Props) {
+export default function AssemblyProperties({connection,panel,report,select,openFlat,owner,tab,gussets,ribs}:Props) {
   const fold = connection?.instruction
   const chip = 'rounded-md bg-blue-100 px-2 py-1 text-blue-900 hover:bg-blue-200'
   return <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
@@ -17,6 +17,9 @@ export default function AssemblyProperties({connection,panel,report,select,openF
       {!!report.missingCount && <p className="text-red-800">{report.missingCount} missing or invalid joints.</p>}
     </section>
     {!connection && !panel && <p>Select an edge or panel in the model or search the edge list.</p>}
+    {!!ribs?.length && <section><h3 className="font-semibold">Ribs crossing selected panels</h3>
+      {ribs.map(r => <p key={r.id}>{r.id} · {'XYZ'[r.axis]} = {r.station.toFixed(2)} mm</p>)}
+    </section>}
     {panel && <>
       <h2 className="font-semibold">Panel {panel.id}</h2>
       <div className="flex flex-wrap gap-2">{panel.boundary.map(({edge}) =>

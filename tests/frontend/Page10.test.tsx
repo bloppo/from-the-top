@@ -195,3 +195,14 @@ it('shares material compensation with assembly and export',async () => {
   await user.click(screen.getByText('Export & Print'))
   expect(screen.getByText(/adjusted bends/)).toBeVisible()
 })
+
+it('opens the selected rib in export and includes the frame in a complete set',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByRole('button',{name:'Ribs'}))
+  await user.click(screen.getByLabelText('Generate ribs'))
+  await user.click(screen.getByText('Export rib'))
+  expect(screen.getByLabelText('Source rib')).toHaveValue('RH01')
+  await user.selectOptions(screen.getByLabelText('Export scope'),'Complete fabrication set')
+  expect(screen.getByText('22 outlines · 22 sheets')).toBeVisible()
+})

@@ -1,5 +1,17 @@
 import type { FlatPanel } from './types'
 
+export function validateRibs(items:import('./types').Rib[]) {
+  if (!items.length) throw new Error('No ribs available. Enable Generate ribs and check positions.')
+  for (const r of items) {
+    const issue = r.issues[0] ?? r.warnings[0]
+    if (issue) throw new Error(r.id+' · '+issue+' Review in Ribs.')
+    if (!r.paths.length || !(r.area > 0) || !Number.isFinite(r.area+r.perimeter) ||
+        r.paths.some(path => path.length < 3 || path.some(p => !Number.isFinite(p.x+p.y)))) {
+      throw new Error('Invalid rib profile '+r.id)
+    }
+  }
+}
+
 export function validateGussets(items:import('./types').Gusset[]) {
   if (!items.length) throw new Error('No gussets available. Check Generate gussets and eligible joints.')
   for (const g of items) {

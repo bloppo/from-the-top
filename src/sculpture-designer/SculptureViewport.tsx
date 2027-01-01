@@ -81,7 +81,7 @@ export default function SculptureViewport(props: SceneProps & { generation: numb
           <directionalLight position={[-4,1,-3]} intensity={1.2}/>
           <Camera key={props.generation} request={request} isolated={props.display.isolated
             ? props.model.panels.find(p => p.id === props.selected)?.normal : undefined}/>
-          <SculptureMesh {...props}/>
+          {!props.hideShell && <SculptureMesh {...props}/>}
           {props.children}
         </Canvas>
         {!props.joint && props.model.panels.length > 100 && props.display.labels && !props.display.isolated &&

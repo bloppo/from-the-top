@@ -1,11 +1,12 @@
 import { materialError } from './compensationValidation'
 import { defaultMaterial } from './materialProfiles'
+import { ribError, ribKey } from './ribSettings'
 import { gussetError, gussetKey } from './gussetSettings'
 import { defaultTabs } from './tabAssignment'
 import type { ExportSettings, FabricationSettings, TabDimensions } from './types'
 
 export const papers = {'US Letter':[215.9,279.4],'US Legal':[215.9,355.6],A4:[210,297],A3:[297,420]}
-export const scopes = ['Selected panel','Selected pattern','All unique patterns','All panels','Selected gusset','All gussets','Unique gusset patterns','Complete fabrication set'] as const
+export const scopes = ['Selected panel','Selected pattern','All unique patterns','All panels','Selected gusset','All gussets','Unique gusset patterns','Selected rib','All ribs','Unique rib patterns','Complete fabrication set'] as const
 export const orientations = ['Automatic','Portrait','Landscape'] as const
 export const defaultOutput:ExportSettings = {
   scope:'Selected panel',paper:'US Letter',orientation:'Automatic',margin:10,
@@ -24,6 +25,10 @@ export function settingsError(value:FabricationSettings) {
       !Number.isFinite(o.margin) || o.margin < 0 || o.margin > 70 ||
       ![o.panelIds,o.edgeIds,o.dimensions,o.foldLines,o.calibration].every(v => typeof v === 'boolean')) {
     return 'Check print settings. Margins must be between 0 and 70 mm.'
+  }
+  if (value.tabs?.ribs !== undefined) {
+    const error = ribError(value.tabs.ribs)
+    if (error) return error
   }
   if (value.tabs?.gussets !== undefined) {
     const error = gussetError(value.tabs.gussets)
@@ -53,7 +58,7 @@ export function settingsKey(value:FabricationSettings = defaults) {
   const {tabs,output} = value
   const {depth,clearance,taper,shape,enabled,foldLines,dimensions} = tabs.settings
   const material = tabs.material ?? defaultMaterial
-  return JSON.stringify([gussetKey(tabs.gussets),Object.keys(defaultMaterial).map(k => material[k as keyof typeof material]),
+  return JSON.stringify([ribKey(tabs.ribs),gussetKey(tabs.gussets),Object.keys(defaultMaterial).map(k => material[k as keyof typeof material]),
     Object.keys(defaultOutput).map(k => output[k as keyof ExportSettings]),
     depth,clearance,taper,shape,enabled,foldLines,dimensions,
     Object.keys(tabs.overrides).sort().map(id => {

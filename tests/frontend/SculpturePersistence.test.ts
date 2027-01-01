@@ -1,3 +1,4 @@
+import { defaultRibs } from '../../src/sculpture-designer/ribSettings'
 import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
@@ -65,4 +66,14 @@ it('detects, validates and restores custom stock',() => {
   expect(restore(saved).fabrication.tabs.material).toEqual(material)
   material.thickness = -2
   expect(() => restore(saved)).toThrow(/Thickness/)
+})
+
+it('restores rib overrides and leaves older designs disabled',() => {
+  const ribs = {...defaultRibs,enabled:true,overrides:{RH01:10,RV01:null}}
+  const saved = {...blank,fabrication:{...defaults,tabs:{...defaults.tabs,ribs}}}
+  expect(restore(blank).fabrication.tabs.ribs.enabled).toBe(false)
+  expect(matches(saved,blank)).toBe(false)
+  expect(restore(JSON.parse(JSON.stringify(saved))).fabrication.tabs.ribs).toEqual(ribs)
+  ribs.horizontal = -1
+  expect(() => restore(saved)).toThrow()
 })

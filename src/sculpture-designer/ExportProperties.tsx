@@ -7,6 +7,7 @@ export default function ExportProperties({patterns,layout,settings,material,skip
   material?:MaterialProfile,
   patterns:CuttingPattern[],layout:PrintLayout,settings:ExportSettings
 }) {
+  const ribs = patterns.filter(p => p.rib)
   const supports = patterns.filter(p => p.gusset)
   const area = patterns.reduce((sum,p) => sum+p.quantity*(p.panel.area+(p.panel.fabrication?.tabArea ?? 0)),0)
   return <aside className="space-y-3 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
@@ -18,6 +19,8 @@ export default function ExportProperties({patterns,layout,settings,material,skip
       Verify a test bend before cutting.
     </p>}
     <p>Required area {area.toFixed(2)} mm²</p>
+    {!!ribs.length && <p>{ribs.reduce((n,p) => n+p.quantity,0)} ribs · {ribs[0].rib?.thickness} mm stock<br/>
+      Rib area {ribs.reduce((n,p) => n+p.quantity*p.panel.area,0).toFixed(2)} mm²</p>}
     {!!supports.length && <p>{supports.reduce((n,p) => n+p.quantity,0)} gussets · {supports[0].gusset?.thickness} mm stock</p>}
     {!!skipped && <p>Skipped {skipped} unsupported joints.</p>}
     <p>{patterns.length} outlines · {layout.count} sheets</p>

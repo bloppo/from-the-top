@@ -7,6 +7,7 @@ import { defaultTabs } from './sculpture-designer/tabAssignment'
 import ExportWorkspace from './sculpture-designer/ExportWorkspace'
 import { defaultOutput } from './sculpture-designer/exportSettings'
 import FlatPanelWorkspace from './sculpture-designer/FlatPanelWorkspace'
+import RibWorkspace from './sculpture-designer/RibWorkspace'
 import GussetWorkspace from './sculpture-designer/GussetWorkspace'
 import AssemblyWorkspace from './sculpture-designer/AssemblyWorkspace'
 import { importedSculpture } from './sculpture-designer/meshNormalization'
@@ -19,6 +20,7 @@ import ModelControls from './sculpture-designer/ModelControls'
 import PropertiesInspector from './sculpture-designer/PropertiesInspector'
 
 export default function Page10() {
+  const [rib,setRib] = useState('')
   const [gusset,setGusset] = useState('')
   const [output,setOutput] = useState(defaultOutput)
   const [tabs,setTabs] = useState(defaultTabs)
@@ -36,6 +38,7 @@ export default function Page10() {
   function load(configuration: Configuration, source?: ImportedConfiguration) {
     const restored = restore(configuration)
     setWorkspace('3D Model')
+    setRib('')
     setGusset('')
     setOriginal(source ?? restored.imported)
     setImported(restored.imported)
@@ -79,6 +82,7 @@ export default function Page10() {
     resize(value)
   }
   function select(id: string) {
+    setRib('')
     setGusset('')
     setSelected(id)
     if (!id.startsWith('P')) setDisplay(previous => ({ ...previous, isolated: false }))
@@ -89,9 +93,11 @@ export default function Page10() {
     <PageHeading title="Sculpture Designer" description="Inspect flat panels, shared edges and fold angles." />
     <SculptureToolbar configuration={{...(imported ? {...imported,display:config.display} : config),fabrication:{tabs,output}}}
       load={load} invalid={invalid} previewing={previewing} workspace={workspace} switchTo={setWorkspace}/>
-    {workspace === 'Gussets' ? <GussetWorkspace {...{model,tabs,setTabs}} selected={gusset || selected} select={setGusset}
+    {workspace === 'Ribs' ? <RibWorkspace {...{model,tabs,setTabs}} selected={rib} select={setRib}
+      exportOne={id => {setRib(id); setOutput({...output,scope:'Selected rib'}); setWorkspace('Export & Print')}}/> :
+    workspace === 'Gussets' ? <GussetWorkspace {...{model,tabs,setTabs}} selected={gusset || selected} select={setGusset}
       exportOne={id => {setGusset(id); setOutput({...output,scope:'Selected gusset'}); setWorkspace('Export & Print')}}/> :
-    workspace === 'Export & Print' ? <ExportWorkspace {...{model,selected,select,tabs,gusset,setGusset}} settings={output} change={setOutput}/> :
+    workspace === 'Export & Print' ? <ExportWorkspace {...{model,selected,select,tabs,gusset,setGusset,rib,setRib}} settings={output} change={setOutput}/> :
     workspace === 'Assembly' ? <AssemblyWorkspace {...{model,selected,select,tabs}} openFlat={() => setWorkspace('Flat Panels')}/> :
     workspace !== '3D Model' ? <FlatPanelWorkspace {...{model,selected,select,tabs,setTabs}} library={workspace === 'Pattern Library'}
       openExport={id => {

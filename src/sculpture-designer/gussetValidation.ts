@@ -23,12 +23,16 @@ export function fitError(g:Gusset,clearance:number) {
   }
 }
 
+export function prismBounds(points:Point[]) {
+  const {center,size} = bounds(points)
+  const half = scale(size,0.5)
+  return {center,low:subtract(center,half),high:subtract(center,scale(half,-1))}
+}
+
 function body(points:Point[],axis:Point,gusset?:Gusset,panel?:Panel) {
   const n = points.length/2
   const sides = points.slice(0,n).map((p,i) => subtract(points[(i+1)%n],p))
-  const {center,size} = bounds(points)
-  const half = scale(size,0.5)
-  return {points,center,low:subtract(center,half),high:subtract(center,scale(half,-1)),
+  return {points,...prismBounds(points),
     normals:[axis,...sides.map(v => cross(axis,v))],edges:[axis,...sides],gusset,panel}
 }
 type Body = ReturnType<typeof body>
