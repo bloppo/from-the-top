@@ -7,7 +7,8 @@ const requiredAdminPermissions = [
 ]
 const designerPermissions = ['designer:read', 'designer:create', 'designer:update', 'designer:delete']
 const erPermissions = ['erd:read', 'erd:create', 'erd:update', 'erd:delete', 'erd:import', 'erd:deploy']
-const standardPermissions = [...pagePermissions, ...requiredAdminPermissions, ...designerPermissions, ...erPermissions, 'sculpture:read']
+const sculpturePermissions = ['sculpture:read', 'sculpture:create', 'sculpture:update', 'sculpture:delete']
+const standardPermissions = [...pagePermissions, ...requiredAdminPermissions, ...designerPermissions, ...erPermissions, ...sculpturePermissions]
 const managerPermissions = [
   ...pagePermissions, 'users:read', 'users:create', 'users:update',
   'users:disable', 'users:reset-password',

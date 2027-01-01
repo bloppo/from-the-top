@@ -57,6 +57,7 @@ describe('Access Control', () => {
 
   it('requires a separate sculpture read grant', () => {
     const page = pages.find(item => item.path === '/page10')!
+    expect(canAccess(page, ['sculpture:create','sculpture:update','sculpture:delete'])).toBe(false)
     expect(canAccess(page, ['designer:read', 'erd:read'])).toBe(false)
     expect(canAccess(page, ['sculpture:read'])).toBe(true)
   })

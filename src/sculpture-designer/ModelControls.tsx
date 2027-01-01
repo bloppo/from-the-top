@@ -5,12 +5,13 @@ import type { TessellationSettings } from './types'
 import { solidNames, type Display, type Sculpture, type SolidName } from './types'
 
 type Props = {
+  setInvalid: (invalid: boolean) => void
   settings: TessellationSettings, configure: (settings: TessellationSettings) => void
   model: Sculpture, name: SolidName, length: number, selected: string, display: Display
   choose: (name: SolidName) => void, resize: (length: number) => void, change: (options: Display) => void
 }
 
-export default function ModelControls({ model, name, length, selected, display, choose, resize, change, settings, configure }: Props) {
+export default function ModelControls({ model, name, length, selected, display, choose, resize, change, settings, configure, setInvalid }: Props) {
   const lengths = model.edges.map(edgeLength)
   const divided = settings.frequency > 1
   const baseCount = divided ? new Set(model.panels.map(p => p.basePanelId)).size : model.panels.length
@@ -28,7 +29,9 @@ export default function ModelControls({ model, name, length, selected, display, 
             const { value, valueAsNumber } = event.currentTarget
             setDraft({label, value})
             const next = valueAsNumber / factor
-            if (next >= 0.01 * (1 - 1e-9) && next <= 1e6 * (1 + 1e-9)) resize(Math.min(1e6, Math.max(0.01,next)))
+            const valid = next >= 0.01 * (1 - 1e-9) && next <= 1e6 * (1 + 1e-9)
+            setInvalid(!valid)
+            if (valid) resize(Math.min(1e6, Math.max(0.01,next)))
           }}/>
       </label>
       {invalid && <p role="alert" className="text-red-700">Use an edge length of 0.01 to 1,000,000 mm.</p>}
@@ -38,6 +41,7 @@ export default function ModelControls({ model, name, length, selected, display, 
     <label className="block font-medium">Model
       <select className={field} value={name} onChange={e => {
         setDraft(null)
+        setInvalid(false)
         choose(e.target.value as SolidName)
       }}>
         {solidNames.map(item => <option key={item}>{item}</option>)}

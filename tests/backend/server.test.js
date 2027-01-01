@@ -127,8 +127,19 @@ describe('backend API', () => {
   it('seeds exactly the standard admin catalog in V010', async () => {
     const migration = (await readMigrations()).find(({ version }) => version === 10)
     const names = [...migration.statements[0].matchAll(/'([^']+:[^']+)'/g)].map((match) => match[1])
-    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('designer:') && !name.startsWith('erd:') && !name.startsWith('sessions:') && !['page4:read', 'page5:read', 'page6:read', 'page7:read', 'sculpture:read'].includes(name)).sort())
+    expect(names.sort()).toEqual(standardPermissions.filter((name) => !name.startsWith('designer:') && !name.startsWith('erd:') && !name.startsWith('sessions:') && !name.startsWith('sculpture:') && !['page4:read', 'page5:read', 'page6:read', 'page7:read'].includes(name)).sort())
     expect(names).toHaveLength(12)
+  })
+
+  it('adds sculpture persistence constraints and admin grants in V026', async () => {
+    const { statements } = (await readMigrations()).find(({version}) => version === 26)
+    expect(statements[0]).toContain('REQUIRE s.id IS UNIQUE')
+    expect(statements[1]).toContain('REQUIRE s.nameKey IS UNIQUE')
+    expect(statements[2]).toContain("MATCH (admin:Role {name: 'admin'})")
+    for (const grant of ['sculpture:create','sculpture:update','sculpture:delete']) {
+      expect(standardPermissions).toContain(grant)
+      expect(statements[2]).toContain(grant)
+    }
   })
 
   it('grants Sculpture Designer access to admin in V025', async () => {

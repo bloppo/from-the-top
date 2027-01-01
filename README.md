@@ -192,8 +192,23 @@ and scroll to zoom. Fit view keeps the viewing direction. Reset camera restores 
 Toggle surfaces, edges and panel IDs independently. Click a panel or edge, or
 use the Inspect selector. Follow adjacent panel IDs to explore the topology.
 Escape clears selection. The fold from flat equals 180° minus the interior
-dihedral angle. Mountain folds are viewed from outside. Changes are in memory
-only and are discarded when you leave the page.
+dihedral angle. Mountain folds are viewed from outside.
+
+### Shared sculpture library
+
+Run `npm run migrate:neo4j` through V026 and restart the backend. Sign in again
+to refresh permissions. All readers share the library. Admin initially receives
+`sculpture:create`, `sculpture:update` and `sculpture:delete`. Assign grants in
+Access Control as needed alongside `sculpture:read`.
+
+Save records a named configuration, optional notes, generator version and
+display preferences in Neo4j. Geometry regenerates on open. Camera, selection
+and isolation are temporary. Save As creates a design from current edits.
+Duplicate copies the saved revision under another name. Open lists designs
+by last modification and supports searching names, notes and solid types.
+Revisions prevent overwriting or deleting another editor's newer changes.
+Use Save As to retain conflicting edits before reopening. Save before leaving
+the page. There is no autosave, historical restore or undo for deletion.
 
 ### Tessellation
 

@@ -118,7 +118,12 @@ export const permissionGroups: PermissionGroup[] = [
   {
     title: 'Sculpture Designer',
     requiredForAdmin: false,
-    options: [['sculpture:read', 'View and inspect sculptures']],
+    options: [
+      ['sculpture:read', 'View and inspect sculptures'],
+      ['sculpture:create', 'Create and duplicate sculptures'],
+      ['sculpture:update', 'Save changes and rename sculptures'],
+      ['sculpture:delete', 'Delete sculptures'],
+    ],
   },
 ]
 

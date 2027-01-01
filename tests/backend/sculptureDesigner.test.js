@@ -1,0 +1,102 @@
+const request = require('supertest')
+const { scryptSync } = require('node:crypto')
+
+
+const mockRun = jest.fn()
+const mockWrite = jest.fn(callback => callback({ run: mockRun }))
+jest.mock('neo4j-driver', () => ({
+  auth: { basic: jest.fn() },
+  driver: () => ({
+    session: () => ({ run: mockRun, executeWrite: mockWrite, close: jest.fn() }),
+    close: jest.fn(),
+  }),
+}))
+process.env.NEO4J_PASSWORD = 'test'
+const { app, closeNeo4j } = require('../../backend/server')
+const path = '/api/sculptures'
+const all = ['sculpture:read', 'sculpture:create', 'sculpture:update', 'sculpture:delete']
+const row = data => ({ records: [{ get: key => data[key] }] })
+const passwordSalt = 'aabbccdd'
+const passwordHash = scryptSync('test', Buffer.from(passwordSalt, 'hex'), 64).toString('hex')
+
+async function login(permissions = all) {
+  mockRun.mockResolvedValueOnce(row({ role: 'designer', permissions, passwordSalt, passwordHash }))
+  const agent = request.agent(app)
+  await agent.post('/api/login').send({ username: 'artist', password: 'test' }).expect(200)
+  return agent
+}
+
+beforeEach(() => {
+  mockRun.mockReset()
+  mockWrite.mockClear()
+})
+afterAll(closeNeo4j)
+
+
+const configuration = { modelType:'Cube', unit:'mm', geometryVersion:1, edgeLength:100,
+  frequency:2, projection:'Flat', display:{ edges:true, surfaces:true, labels:true, separation:30 } }
+const draft = { name:'Studio', configuration, description:'Test' }
+const design = { id:'one', name:'Studio', description:'Test', revision:1, document:JSON.stringify(configuration) }
+const current = row({ design })
+
+it('requires read access and separate permission for each write', async () => {
+  await request(app).get(path).expect(401)
+  await (await login(['sculpture:create'])).get(path).expect(403)
+  const agent = await login(['sculpture:read'])
+  await agent.post(path).send(draft).expect(403)
+  await agent.post(path+'/one/duplicate').expect(403)
+  await agent.put(path+'/one').expect(403)
+  await agent.patch(path+'/one').expect(403)
+  await agent.delete(path+'/one').expect(403)
+})
+
+it('lists, opens and creates validated designs with server metadata', async () => {
+  const agent = await login()
+  mockRun.mockResolvedValue(current)
+  const expected = { ...draft, id:'one',revision:1 }
+  await agent.get(path).expect(200,[expected])
+  await agent.get(path+'/one').expect(200,expected)
+  await agent.post(path).send({...draft,createdBy:'other'}).expect(201,expected)
+  expect(mockRun).toHaveBeenLastCalledWith(expect.stringContaining('CREATE (s:SculptureDesign'),
+    expect.objectContaining({actor:'artist',nameKey:'studio'}))
+  mockRun.mockResolvedValueOnce({records:[]})
+  await agent.get(path+'/absent').expect(404)
+})
+
+it('rejects invalid geometry, versions, display settings and duplicate names', async () => {
+  const agent = await login()
+  for (const bad of [{frequency:5},{edgeLength:0},{modelType:'Unknown'},{geometryVersion:2},{display:{}},{projection:'bad'}]) {
+    await agent.post(path).send({...draft,configuration:{...configuration,...bad}}).expect(400)
+  }
+  await agent.post(path).send({...draft,name:'  '}).expect(400)
+  mockRun.mockRejectedValueOnce({code:'Neo.ClientError.Schema.ConstraintValidationFailed'})
+  await agent.post(path).send(draft).expect(409)
+})
+
+it('locks records, checks all stale revisions and requires delete confirmation', async () => {
+  const agent = await login()
+  mockRun.mockResolvedValue(current)
+  for (const route of [agent.put(path+'/one'),agent.patch(path+'/one'),agent.post(path+'/one/duplicate'),agent.delete(path+'/one')]) {
+    await route.send({...draft,revision:2,confirmed:true}).expect(409)
+  }
+  await agent.delete(path+'/one').send({revision:1}).expect(400)
+  await agent.delete(path+'/one').send({revision:1,confirmed:true}).expect(204)
+  expect(mockRun).toHaveBeenCalledWith(expect.stringContaining('SET s._lock'),{id:'one'})
+  expect(mockRun).toHaveBeenLastCalledWith(expect.stringContaining('DELETE s'),{id:'one'})
+})
+
+it('updates, renames and copies within transactions using independent identifiers', async () => {
+  const agent = await login()
+  const changed = row({design:{...design,revision:2,name:'New'}})
+  mockRun.mockResolvedValueOnce(current).mockResolvedValueOnce(changed)
+  await agent.put(path+'/one').send({...draft,name:'New',revision:1}).expect(200)
+  mockRun.mockResolvedValueOnce(current).mockResolvedValueOnce(changed)
+  await agent.patch(path+'/one').send({name:'New',revision:1}).expect(200)
+  mockRun.mockResolvedValueOnce(current).mockResolvedValueOnce(row({design:{...design,id:'two',name:'Copy'}}))
+  await agent.post(path+'/one/duplicate').send({name:'Copy',revision:1}).expect(201)
+  expect(mockRun).toHaveBeenLastCalledWith(expect.stringContaining('CREATE'),expect.objectContaining({
+    id:expect.not.stringMatching(/^one$/),name:'Copy',
+  }))
+  expect(JSON.parse(mockRun.mock.calls.at(-1)[1].document)).toEqual(configuration)
+  expect(mockWrite).toHaveBeenCalledTimes(3)
+})

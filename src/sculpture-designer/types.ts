@@ -9,3 +9,19 @@ export type Sculpture = { vertices: Vertex[], edges: Edge[], panels: Panel[], jo
 export type Display = { surfaces: boolean, edges: boolean, labels: boolean, separation: number, isolated: boolean }
 export const solidNames = ['Tetrahedron', 'Cube', 'Octahedron', 'Dodecahedron', 'Icosahedron'] as const
 export type SolidName = typeof solidNames[number]
+
+export type Configuration = {
+  geometryVersion: 1
+  modelType: SolidName
+  edgeLength: number
+  unit: 'mm'
+  frequency: number
+  projection: TessellationSettings['projection']
+  display: Omit<Display, 'isolated'>
+}
+
+export type SavedDesign = {
+  id: string, name: string, description: string, revision: number
+  createdAt: string, updatedAt: string, createdBy: string, updatedBy: string
+  configuration: Configuration
+}

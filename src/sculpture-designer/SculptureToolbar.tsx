@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react'
+import { useAuth } from '../auth'
+import { deleteDesign, duplicateDesign, openDesign, renameDesign, saveDesign } from './api'
+import { blank, matches } from './persistence'
+import SculptureDialog, { type Action } from './SculptureDialog'
+import type { Configuration, SavedDesign } from './types'
+
+type Props = { configuration: Configuration, load: (value: Configuration) => void, invalid: boolean }
+
+export default function SculptureToolbar({ configuration, load, invalid }: Props) {
+  const { permissions } = useAuth()
+  const [current, setCurrent] = useState<SavedDesign>()
+  const [action, setAction] = useState<Action>()
+  const dirty = invalid || !matches(configuration, current?.configuration ?? blank)
+  const create = permissions.includes('sculpture:create')
+  const update = permissions.includes('sculpture:update')
+  const remove = permissions.includes('sculpture:delete')
+  const discard = () => !dirty || window.confirm('Discard unsaved changes to this sculpture?')
+
+  useEffect(() => {
+    if (!dirty) return
+    function leave(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    function follow(event: MouseEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      const link = event.target instanceof Element && event.target.closest('a')
+      if (link && link.target !== '_blank' && link.pathname !== location.pathname &&
+          !window.confirm('Discard unsaved changes to this sculpture?')) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload',leave)
+    document.addEventListener('click',follow,true)
+    return () => {
+      window.removeEventListener('beforeunload',leave)
+      document.removeEventListener('click',follow,true)
+    }
+  }, [dirty])
+
+  function replace(design?: SavedDesign) {
+    load(design?.configuration ?? blank)
+    setCurrent(design)
+  }
+
+  async function submit(name: string, description: string, id?: string) {
+    if (action === 'Open' && id) {
+      if (discard()) replace(await openDesign(id))
+    } else if (action === 'Save' || action === 'Save As') {
+      replace(await saveDesign({name, description, configuration}, action === 'Save' ? current : undefined))
+    } else if (current && action === 'Rename') {
+      setCurrent(await renameDesign(current, name))
+    } else if (current && action === 'Duplicate') {
+      if (discard()) replace(await duplicateDesign(current, name))
+    } else if (current && action === 'Delete') {
+      await deleteDesign(current)
+      replace()
+    }
+  }
+
+  const button = 'rounded-md bg-blue-100 px-3 py-1.5 font-medium text-blue-900 hover:bg-blue-200 disabled:opacity-50'
+  return <section aria-label="Sculpture management" className="flex flex-wrap items-center gap-2 text-sm">
+    <button className={button} onClick={() => { if (discard()) replace() }}>New</button>
+    <button className={button} onClick={() => setAction('Open')}>Open</button>
+    {(current ? update : create) && <button className={button} disabled={invalid} onClick={() => setAction('Save')}>Save</button>}
+    {create && <button className={button} disabled={invalid} onClick={() => setAction('Save As')}>Save As</button>}
+    {current && create && <button className={button} onClick={() => setAction('Duplicate')}>Duplicate</button>}
+    {current && update && <button className={button} onClick={() => setAction('Rename')}>Rename</button>}
+    {current && remove && <button className="rounded-md px-3 py-1.5 text-red-800 hover:bg-red-50"
+      onClick={() => setAction('Delete')}>Delete</button>}
+    <p className="min-w-0 break-words text-slate-600" role="status">
+      <strong>{current?.name ?? 'Untitled'}</strong>{current && ' · Revision ' + current.revision}
+      {dirty ? ' · Unsaved changes' : current ? ' · Saved' : ''}
+    </p>
+    {action && <SculptureDialog {...{action, current, submit}} close={() => setAction(undefined)}/>}
+  </section>
+}

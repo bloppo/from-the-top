@@ -2,6 +2,25 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Page10 from '../../src/Page10'
 
+jest.mock('../../src/auth', () => ({useAuth: () => ({permissions:['sculpture:read','sculpture:create']})}))
+
+it('guards unsaved changes and clears the workspace only after confirmation', async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  const confirm = jest.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  try {
+    await user.selectOptions(screen.getByLabelText('Model'),'Cube')
+    await user.click(screen.getByText('New'))
+    expect(screen.getByLabelText('Model')).toHaveValue('Cube')
+    await user.click(screen.getByText('New'))
+    expect(screen.getByLabelText('Model')).toHaveValue('Icosahedron')
+    await user.clear(screen.getByLabelText(/Edge length/))
+    expect(screen.getByText('Save')).toBeDisabled()
+  } finally {
+    confirm.mockRestore()
+  }
+})
+
 jest.mock('../../src/sculpture-designer/SculptureViewport', () => ({
   __esModule: true,
   default: ({ select, display }: { select: (id:string) => void, display: { surfaces: boolean } }) =>
