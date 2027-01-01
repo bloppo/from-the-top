@@ -3,7 +3,17 @@ export type Point2D = { x: number, y: number }
 export type FlatVertex = Point2D & { id: string, angle: number }
 export type FlatEdge = { id: string, start: FlatVertex, end: FlatVertex, length: number, neighbor?: string }
 export type PatternDimensions = { width: number, height: number, area: number, perimeter: number }
-export type FlatPanel = PatternDimensions & { id: string, vertices: FlatVertex[], edges: FlatEdge[] }
+export type TabDimensions = { depth:number, clearance:number, taper:number, shape:'Rectangular'|'Trapezoidal' }
+export type TabSettings = TabDimensions & { enabled:boolean, foldLines:boolean, dimensions:boolean }
+export type TabAssignment = { owner?:string | null, dimensions?:TabDimensions }
+export type TabSession = { settings:TabSettings, overrides:Record<string,TabAssignment> }
+export type TabGeometry = { points:Point2D[], area:number, hinge:number, cutDelta:number }
+export type JoiningTab = { edgeId:string, dimensions:TabDimensions, geometry?:TabGeometry, error?:string }
+export type TabValidationReport = { invalid:number, count:number, tabArea:number, cutLength:number, foldLength:number }
+export type FabricationPattern = TabValidationReport & {
+  tabs:(JoiningTab | undefined)[], outline:Point2D[], minX:number, minY:number, width:number, height:number
+}
+export type FlatPanel = PatternDimensions & { id: string, vertices: FlatVertex[], edges: FlatEdge[], fabrication?:FabricationPattern }
 export type PanelPattern = { code: string, representative: FlatPanel, panels: FlatPanel[] }
 export type DevelopmentSettings = { grid: boolean, labels: boolean, dimensions: boolean, angles: boolean, neighbors: boolean, folds: boolean }
 export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly'

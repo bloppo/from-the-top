@@ -1,8 +1,32 @@
+import { fabricate } from '../../src/sculpture-designer/fabricationPatterns'
+import { defaultTabs } from '../../src/sculpture-designer/tabAssignment'
+import { buildAssemblyGraph } from '../../src/sculpture-designer/assemblyGraph'
 import { groupPatterns } from '../../src/sculpture-designer/patternGrouping'
 import { developPanel } from '../../src/sculpture-designer/panelDevelopment'
 import { importedSculpture } from '../../src/sculpture-designer/meshNormalization'
 import { solid } from '../../src/sculpture-designer/solids'
 import { solidNames, type Point } from '../../src/sculpture-designer/types'
+
+it('matches rotated tab layouts while separating opposite and adjacent pairs',() => {
+  const model = solid('Cube',100)
+  const graph = buildAssemblyGraph(model)
+  const layout = (indices:number[]) => {
+    const panel = developPanel(model.panels[0])
+    const overrides = Object.fromEntries(panel.edges.map((e,i) => [e.id,{owner:indices.includes(i) ? panel.id : null}]))
+    return fabricate(panel,graph,{settings:{...defaultTabs.settings,enabled:true},overrides})
+  }
+  expect(groupPatterns([layout([0,1]),layout([1,2]),layout([0,2])]).patterns.map(p => p.panels.length)).toEqual([2,1])
+})
+
+it('keeps repeated invalid drafts grouped while depth is empty',() => {
+  const model = solid('Cube',100)
+  const graph = buildAssemblyGraph(model)
+  const panel = fabricate(developPanel(model.panels[0]),graph,{
+    settings:{...defaultTabs.settings,enabled:true,depth:NaN},overrides:{}
+  })
+  expect(panel.fabrication?.invalid).toBe(4)
+  expect(groupPatterns([panel,{...panel,id:'Copy'}]).patterns).toHaveLength(1)
+})
 
 it.each([...solidNames])('uses one pattern for %s',name => {
   const panels = solid(name,40).panels.map(developPanel)

@@ -1,9 +1,9 @@
 import { edgeLength } from './geometry'
 import type { AssemblyConnection, AssemblyReport, Panel } from './types'
 
-type Props = { connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
+type Props = { owner?:string, connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
 
-export default function AssemblyProperties({connection,panel,report,select,openFlat}:Props) {
+export default function AssemblyProperties({connection,panel,report,select,openFlat,owner}:Props) {
   const fold = connection?.instruction
   const chip = 'rounded-md bg-blue-100 px-2 py-1 text-blue-900 hover:bg-blue-200'
   return <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
@@ -30,6 +30,7 @@ export default function AssemblyProperties({connection,panel,report,select,openF
           {p.id} · {reversed ? end.id : start.id} → {reversed ? start.id : end.id}
         </button>
       })}
+      {owner && <p>Tab owner · {owner}</p>}
       {fold ? <section className="space-y-2">
         <h3 className="font-semibold">{fold.direction} · {fold.foldDegrees.toFixed(2)}° from flat</h3>
         <p>Interior angle {fold.interiorDegrees.toFixed(2)}°</p>

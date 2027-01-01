@@ -12,6 +12,11 @@ export default function PatternProperties({panel,pattern,select,graph,openAssemb
       <h2 className="text-lg font-semibold">{panel.id} · {pattern.code}</h2>
       <p>{panel.vertices.length} sides · {panel.width.toFixed(2)} × {panel.height.toFixed(2)} mm</p>
       <p>Area {panel.area.toFixed(2)} mm²</p>
+      {panel.fabrication && <>
+        <p>With tabs {panel.fabrication.width.toFixed(2)} × {panel.fabrication.height.toFixed(2)} mm</p>
+        <p>Cut {panel.fabrication.cutLength.toFixed(2)} mm · Fold {panel.fabrication.foldLength.toFixed(2)} mm</p>
+        {panel.fabrication.tabs.map(tab => tab?.error && <p key={tab.edgeId} className="text-red-800">{tab.edgeId} · {tab.error}</p>)}
+      </>}
       <p>Perimeter {panel.perimeter.toFixed(2)} mm</p>
     </section>
     <section>
@@ -31,7 +36,7 @@ export default function PatternProperties({panel,pattern,select,graph,openAssemb
     </section>
     <section>
       <h3 className="font-semibold">{pattern.code} · Quantity {pattern.panels.length}</h3>
-      <p>{pattern.panels.reduce((sum,p) => sum+p.area,0).toFixed(2)} mm² required</p>
+      <p>{pattern.panels.reduce((sum,p) => sum+p.area+(p.fabrication?.tabArea ?? 0),0).toFixed(2)} mm² required</p>
       <div className="mt-2 flex flex-wrap gap-1">
         {pattern.panels.slice(0,limit).map(p => <button key={p.id} className={chip}
           aria-pressed={panel === p} onClick={() => select(p.id)}>{p.id}</button>)}

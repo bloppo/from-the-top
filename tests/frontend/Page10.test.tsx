@@ -28,6 +28,18 @@ it('follows the selected joint between 3D, Assembly and Flat Panels',async () =>
   expect(screen.getByText('E01 · G01')).toBeVisible()
 })
 
+it('keeps a manual tab owner across workspace changes',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByText('Flat Panels'))
+  await user.click(screen.getByLabelText('Generate tabs'))
+  await user.selectOptions(screen.getByLabelText('Tab owner'),'P05')
+  await user.click(screen.getByText(/Inspect E01/))
+  expect(screen.getByText('Tab owner · P05')).toBeVisible()
+  await user.click(screen.getByText('View flat panel'))
+  expect(screen.getByLabelText('Tab owner')).toHaveValue('P05')
+})
+
 it('offers simplification for imported meshes only', async () => {
   const user = userEvent.setup()
   render(<Page10/>)

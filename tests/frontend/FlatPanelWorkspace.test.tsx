@@ -3,6 +3,18 @@ import userEvent from '@testing-library/user-event'
 import FlatPanelWorkspace from '../../src/sculpture-designer/FlatPanelWorkspace'
 import { solid } from '../../src/sculpture-designer/solids'
 
+it('edits one edge and reports invalid dimensions',async () => {
+  const user = userEvent.setup()
+  render(<FlatPanelWorkspace model={solid('Cube',100)} selected="P01" select={jest.fn()} library={false}/>)
+  await user.click(screen.getByLabelText('Generate tabs'))
+  expect(screen.getByText(/^12 tabs ·/)).toBeVisible()
+  await user.click(screen.getByLabelText('Custom dimensions'))
+  await user.clear(screen.getAllByLabelText('Depth (mm)')[1])
+  expect(screen.getByText('1 invalid tab')).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Tab owner'),'none')
+  expect(screen.getByText(/^11 tabs ·/)).toBeVisible()
+})
+
 it('shows measurements, filters panels and resets zoom',async () => {
   const user = userEvent.setup()
   const select = jest.fn()

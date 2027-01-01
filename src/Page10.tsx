@@ -3,6 +3,7 @@ import { PageHeading } from './PageShell'
 import { solid } from './sculpture-designer/solids'
 import { blank, restore, serialize } from './sculpture-designer/persistence'
 import type { Configuration, ImportedConfiguration, Workspace } from './sculpture-designer/types'
+import { defaultTabs } from './sculpture-designer/tabAssignment'
 import FlatPanelWorkspace from './sculpture-designer/FlatPanelWorkspace'
 import AssemblyWorkspace from './sculpture-designer/AssemblyWorkspace'
 import { importedSculpture } from './sculpture-designer/meshNormalization'
@@ -15,6 +16,7 @@ import ModelControls from './sculpture-designer/ModelControls'
 import PropertiesInspector from './sculpture-designer/PropertiesInspector'
 
 export default function Page10() {
+  const [tabs,setTabs] = useState(defaultTabs)
   const [workspace, setWorkspace] = useState<Workspace>('3D Model')
   const [length, resize] = useState(blank.edgeLength)
   const [name, setName] = useState(blank.modelType)
@@ -35,6 +37,7 @@ export default function Page10() {
     resize(restored.length)
     setSettings(restored.settings)
     setDisplay(restored.display)
+    setTabs(defaultTabs)
     setSelected('')
     setInvalid(false)
     reset(value => value + 1)
@@ -43,6 +46,7 @@ export default function Page10() {
     [imported, name, length, settings])
   const config = serialize(name, length, settings, display)
   function accept(next: ImportedConfiguration) {
+    setTabs(defaultTabs)
     setImported(next)
     resize(bounds(next.mesh.positions).longest)
     setInvalid(false)
@@ -77,15 +81,17 @@ export default function Page10() {
     <PageHeading title="Sculpture Designer" description="Inspect flat panels, shared edges and fold angles." />
     <SculptureToolbar configuration={imported ? {...imported,display:config.display} : config}
       load={load} invalid={invalid} previewing={previewing} workspace={workspace} switchTo={setWorkspace}/>
-    {workspace === 'Assembly' ? <AssemblyWorkspace {...{model,selected,select}} openFlat={() => setWorkspace('Flat Panels')}/> :
-    workspace !== '3D Model' ? <FlatPanelWorkspace {...{model,selected,select}} library={workspace === 'Pattern Library'}
+    {workspace === 'Assembly' ? <AssemblyWorkspace {...{model,selected,select,tabs}} openFlat={() => setWorkspace('Flat Panels')}/> :
+    workspace !== '3D Model' ? <FlatPanelWorkspace {...{model,selected,select,tabs,setTabs}} library={workspace === 'Pattern Library'}
       openAssembly={id => {select(id);setWorkspace('Assembly')}}/> :
     <div className="grid min-h-0 gap-3 xl:flex-1 xl:grid-cols-[12rem_minmax(0,1fr)_17rem]">
       <ModelControls key={generation} setInvalid={setInvalid} resize={changeSize} filename={imported?.filename}
         {...{model, name, length, display, selected, settings}} configure={next => {
+        setTabs(defaultTabs)
         setSettings(next)
         select('')
       }} choose={next => {
+        setTabs(defaultTabs)
         setName(next)
         select('')
       }} change={next => {

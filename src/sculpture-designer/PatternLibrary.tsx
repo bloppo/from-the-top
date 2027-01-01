@@ -27,16 +27,19 @@ export default function PatternLibrary({patterns,panels,byPanel,panel,pattern,li
     {rows.slice(page*size,(page+1)*size).map(row => {
       const grouped = 'representative' in row
       const p = grouped ? row.representative : row
+      const f = p.fabrication
+      const box = f ?? p
       const active = grouped ? row === pattern : panel === p
       return <button key={p.id} aria-pressed={active} onClick={() => select(p.id)}
         className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-blue-50 aria-pressed:bg-blue-100">
-        <svg aria-hidden="true" className="h-10 w-10 shrink-0" viewBox={`0 0 ${p.width} ${p.height}`}>
-          <polygon points={p.vertices.map(v => v.x+','+(p.height-v.y)).join(' ')}
+        <svg aria-hidden="true" className="h-10 w-10 shrink-0" viewBox={`0 0 ${box.width} ${box.height}`}>
+          <polygon points={(f?.outline ?? p.vertices).map(v => (v.x-(f?.minX ?? 0))+','+(box.height+(f?.minY ?? 0)-v.y)).join(' ')}
             fill="#93c5fd" stroke="#1e40af" vectorEffect="non-scaling-stroke"/>
         </svg>
         <span>{grouped ? row.code+' × '+row.panels.length : p.id+' · '+byPanel.get(p.id)?.code}
-          <small className="block">{p.width.toFixed(2)} × {p.height.toFixed(2)} mm</small>
-          {grouped && <small className="block">{p.area.toFixed(2)} mm² each</small>}
+          <small className="block">{box.width.toFixed(2)} × {box.height.toFixed(2)} mm</small>
+          {f && <small className={f.invalid ? 'block text-red-800' : 'block'}>{f.count} tabs · {f.invalid} invalid</small>}
+          {grouped && <small className="block">{(p.area+(f?.tabArea ?? 0)).toFixed(2)} mm² each</small>}
         </span>
       </button>
     })}

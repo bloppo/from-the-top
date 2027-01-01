@@ -1081,3 +1081,17 @@ missing joint. The selected edge is yellow. Match the vertex IDs shown for
 both panels. The signed fold is 180° minus the interior angle. On open meshes,
 direction depends on face winding. Enable **Folds** in Flat Panels to see the
 same measurements. This view does not calculate a fabrication sequence.
+
+## Sculpture Designer · Joining tabs
+
+In Flat Panels or Pattern Library, turn on **Generate tabs**. Each valid shared
+edge defaults to its first panel. Select a green tab or choose a shared edge
+to transfer it, remove it or override its dimensions. Defaults are 10 mm depth,
+2 mm clearance at each end and 30° taper from the outward normal. Rectangular
+tabs use zero taper. A dashed hinge replaces the corresponding cut segment.
+
+Red edges indicate invalid tabs. Totals exclude invalid tabs and sheet waste.
+Overlap checks apply to tabs on the same flat panel. They do not simulate folded
+collisions. The flange preview omits material thickness and bend allowances.
+Settings and assignments survive workspace switches within the current design
+session. Loading a design or replacing its topology resets them.

@@ -9,6 +9,14 @@ export function equivalent(a: FlatPanel,b: FlatPanel) {
   if (n !== b.vertices.length) return false
   return b.vertices.some((_,offset) => {
     for (let i=0;i<n;i++) {
+      const left = a.fabrication?.tabs[i], right = b.fabrication?.tabs[(i+offset)%n]
+      if (!!left !== !!right) return false
+      if (left && right) {
+        const x = left.dimensions, y = right.dimensions
+        // A cleared number input produces NaN. Keep identical invalid drafts grouped.
+        if (!!left.error !== !!right.error || x.shape !== y.shape || !Object.is(x.depth,y.depth) ||
+            !Object.is(x.clearance,y.clearance) || (x.shape === 'Trapezoidal' && !Object.is(x.taper,y.taper))) return false
+      }
       const p = a.vertices[i], q = b.vertices[(i+offset)%n]
       for (let j=i+1;j<n;j++) {
         const r = a.vertices[j], s = b.vertices[(j+offset)%n]
