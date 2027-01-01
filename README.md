@@ -212,7 +212,7 @@ the page. There is no autosave, historical restore or undo for deletion.
 
 ### Importing OBJ and GLB sculptures
 
-Use **Import** to drop or browse for a local file up to 10 MB. The browser reads
+Use **Import** to drop or browse for a local file up to 25 MB. The browser reads
 geometry only. OBJ defaults to millimeters and GLB to meters. Choose source units,
 optionally center and merge identical positions, then check dimensions and the
 validation report. Target height uses Y, falling back to longest span for zero
@@ -223,7 +223,8 @@ unsaved until you use Save or Save As.
 - GLB supports self-contained glTF 2.0 static triangle lists with float positions,
   optional indices and node transforms. External resources, animation, skinning,
   sparse accessors, compression and extension-dependent geometry are unsupported.
-- Limit imports to 10,000 triangles and 30,000 referenced vertices. The longest
+- Sources support 100,000 triangles and 300,000 referenced vertices. Working
+  and saved geometry is limited to 10,000 triangles and 30,000 vertices. The longest
   dimension must be 0.01–1,000,000 mm. Source materials and textures are ignored.
 - Boundary edges have no fold. Open surfaces can be inspected without volume.
   Repair duplicate, degenerate, inconsistently wound or non-manifold triangles
@@ -232,6 +233,22 @@ unsaved until you use Save or Save As.
   filename, settings and display preferences. The original file is never uploaded.
   Sculpture writes accept up to 4 MB of JSON. Version 1 solids remain compatible.
   Restart the backend after updating. No database migration is needed.
+
+### Mesh simplification
+
+Choose a target panel count and relative error tolerance for an imported mesh.
+Preserve boundaries locks open edges. Use **Preview simplification** to run the
+bundled Meshopt simplifier in a browser worker and compare the result with the
+source. Estimated error is relative to the longest dimension, not a guaranteed
+distance bound. Topology checks do not detect self-intersections. The requested
+count may be unreachable. Increase tolerance or adjust the target if necessary.
+
+**Apply** accepts the preview. Cancel leaves the working design unchanged.
+For sources above 10,000 triangles, apply a reduction during import. The full
+source stays in memory for new previews while the design remains open. Reset
+can restore a source within the working limit. Save stores accepted triangles,
+settings, counts and estimated error. Reopening starts from the saved geometry.
+Reimport the file to recover a higher resolution source after leaving the design.
 
 ### Tessellation
 

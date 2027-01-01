@@ -6,6 +6,7 @@ import type { TessellationSettings } from './types'
 import { solidNames, type Display, type Sculpture, type SolidName } from './types'
 
 type Props = {
+  children?: React.ReactNode
   filename?: string
   setInvalid: (invalid: boolean) => void
   settings: TessellationSettings, configure: (settings: TessellationSettings) => void
@@ -13,7 +14,7 @@ type Props = {
   choose: (name: SolidName) => void, resize: (length: number) => void, change: (options: Display) => void
 }
 
-export default function ModelControls({ model, name, length, selected, display, choose, resize, change, settings, configure, setInvalid, filename }: Props) {
+export default function ModelControls({ model, name, length, selected, display, choose, resize, change, settings, configure, setInvalid, filename, children }: Props) {
   const lengths = model.edges.map(edgeLength)
   const divided = settings.frequency > 1
   const baseCount = divided ? new Set(model.panels.map(p => p.basePanelId)).size : model.panels.length
@@ -44,6 +45,7 @@ export default function ModelControls({ model, name, length, selected, display, 
       <h2 className="break-all font-semibold">{filename}</h2>
       {dimension('Longest dimension',1)}
       <p>XYZ (mm)<br/>{bounds(model.vertices.map(v => v.position)).size.map(n => n.toFixed(2)).join(' × ')}</p>
+      {children}
       <MeshValidationReport report={model.report}/>
     </> : <>
     <label className="block font-medium">Model

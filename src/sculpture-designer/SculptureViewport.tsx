@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { ErrorBoundary } from 'react-error-boundary'
-import { Vector3 } from 'three'
+import { DoubleSide, Vector3 } from 'three'
+import { bounds, subtract } from './geometry'
+import type { MeshGeometry } from './types'
 import { Maximize, RotateCcw } from 'lucide-react'
 import SculptureMesh, { type SceneProps } from './SculptureMesh'
 
@@ -24,6 +26,41 @@ function Camera({ request, isolated }: { request: { reset: boolean }, isolated?:
 }
 
 const fallback = <p role="alert" className="p-6">3D view unavailable. Check WebGL support or use the inspector to explore measurements.</p>
+
+// Both previews use the same origin, radius and camera. No per-panel objects for large sources.
+export function ReductionViewport({ original, mesh }: { original: MeshGeometry, mesh: MeshGeometry }) {
+  const request = useMemo(() => ({ reset:true }), [])
+  const data = useMemo(() => {
+    const { center } = bounds(original.positions)
+    const radius = original.positions.reduce((r,p) => Math.max(r,Math.hypot(...subtract(p,center))),0)
+    const positions = new Float32Array(mesh.positions.length*3)
+    mesh.positions.forEach((p,i) => p.forEach((v,k) => { positions[3*i+k] = (v-center[k])/radius }))
+    return { positions, indices:new Uint32Array(mesh.triangles.flat()) }
+  }, [original,mesh])
+  return <div className="h-72 overflow-hidden rounded-lg bg-slate-900 text-white">
+    <ErrorBoundary fallback={fallback}>
+      <Canvas frameloop="demand" camera={{position:[2,1.3,4],fov:45}} fallback={fallback}>
+        <ambientLight intensity={1}/>
+        <directionalLight position={[4,5,6]} intensity={2}/>
+        <Camera request={request}/>
+        <mesh key={mesh.triangles.length}>
+          <bufferGeometry>
+            <bufferAttribute attach="attributes-position" args={[data.positions,3]}/>
+            <bufferAttribute attach="index" args={[data.indices,1]}/>
+          </bufferGeometry>
+          <meshStandardMaterial side={DoubleSide} flatShading color="#8bc9fc"/>
+          <mesh>
+            <bufferGeometry>
+              <bufferAttribute attach="attributes-position" args={[data.positions,3]}/>
+              <bufferAttribute attach="index" args={[data.indices,1]}/>
+            </bufferGeometry>
+            <meshBasicMaterial wireframe color="#173963" transparent opacity={0.65}/>
+          </mesh>
+        </mesh>
+      </Canvas>
+    </ErrorBoundary>
+  </div>
+}
 
 export default function SculptureViewport(props: SceneProps & { generation: number }) {
   const [request, frame] = useState({ reset: true })

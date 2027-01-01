@@ -4,7 +4,9 @@ import { solid } from './sculpture-designer/solids'
 import { blank, restore, serialize } from './sculpture-designer/persistence'
 import type { Configuration, ImportedConfiguration } from './sculpture-designer/types'
 import { importedSculpture } from './sculpture-designer/meshNormalization'
-import { scale } from './sculpture-designer/geometry'
+import { bounds, scale } from './sculpture-designer/geometry'
+import { workingLimit } from './sculpture-designer/meshValidation'
+import SimplificationControls from './sculpture-designer/SimplificationControls'
 import SculptureToolbar from './sculpture-designer/SculptureToolbar'
 import SculptureViewport from './sculpture-designer/SculptureViewport'
 import ModelControls from './sculpture-designer/ModelControls'
@@ -19,8 +21,11 @@ export default function Page10() {
   const [invalid, setInvalid] = useState(false)
   const [generation, reset] = useState(0)
   const [imported, setImported] = useState<ImportedConfiguration>()
-  function load(configuration: Configuration) {
+  const [original, setOriginal] = useState<ImportedConfiguration>()
+  const [previewing, setPreviewing] = useState(false)
+  function load(configuration: Configuration, source?: ImportedConfiguration) {
     const restored = restore(configuration)
+    setOriginal(source ?? restored.imported)
     setImported(restored.imported)
     setName(restored.name)
     resize(restored.length)
@@ -33,6 +38,13 @@ export default function Page10() {
   const model = useMemo(() => imported ? importedSculpture(imported.mesh) : solid(name, length, settings),
     [imported, name, length, settings])
   const config = serialize(name, length, settings, display)
+  function accept(next: ImportedConfiguration) {
+    setImported(next)
+    resize(bounds(next.mesh.positions).longest)
+    setInvalid(false)
+    select('')
+    reset(value => value + 1)
+  }
   function changeSize(value: number) {
     if (imported) {
       const factor = value / length
@@ -41,7 +53,13 @@ export default function Page10() {
         setInvalid(true)
         return
       }
-      setImported({...imported, mesh:{...imported.mesh,positions}, options:{...imported.options,scale:imported.options.scale*factor}})
+      const resized = {...imported, mesh:{...imported.mesh,positions}, options:{...imported.options,scale:imported.options.scale*factor}}
+      setImported(resized)
+      if (original === imported) setOriginal(resized)
+      else if (original) {
+        setOriginal({...original, mesh:{...original.mesh, positions:original.mesh.positions.map(p => scale(p,factor))},
+          options:{...original.options,scale:original.options.scale*factor}})
+      }
     }
     resize(value)
   }
@@ -53,7 +71,8 @@ export default function Page10() {
     if (event.key === 'Escape') select('')
   }}>
     <PageHeading title="Sculpture Designer" description="Inspect flat panels, shared edges and fold angles." />
-    <SculptureToolbar configuration={imported ? {...imported,display:config.display} : config} load={load} invalid={invalid}/>
+    <SculptureToolbar configuration={imported ? {...imported,display:config.display} : config}
+      load={load} invalid={invalid} previewing={previewing}/>
     <div className="grid min-h-0 gap-3 xl:flex-1 xl:grid-cols-[12rem_minmax(0,1fr)_17rem]">
       <ModelControls key={generation} setInvalid={setInvalid} resize={changeSize} filename={imported?.filename}
         {...{model, name, length, display, selected, settings}} configure={next => {
@@ -66,7 +85,17 @@ export default function Page10() {
         setDisplay(next)
         if ((display.edges && !next.edges && selected.startsWith('E')) ||
             (display.surfaces && !next.surfaces && selected.startsWith('P'))) select('')
-      }}/>
+      }}>
+        {original && imported && !invalid && <>
+          {imported.simplification && <p className="text-xs text-slate-600">
+            Accepted · {imported.simplification.originalPanels} → {imported.simplification.resultPanels} panels
+            <br/>Estimated error · {imported.simplification.estimatedPercent.toFixed(3)}%
+          </p>}
+          <SimplificationControls mesh={original.mesh} pending={setPreviewing}
+            reset={original !== imported && original.mesh.triangles.length <= workingLimit ? () => accept(original) : undefined}
+            apply={result => accept({...original,mesh:result.mesh,simplification:result.metadata})}/>
+        </>}
+      </ModelControls>
       <SculptureViewport {...{model, display, selected, select}} generation={generation} />
       <PropertiesInspector {...{model, selected, select}} />
     </div>

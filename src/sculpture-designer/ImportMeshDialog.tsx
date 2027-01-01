@@ -2,14 +2,15 @@ import { useMemo, useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
 import { readMesh } from './meshImport'
 import { normalizeMesh, units } from './meshNormalization'
-import { validTopology } from './meshValidation'
+import { validTopology, workingLimit } from './meshValidation'
+import SimplificationControls from './SimplificationControls'
 import { bounds } from './geometry'
 import MeshValidationReport from './MeshValidationReport'
 import { blank } from './persistence'
 import type { ImportedConfiguration, ImportSettings } from './types'
 
 type Source = Awaited<ReturnType<typeof readMesh>>
-type Props = { close: () => void, apply: (config: ImportedConfiguration) => void }
+type Props = { close: () => void, apply: (config: ImportedConfiguration, original?: ImportedConfiguration) => void }
 
 export default function ImportMeshDialog({ close, apply }: Props) {
   const [source, setSource] = useState<Source>()
@@ -53,10 +54,15 @@ export default function ImportMeshDialog({ close, apply }: Props) {
     }
   }, [source,unit,target,center,merge])
   const result = preview?.mesh ? preview : undefined
+  const design: ImportedConfiguration | undefined = source && result ? {
+    geometryVersion:2,modelType:'Imported',unit:'mm',filename:source.filename,
+    format:source.format,options:result.options,mesh:result.mesh,display:{...blank.display},
+  } : undefined
+  const oversized = !!result && result.mesh.triangles.length > workingLimit
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="max-h-[92dvh] overflow-y-auto" onKeyDown={e => e.stopPropagation()}>
       <DialogTitle>Import 3D model</DialogTitle>
-      <DialogDescription>Local OBJ or self-contained static GLB · 10 MB · 10,000 triangles. Materials are ignored.</DialogDescription>
+      <DialogDescription>Local OBJ or self-contained static GLB · 25 MB · 100,000 source triangles. Materials are ignored.</DialogDescription>
       <label className="cursor-pointer rounded-lg border-2 border-dashed border-blue-300 bg-blue-50 p-5 text-center text-blue-900"
         onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void choose(e.dataTransfer.files[0]) }}>
         Drop a file here or browse
@@ -84,14 +90,14 @@ export default function ImportMeshDialog({ close, apply }: Props) {
         <p className="text-sm">{result.mesh.positions.length} vertices · {result.mesh.triangles.length} triangles<br/>
           {result.size.map(x => x.toFixed(2)).join(' × ')} mm (X, Y, Z)</p>
         <MeshValidationReport report={result.report}/>
+        {design && oversized && validTopology(result.report) &&
+          <SimplificationControls key={design.filename} mesh={result.mesh} apply={reduction =>
+            apply({...design,mesh:reduction.mesh,simplification:reduction.metadata},design)}/>}
       </>}
       <div className="flex justify-end gap-3">
         <button className="rounded border px-3 py-2" onClick={close}>Cancel</button>
-        <button className="rounded bg-blue-800 px-3 py-2 text-white disabled:opacity-50"
-          disabled={!result || !validTopology(result.report)} onClick={() => {
-            if (source && result) apply({ geometryVersion:2,modelType:'Imported',unit:'mm',filename:source.filename,
-              format:source.format,options:result.options,mesh:result.mesh,display:{...blank.display} })
-          }}>Import</button>
+        {!oversized && <button className="rounded bg-blue-800 px-3 py-2 text-white disabled:opacity-50"
+          disabled={!result || !validTopology(result.report)} onClick={() => { if (design) apply(design) }}>Import</button>}
       </div>
     </DialogContent>
   </Dialog>

@@ -17,7 +17,7 @@ type Draft = { name: string, description: string, configuration: Configuration }
 
 export type LibraryDesign = Omit<SavedDesign,'configuration'> & { configuration:
   Extract<Configuration, {geometryVersion:1}> |
-  {geometryVersion:2, modelType:'Imported', filename:string, format:string, panelCount:number} }
+  {geometryVersion:2, modelType:'Imported', filename:string, format:string, panelCount:number, originalPanels?:number} }
 export const listDesigns = () => request<LibraryDesign[]>('?summary=1')
 export const openDesign = (id: string) => request<SavedDesign>('/' + id)
 export const saveDesign = (draft: Draft, current?: SavedDesign) => current

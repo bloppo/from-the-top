@@ -49,7 +49,7 @@ module.exports = function registerSculptureDesigner(app, services) {
         const config = design.configuration
         if (req.query.summary === '1' && config.geometryVersion === 2) {
           design.configuration = { geometryVersion:2, modelType:config.modelType, filename:config.filename,
-            format:config.format, panelCount:config.mesh.triangles.length }
+            format:config.format, panelCount:config.mesh.triangles.length, originalPanels:config.simplification?.originalPanels }
         }
         return design
       }))

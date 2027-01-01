@@ -19,7 +19,7 @@ export function normalizeMesh(raw: MeshGeometry, options: ImportSettings) {
     return positions.length-1
   })
   const triangles = raw.triangles.map(([a,b,c]): Point => [indices[a],indices[b],indices[c]])
-  return inspectMesh({positions,triangles})
+  return inspectMesh({positions,triangles}, true)
 }
 
 export function importedSculpture(source: MeshGeometry) {

@@ -28,9 +28,11 @@ export default function SculptureLibrary({ open, busy }: { open: (id: string) =>
         <tbody>{matches.map(row => <tr className="odd:bg-blue-50 even:bg-blue-100" key={row.id}>
           <td className="max-w-60 break-words p-2"><button className="font-semibold text-blue-800 underline"
             disabled={busy} onClick={() => open(row.id)}>{row.name}</button></td>
-          <td className="p-2">{row.configuration.geometryVersion === 2 ? row.configuration.format : row.configuration.modelType}</td>
           <td className="p-2">{row.configuration.geometryVersion === 2
-            ? row.configuration.panelCount : panelCount(row.configuration)}</td><td className="p-2">{row.revision}</td>
+            ? row.configuration.format + (row.configuration.originalPanels ? ' · Simplified' : '') : row.configuration.modelType}</td>
+          <td className="p-2">{row.configuration.geometryVersion === 2
+            ? (row.configuration.originalPanels ? row.configuration.originalPanels + ' → ' : '') + row.configuration.panelCount
+            : panelCount(row.configuration)}</td><td className="p-2">{row.revision}</td>
           <td className="p-2">{new Date(row.updatedAt).toLocaleString()} · {row.updatedBy}</td>
         </tr>)}</tbody>
       </table>

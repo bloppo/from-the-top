@@ -1,7 +1,7 @@
 import { Matrix4, Quaternion, ShapeUtils, Vector2, Vector3 } from 'three'
 import type { MeshGeometry, Point } from './types'
 
-export const fileLimit = 10_000_000
+export const fileLimit = 25_000_000
 
 function check(ok: unknown, message = 'Invalid mesh data.'): asserts ok {
   if (!ok) throw new Error(message)
@@ -12,11 +12,11 @@ function builder() {
   const triangles: Point[] = []
   function vertex(point: Point) {
     check(point.every(Number.isFinite), 'Non-finite vertex coordinate.')
-    check(positions.length < 30000, 'More than 30,000 referenced vertices.')
+    check(positions.length < 300000, 'More than 300,000 referenced vertices.')
     return positions.push(point)-1
   }
   function face(a: number,b: number,c: number) {
-    check(triangles.length < 10000, 'More than 10,000 triangles. Simplify the mesh before importing.')
+    check(triangles.length < 100000, 'Source exceeds 100,000 triangles.')
     triangles.push([a,b,c])
   }
   function result(): MeshGeometry {
@@ -42,7 +42,7 @@ export function parseOBJ(text: string) {
     if (kind === 'v') {
       const [x,y,z] = fields.map(Number)
       check([x,y,z].every(Number.isFinite), 'Invalid OBJ vertex.')
-      check(points.length < 100000, 'Too many OBJ vertices.')
+      check(points.length < 300000, 'Too many OBJ vertices.')
       points.push([x,y,z])
     }
     if (kind !== 'f') continue
@@ -108,7 +108,7 @@ export function parseGLB(bytes: ArrayBuffer) {
   function accessor(id: number, position: boolean) {
     const a = doc.accessors[id]
     check(natural(id) && a && !a.sparse && !a.normalized && natural(a.bufferView) &&
-      natural(a.count) && a.count > 0 && a.count <= 100000,'Unsupported GLB accessor.')
+      natural(a.count) && a.count > 0 && a.count <= 300000,'Unsupported GLB accessor.')
     const v = doc.bufferViews[a.bufferView]
     check(v && !v.extensions && v.buffer === 0 && natural(v.byteLength))
     const type = a.componentType
@@ -150,7 +150,7 @@ export function parseGLB(bytes: ArrayBuffer) {
         const positions = accessor(key,true)
         const indices = p.indices === undefined ? undefined : accessor(p.indices,false)
         const count = indices?.count ?? positions.count
-        check(count%3 === 0 && count <= 30000,'Expected at most 10,000 complete triangles.')
+        check(count%3 === 0 && count <= 300000,'Expected at most 100,000 complete triangles.')
         const cache = used.get(key) ?? new Map<number,number>()
         used.set(key,cache)
         const read = (i:number) => {
@@ -174,7 +174,7 @@ export function parseGLB(bytes: ArrayBuffer) {
 }
 
 export async function readMesh(file: File) {
-  check(file.size > 0 && file.size <= fileLimit, 'Choose a nonempty file up to 10 MB.')
+  check(file.size > 0 && file.size <= fileLimit, 'Choose a nonempty file up to 25 MB.')
   check(/\.(obj|glb)$/i.test(file.name) && file.name.length <= 255 && !/[\\/\p{Cc}]/u.test(file.name),
     'Choose a valid OBJ or GLB filename.')
   const format = /\.obj$/i.test(file.name) ? 'OBJ' as const : 'GLB' as const

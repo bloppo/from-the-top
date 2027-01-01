@@ -16,6 +16,19 @@ it('previews an open mesh and applies a target height', async () => {
     options:expect.objectContaining({scale:3})}))
 })
 
+it('requires a reduction before an oversized import', async () => {
+  const user = userEvent.setup()
+  render(<ImportMeshDialog close={jest.fn()} apply={jest.fn()}/>)
+  const rows = ['v 0 0 0']
+  for (let i=0;i<=10001;i++) rows.push('v '+i+' 1 0')
+  for (let i=0;i<10001;i++) rows.push('f 1 '+(i+2)+' '+(i+3))
+  const file = new File([rows.join('\n')],'fan.obj')
+  Object.defineProperty(file,'text',{value:async () => rows.join('\n')})
+  await user.upload(screen.getByLabelText(/browse/),file)
+  expect(await screen.findByText('Preview simplification')).toBeEnabled()
+  expect(screen.queryByRole('button',{name:'Import'})).toBeNull()
+})
+
 it('blocks a degenerate triangle', async () => {
   const user = userEvent.setup()
   render(<ImportMeshDialog close={jest.fn()} apply={jest.fn()}/>)

@@ -1,9 +1,13 @@
 import { bounds, cross, dot, subtract } from './geometry'
 import type { MeshGeometry, MeshReport } from './types'
 
-export function inspectMesh({ positions, triangles }: MeshGeometry) {
-  if (!Array.isArray(positions) || !Array.isArray(triangles) || positions.length > 30000 ||
-      !triangles.length || triangles.length > 10000) throw new Error('Expected 1 to 10,000 triangles and at most 30,000 vertices.')
+export const workingLimit = 10000
+export const sourceLimit = 100000
+
+export function inspectMesh({ positions, triangles }: MeshGeometry, source = false) {
+  const limit = source ? sourceLimit : workingLimit
+  if (!Array.isArray(positions) || !Array.isArray(triangles) || positions.length > limit*3 ||
+      !triangles.length || triangles.length > limit) throw new Error('Expected 1 to ' + limit + ' triangles.')
   for (const p of positions) {
     if (!Array.isArray(p) || p.length !== 3 || !p.every(v => Number.isFinite(v) && Math.abs(v) <= 1e9)) {
       throw new Error('Invalid or out-of-range vertex coordinates.')

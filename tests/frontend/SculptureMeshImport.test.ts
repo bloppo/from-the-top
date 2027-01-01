@@ -32,7 +32,14 @@ it('rejects malformed, external, animated and oversized sources', async () => {
   expect(() => parseGLB(glb({nodes:[{children:[0]}]}))).toThrow(/hierarchy/)
   expect(() => parseGLB(new ArrayBuffer(20))).toThrow()
   expect(() => parseOBJ('v 0 0 0\nf 1 2 3')).toThrow(/index/)
-  await expect(readMesh({size:10000001,name:'large.obj'} as File)).rejects.toThrow(/10 MB/)
+  await expect(readMesh({size:25000001,name:'large.obj'} as File)).rejects.toThrow(/25 MB/)
+})
+
+it('reads meshes larger than the working limit but caps source triangles', () => {
+  const vertices = 'v 0 0 0\nv 1 0 0\nv 0 1 0\n'
+  const face = 'f 1 2 3\n'
+  expect(parseOBJ(vertices+face.repeat(10001)).triangles).toHaveLength(10001)
+  expect(() => parseOBJ(vertices+face.repeat(100001))).toThrow(/100,000/)
 })
 
 it('triangulates concave faces, supports negative indices and converts units', () => {

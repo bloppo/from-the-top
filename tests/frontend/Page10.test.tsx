@@ -4,6 +4,19 @@ import Page10 from '../../src/Page10'
 
 jest.mock('../../src/auth', () => ({useAuth: () => ({permissions:['sculpture:read','sculpture:create']})}))
 
+it('offers simplification for imported meshes only', async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  expect(screen.queryByText('Mesh simplification')).toBeNull()
+  await user.click(screen.getByText('Import'))
+  const file = new File(['quad'],'quad.obj')
+  Object.defineProperty(file,'text',{value:async ()=>'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4'})
+  await user.upload(screen.getByLabelText(/browse/),file)
+  await user.click(within(screen.getByRole('dialog')).getByText('Import'))
+  expect(screen.getByText('Mesh simplification')).toBeVisible()
+  expect(screen.getByLabelText('Target panels')).toHaveValue(1)
+})
+
 it('inspects boundary edges, resizes imports and hides solid-only controls', async () => {
   const user = userEvent.setup()
   render(<Page10/>)

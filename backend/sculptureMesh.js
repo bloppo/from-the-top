@@ -46,8 +46,20 @@ function validateMesh(input, display) {
     }
   }
   requireValid(referenced.size === positions.length,'Unreferenced mesh vertex.')
+  let simplification
+  if (input.simplification !== undefined) {
+    const { originalPanels, resultPanels, settings, estimatedPercent } = input.simplification ?? {}
+    const { targetPanels, errorPercent, preserveBoundaries } = settings ?? {}
+    requireValid(Number.isInteger(originalPanels) && originalPanels <= 100000 &&
+      originalPanels > resultPanels && resultPanels === triangles.length &&
+      Number.isInteger(targetPanels) && targetPanels > 0 && targetPanels <= 10000 && targetPanels < originalPanels &&
+      Number.isFinite(errorPercent) && errorPercent >= 0 && errorPercent <= 100 &&
+      Number.isFinite(estimatedPercent) && estimatedPercent >= 0 && estimatedPercent <= errorPercent + 1e-5 &&
+      typeof preserveBoundaries === 'boolean','Invalid simplification metadata.')
+    simplification = {originalPanels,resultPanels,estimatedPercent,settings:{targetPanels,errorPercent,preserveBoundaries}}
+  }
   return { geometryVersion:2, modelType, unit, filename, format, mesh:{positions,triangles},
-    options:{center,mergeVertices,scale,units}, display }
+    options:{center,mergeVertices,scale,units}, display, simplification }
 }
 
 module.exports = validateMesh

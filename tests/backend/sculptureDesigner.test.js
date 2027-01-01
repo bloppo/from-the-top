@@ -51,6 +51,18 @@ it('round trips an imported mesh and rejects invalid documents before writing', 
   const list = await agent.get(path+'?summary=1').expect(200)
   expect(list.body[0].configuration.panelCount).toBe(1)
   expect(list.body[0].configuration.mesh).toBeUndefined()
+  const simplification = {originalPanels:100000,resultPanels:1,estimatedPercent:0.15,
+    settings:{targetPanels:1,errorPercent:1,preserveBoundaries:false}}
+  const reduced = {...imported,simplification}
+  mockRun.mockResolvedValue(row({design:{...design,document:JSON.stringify(reduced)}}))
+  const created = await agent.post(path).send({...draft,configuration:reduced}).expect(201)
+  expect(created.body.configuration.simplification).toEqual(simplification)
+  expect(JSON.parse(mockRun.mock.calls.at(-1)[1].document).simplification).toEqual(simplification)
+  const summaries = await agent.get(path+'?summary=1').expect(200)
+  expect(summaries.body[0].configuration.originalPanels).toBe(100000)
+  for (const bad of [{originalPanels:100001},{resultPanels:3},{estimatedPercent:5},{settings:{}}]) {
+    await agent.post(path).send({...draft,configuration:{...reduced,simplification:{...simplification,...bad}}}).expect(400)
+  }
   for (const invalid of [{filename:'../test.obj'},{options:{}},{mesh:{...mesh,triangles:[[1,1,1]]}},
     {mesh:{...mesh,triangles:[[0,1,9]]}},{mesh:{...mesh,triangles:[[0,1,2],[2,1,0]]}}]) {
     await agent.post(path).send({...draft,configuration:{...imported,...invalid}}).expect(400)

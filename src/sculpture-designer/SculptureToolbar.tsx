@@ -4,11 +4,11 @@ import { deleteDesign, duplicateDesign, openDesign, renameDesign, saveDesign } f
 import { blank, matches } from './persistence'
 import ImportMeshDialog from './ImportMeshDialog'
 import SculptureDialog, { type Action } from './SculptureDialog'
-import type { Configuration, SavedDesign } from './types'
+import type { Configuration, ImportedConfiguration, SavedDesign } from './types'
 
-type Props = { configuration: Configuration, load: (value: Configuration) => void, invalid: boolean }
+type Props = { configuration: Configuration, load: (value: Configuration, original?: ImportedConfiguration) => void, invalid: boolean, previewing?: boolean }
 
-export default function SculptureToolbar({ configuration, load, invalid }: Props) {
+export default function SculptureToolbar({ configuration, load, invalid, previewing }: Props) {
   const { permissions } = useAuth()
   const [current, setCurrent] = useState<SavedDesign>()
   const [action, setAction] = useState<Action>()
@@ -51,7 +51,7 @@ export default function SculptureToolbar({ configuration, load, invalid }: Props
     if (action === 'Open' && id) {
       if (discard()) replace(await openDesign(id))
     } else if (action === 'Save' || action === 'Save As') {
-      replace(await saveDesign({name, description, configuration}, action === 'Save' ? current : undefined))
+      setCurrent(await saveDesign({name, description, configuration}, action === 'Save' ? current : undefined))
     } else if (current && action === 'Rename') {
       setCurrent(await renameDesign(current, name))
     } else if (current && action === 'Duplicate') {
@@ -67,14 +67,14 @@ export default function SculptureToolbar({ configuration, load, invalid }: Props
     <button className={button} onClick={() => { if (discard()) replace() }}>New</button>
     <button className={button} onClick={() => setAction('Open')}>Open</button>
     <button className={button} onClick={() => setImporting(true)}>Import</button>
-    {importing && <ImportMeshDialog close={() => setImporting(false)} apply={config => {
+    {importing && <ImportMeshDialog close={() => setImporting(false)} apply={(config, original) => {
       if (!discard()) return
-      load(config)
+      load(config, original)
       setCurrent(undefined)
       setImporting(false)
     }}/>}
-    {(current ? update : create) && <button className={button} disabled={invalid} onClick={() => setAction('Save')}>Save</button>}
-    {create && <button className={button} disabled={invalid} onClick={() => setAction('Save As')}>Save As</button>}
+    {(current ? update : create) && <button className={button} disabled={invalid || previewing} onClick={() => setAction('Save')}>Save</button>}
+    {create && <button className={button} disabled={invalid || previewing} onClick={() => setAction('Save As')}>Save As</button>}
     {current && create && <button className={button} onClick={() => setAction('Duplicate')}>Duplicate</button>}
     {current && update && <button className={button} onClick={() => setAction('Rename')}>Rename</button>}
     {current && remove && <button className="rounded-md px-3 py-1.5 text-red-800 hover:bg-red-50"

@@ -16,7 +16,18 @@ export type MeshReport = {
   volumeAvailable: boolean
 }
 export type ImportSettings = { units: 'mm' | 'cm' | 'm' | 'in', mergeVertices: boolean, center: boolean, scale: number }
+export type SimplificationSettings = { targetPanels: number, errorPercent: number, preserveBoundaries: boolean }
+export type SimplificationResult = {
+  originalPanels: number, resultPanels: number, settings: SimplificationSettings, estimatedPercent: number
+}
+export type MeshMeasurements = {
+  panels: number, vertices: number, area: number, volume: number | null, shortest: number, longest: number, boundaries: number
+}
+export type Reduction = {
+  mesh: MeshGeometry, metadata: SimplificationResult, before: MeshMeasurements, after: MeshMeasurements
+}
 export type ImportedConfiguration = {
+  simplification?: SimplificationResult
   geometryVersion: 2, modelType: 'Imported', unit: 'mm', filename: string, format: 'OBJ' | 'GLB'
   mesh: MeshGeometry, options: ImportSettings, display: Omit<Display, 'isolated'>
 }

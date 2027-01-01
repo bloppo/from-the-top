@@ -20,6 +20,17 @@ export function restore(config: Configuration) {
     if (config.modelType !== 'Imported' || !['OBJ','GLB'].includes(config.format) ||
         !Number.isFinite(config.options?.scale) || config.options.scale <= 0) throw new Error('Invalid imported design.')
     const { mesh } = verifiedMesh(config.mesh)
+    if (config.simplification) {
+      const {originalPanels,resultPanels,estimatedPercent,settings} = config.simplification
+      if (!Number.isInteger(originalPanels) || originalPanels > 100000 || originalPanels <= resultPanels ||
+          resultPanels !== mesh.triangles.length || !Number.isFinite(estimatedPercent) || estimatedPercent < 0 ||
+          !Number.isInteger(settings?.targetPanels) || settings.targetPanels < 1 ||
+          settings.targetPanels >= originalPanels || settings.targetPanels > 10000 ||
+          typeof settings.preserveBoundaries !== 'boolean' || !Number.isFinite(settings.errorPercent) ||
+          settings.errorPercent < 0 || settings.errorPercent > 100 || estimatedPercent > settings.errorPercent + 1e-5) {
+        throw new Error('Invalid simplification metadata.')
+      }
+    }
     return { name: blank.modelType, length: bounds(mesh.positions).longest,
       settings: {frequency:1, projection:'Flat' as const, preserveDiameter:true as const},
       display:{...config.display, isolated:false}, imported:{...config,mesh} }
@@ -38,6 +49,11 @@ export function restore(config: Configuration) {
 export function matches(a: Configuration, b: Configuration) {
   if (a.geometryVersion === 2 || b.geometryVersion === 2) {
     return a.geometryVersion === 2 && b.geometryVersion === 2 && a.filename === b.filename &&
+      a.simplification?.originalPanels === b.simplification?.originalPanels &&
+      a.simplification?.estimatedPercent === b.simplification?.estimatedPercent &&
+      a.simplification?.settings.targetPanels === b.simplification?.settings.targetPanels &&
+      a.simplification?.settings.errorPercent === b.simplification?.settings.errorPercent &&
+      a.simplification?.settings.preserveBoundaries === b.simplification?.settings.preserveBoundaries &&
       a.options.scale === b.options.scale && a.options.units === b.options.units &&
       a.options.center === b.options.center && a.options.mergeVertices === b.options.mergeVertices &&
       (a.mesh.positions === b.mesh.positions || JSON.stringify(a.mesh.positions) === JSON.stringify(b.mesh.positions)) &&

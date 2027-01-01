@@ -21,6 +21,12 @@ it('restores version 2 geometry and detects scale changes', () => {
   expect(matches(imported,JSON.parse(JSON.stringify(imported)))).toBe(true)
   expect(panelCount(imported)).toBe(1)
   expect(matches(imported,{...imported,options:{...imported.options,scale:2}})).toBe(false)
+  const simplification = {originalPanels:20,resultPanels:1,estimatedPercent:0.3,
+    settings:{targetPanels:1,errorPercent:1,preserveBoundaries:false}}
+  const reduced = {...imported,simplification}
+  expect(restore(JSON.parse(JSON.stringify(reduced))).imported).toEqual(reduced)
+  expect(matches(reduced,imported)).toBe(false)
+  expect(() => restore({...reduced,simplification:{...simplification,resultPanels:2}})).toThrow()
 })
 
 it('rejects corrupt data and future formats', () => {
