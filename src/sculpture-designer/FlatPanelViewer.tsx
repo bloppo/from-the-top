@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { DevelopmentSettings, FlatPanel } from './types'
 
-type Props = {panel:FlatPanel, settings:DevelopmentSettings, selected:string, select:(id:string) => void}
+import type { AssemblyGraph } from './types'
+type Props = {panel:FlatPanel, settings:DevelopmentSettings, selected:string, select:(id:string) => void, graph:AssemblyGraph}
 
-export default function FlatPanelViewer({panel,settings,selected,select}: Props) {
+export default function FlatPanelViewer({panel,settings,selected,select,graph}: Props) {
   const grid = useId()
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{x:number,y:number} | null>(null)
@@ -65,6 +66,7 @@ export default function FlatPanelViewer({panel,settings,selected,select}: Props)
           const flip = dx < 0 ? -1 : 1
           const angle = Math.atan2(dy,dx)*180/Math.PI
           const vertex = edge.start
+          const connection = graph.byEdge.get(edge.id)!
           return <g key={edge.id}>
             {selected === edge.id && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ea580c" strokeWidth="4"/>}
             <g transform={`translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${angle})`}>
@@ -72,6 +74,8 @@ export default function FlatPanelViewer({panel,settings,selected,select}: Props)
                 d={`M${-length/2} 7v20m0 -6h${length}m0 -14v20`}/>}
               <g transform={`scale(${flip})`}>
                 <text y={flip*36+4}>{settings.labels && edge.id+' '}{settings.dimensions && edge.length.toFixed(2)+' mm'}</text>
+                {settings.folds && <text y={flip*76+4}>{connection.kind}
+                  {connection.instruction && ' '+connection.instruction.foldDegrees.toFixed(2)+'°'}</text>}
                 {settings.neighbors && <text y={flip*56+4} className="cursor-pointer fill-blue-800 underline"
                   onPointerDown={e => e.stopPropagation()} onClick={() => edge.neighbor && select(edge.neighbor)}>
                   {edge.neighbor ?? 'Boundary'}

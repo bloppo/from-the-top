@@ -5,8 +5,18 @@ export type FlatEdge = { id: string, start: FlatVertex, end: FlatVertex, length:
 export type PatternDimensions = { width: number, height: number, area: number, perimeter: number }
 export type FlatPanel = PatternDimensions & { id: string, vertices: FlatVertex[], edges: FlatEdge[] }
 export type PanelPattern = { code: string, representative: FlatPanel, panels: FlatPanel[] }
-export type DevelopmentSettings = { grid: boolean, labels: boolean, dimensions: boolean, angles: boolean, neighbors: boolean }
-export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library'
+export type DevelopmentSettings = { grid: boolean, labels: boolean, dimensions: boolean, angles: boolean, neighbors: boolean, folds: boolean }
+export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly'
+export type FoldInstruction = { direction: Joint['fold'], interiorDegrees: number, foldDegrees: number }
+export type AssemblyGroup = { id: string, panels: Panel[] }
+export type AssemblyConnection = {
+  edge: Edge, group: AssemblyGroup, instruction?: FoldInstruction,
+  kind: Joint['fold'] | 'Boundary' | 'Missing'
+}
+export type AssemblyGraph = {
+  groups: AssemblyGroup[], connections: AssemblyConnection[], byEdge: Map<string,AssemblyConnection>
+}
+export type AssemblyReport = { connectionCount:number, boundaryCount:number, missingCount:number, groupCount:number }
 export type Vertex = { id: string, position: Point }
 export type Edge = { id: string, start: Vertex, end: Vertex, panels: Panel[] }
 export type PanelEdge = { edge: Edge, reversed: boolean }

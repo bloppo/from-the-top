@@ -4,6 +4,7 @@ import { solid } from './sculpture-designer/solids'
 import { blank, restore, serialize } from './sculpture-designer/persistence'
 import type { Configuration, ImportedConfiguration, Workspace } from './sculpture-designer/types'
 import FlatPanelWorkspace from './sculpture-designer/FlatPanelWorkspace'
+import AssemblyWorkspace from './sculpture-designer/AssemblyWorkspace'
 import { importedSculpture } from './sculpture-designer/meshNormalization'
 import { bounds, scale } from './sculpture-designer/geometry'
 import { workingLimit } from './sculpture-designer/meshValidation'
@@ -71,12 +72,14 @@ export default function Page10() {
     if (!id.startsWith('P')) setDisplay(previous => ({ ...previous, isolated: false }))
   }
   return <div className="flex min-h-[36rem] flex-col gap-5 xl:h-full" onKeyDown={event => {
-    if (event.key === 'Escape' && workspace === '3D Model') select('')
+    if (event.key === 'Escape' && (workspace === '3D Model' || workspace === 'Assembly')) select('')
   }}>
     <PageHeading title="Sculpture Designer" description="Inspect flat panels, shared edges and fold angles." />
     <SculptureToolbar configuration={imported ? {...imported,display:config.display} : config}
       load={load} invalid={invalid} previewing={previewing} workspace={workspace} switchTo={setWorkspace}/>
-    {workspace !== '3D Model' ? <FlatPanelWorkspace {...{model,selected,select}} library={workspace === 'Pattern Library'}/> :
+    {workspace === 'Assembly' ? <AssemblyWorkspace {...{model,selected,select}} openFlat={() => setWorkspace('Flat Panels')}/> :
+    workspace !== '3D Model' ? <FlatPanelWorkspace {...{model,selected,select}} library={workspace === 'Pattern Library'}
+      openAssembly={id => {select(id);setWorkspace('Assembly')}}/> :
     <div className="grid min-h-0 gap-3 xl:flex-1 xl:grid-cols-[12rem_minmax(0,1fr)_17rem]">
       <ModelControls key={generation} setInvalid={setInvalid} resize={changeSize} filename={imported?.filename}
         {...{model, name, length, display, selected, settings}} configure={next => {
@@ -101,7 +104,8 @@ export default function Page10() {
         </>}
       </ModelControls>
       <SculptureViewport {...{model, display, selected, select}} generation={generation} />
-      <PropertiesInspector {...{model, selected, select}} openFlat={invalid || previewing ? undefined : () => setWorkspace('Flat Panels')} />
+      <PropertiesInspector {...{model, selected, select}} openFlat={invalid || previewing ? undefined : () => setWorkspace('Flat Panels')}
+        openAssembly={invalid || previewing ? undefined : () => setWorkspace('Assembly')} />
     </div>}
   </div>
 }

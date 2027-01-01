@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { developPanel } from './panelDevelopment'
+import { buildAssemblyGraph } from './assemblyGraph'
 import { groupPatterns } from './patternGrouping'
 import FlatPanelViewer from './FlatPanelViewer'
 import FlatPanelControls from './FlatPanelControls'
@@ -7,11 +8,12 @@ import PatternLibrary from './PatternLibrary'
 import PatternProperties from './PatternProperties'
 import type { Sculpture, DevelopmentSettings } from './types'
 
-type Props = { model: Sculpture, selected: string, select: (id:string) => void, library: boolean }
+type Props = { model: Sculpture, selected: string, select: (id:string) => void, library: boolean, openAssembly?:(id:string) => void }
 
-export default function FlatPanelWorkspace({model,selected,select,library}: Props) {
+export default function FlatPanelWorkspace({model,selected,select,library,openAssembly}: Props) {
+  const graph = useMemo(() => buildAssemblyGraph(model),[model])
   const [settings, change] = useState<DevelopmentSettings>({
-    grid:true,labels:true,dimensions:true,angles:false,neighbors:false
+    grid:true,labels:true,dimensions:true,angles:false,neighbors:false,folds:false
   })
   const result = useMemo(() => {
     try {
@@ -31,7 +33,7 @@ export default function FlatPanelWorkspace({model,selected,select,library}: Prop
       <FlatPanelControls {...{settings,change}}/>
       <PatternLibrary key={String(library)} {...{library,patterns,panels,byPanel,panel,pattern,select}}/>
     </aside>
-    <FlatPanelViewer key={panel.id} {...{panel,settings,selected,select}}/>
+    <FlatPanelViewer key={panel.id} {...{panel,settings,selected,select,graph}}/>
     <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
       <section className="rounded-lg bg-blue-50 p-3 text-blue-950">
         <h2 className="font-semibold">Material estimate</h2>
@@ -40,7 +42,7 @@ export default function FlatPanelWorkspace({model,selected,select,library}: Prop
         <p>{totalPerimeter.toFixed(2)} mm total perimeter</p>
         <p className="mt-1 text-xs">Each panel counted separately. Excludes tabs and waste.</p>
       </section>
-      <PatternProperties {...{panel,pattern,select}}/>
+      <PatternProperties {...{panel,pattern,select,graph,openAssembly}}/>
     </aside>
   </div>
 }

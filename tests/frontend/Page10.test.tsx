@@ -17,6 +17,17 @@ it('keeps panel selection across all three workspaces',async () => {
   expect(screen.getByRole('heading',{name:'Panel P02'})).toBeVisible()
 })
 
+it('follows the selected joint between 3D, Assembly and Flat Panels',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.selectOptions(screen.getByLabelText('Inspect'),'E01')
+  await user.click(screen.getByText('Inspect assembly'))
+  expect(screen.getByText('Interior angle 138.19°')).toBeVisible()
+  await user.click(screen.getByText('View flat panel'))
+  await user.click(screen.getByText(/Inspect E01/))
+  expect(screen.getByText('E01 · G01')).toBeVisible()
+})
+
 it('offers simplification for imported meshes only', async () => {
   const user = userEvent.setup()
   render(<Page10/>)

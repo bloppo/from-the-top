@@ -1,0 +1,20 @@
+import { render,screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import AssemblyWorkspace from '../../src/sculpture-designer/AssemblyWorkspace'
+import { solid } from '../../src/sculpture-designer/solids'
+
+jest.mock('../../src/sculpture-designer/AssemblyViewport',() => () => null)
+
+it('filters connections, inspects signed angles and follows panel links',async () => {
+  const user = userEvent.setup()
+  const select = jest.fn()
+  render(<AssemblyWorkspace model={solid('Icosahedron',100)} selected="E01" select={select} openFlat={jest.fn()}/>)
+  expect(screen.getByText('30 connections · 1 group')).toBeVisible()
+  expect(screen.getByText('Interior angle 138.19°')).toBeVisible()
+  await user.type(screen.getByRole('searchbox'),'p01')
+  expect(screen.getByText('3 matches')).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Fold type'),'Boundary')
+  expect(screen.getByText('0 matches')).toBeVisible()
+  await user.click(screen.getByRole('button',{name:/P01 · V/}))
+  expect(select).toHaveBeenCalledWith('P01')
+})

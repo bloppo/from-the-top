@@ -62,7 +62,7 @@ export function ReductionViewport({ original, mesh }: { original: MeshGeometry, 
   </div>
 }
 
-export default function SculptureViewport(props: SceneProps & { generation: number }) {
+export default function SculptureViewport(props: SceneProps & { generation: number, children?: React.ReactNode }) {
   const [request, frame] = useState({ reset: true })
   const button = 'flex items-center gap-1.5 rounded-md bg-slate-700 px-3 py-2 hover:bg-slate-600'
   return <section tabIndex={0} aria-label="Sculpture viewport"
@@ -82,6 +82,7 @@ export default function SculptureViewport(props: SceneProps & { generation: numb
           <Camera key={props.generation} request={request} isolated={props.display.isolated
             ? props.model.panels.find(p => p.id === props.selected)?.normal : undefined}/>
           <SculptureMesh {...props}/>
+          {props.children}
         </Canvas>
         {props.model.panels.length > 100 && props.display.labels && !props.display.isolated &&
           <p className="pointer-events-none absolute left-3 top-14 rounded bg-slate-900/80 px-2 py-1 text-xs">

@@ -1070,3 +1070,14 @@ reset the view. Toggle dimensions, IDs, angles, neighbors and the metric grid.
 to the current geometry. Measurements use the accepted mesh, including any
 accepted simplification. Material totals exclude waste and tabs. Perimeter
 counts each panel boundary separately. These previews are for inspection only.
+
+## Sculpture Designer · Assembly
+
+Open **Assembly** to inspect a shared edge or select a panel to list its edges.
+Filter the edge list by panel or edge ID, fold type and connected group. Groups
+connect across shared edges. A shared vertex alone does not join two groups.
+Blue indicates mountain, orange valley, green flat, red boundary and purple a
+missing joint. The selected edge is yellow. Match the vertex IDs shown for
+both panels. The signed fold is 180° minus the interior angle. On open meshes,
+direction depends on face winding. Enable **Folds** in Flat Panels to see the
+same measurements. This view does not calculate a fabrication sequence.

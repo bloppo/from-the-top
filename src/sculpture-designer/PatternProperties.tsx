@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { FlatPanel, PanelPattern } from './types'
 
-type Props = { panel: FlatPanel, pattern: PanelPattern, select: (id:string) => void }
+import type { AssemblyGraph } from './types'
+type Props = { panel: FlatPanel, pattern: PanelPattern, select: (id:string) => void, graph:AssemblyGraph, openAssembly?:(id:string) => void }
 
-export default function PatternProperties({panel,pattern,select}: Props) {
+export default function PatternProperties({panel,pattern,select,graph,openAssembly}: Props) {
   const [limit,show] = useState(30)
   const chip = 'rounded bg-blue-100 px-2 py-1 text-blue-900 hover:bg-blue-200'
   return <>
@@ -16,7 +17,11 @@ export default function PatternProperties({panel,pattern,select}: Props) {
     <section>
       <h3 className="font-semibold">Edges and neighbors</h3>
       {panel.edges.map(e => <div key={e.id} className="my-1 flex items-center justify-between">
-        {e.id} · {e.length.toFixed(2)} mm
+        <div>{e.id} · {e.length.toFixed(2)} mm
+          {openAssembly && <button className="block text-xs text-blue-800 underline" onClick={() => openAssembly(e.id)}>
+            {graph.byEdge.get(e.id)?.kind} · Inspect {e.id}
+          </button>}
+        </div>
         {e.neighbor ? <button className={chip} onClick={() => select(e.neighbor!)}>{e.neighbor}</button> : 'Boundary'}
       </div>)}
     </section>

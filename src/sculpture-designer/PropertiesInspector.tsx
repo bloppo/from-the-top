@@ -3,9 +3,9 @@ import { adjacent } from './topology'
 import { area, edgeLength, interiorAngles } from './geometry'
 import type { Sculpture } from './types'
 
-type Props = { model: Sculpture, selected: string, select: (id: string) => void, openFlat?: () => void }
+type Props = { model: Sculpture, selected: string, select: (id: string) => void, openFlat?: () => void, openAssembly?: () => void }
 
-export default function PropertiesInspector({ model, selected, select, openFlat }: Props) {
+export default function PropertiesInspector({ model, selected, select, openFlat, openAssembly }: Props) {
   const panel = model.panels.find(p => p.id === selected)
   const joint = model.joints.find(j => j.edge.id === selected)
   const edge = model.edges.find(e => e.id === selected)
@@ -20,6 +20,7 @@ export default function PropertiesInspector({ model, selected, select, openFlat 
     {!selected && <p className="text-slate-600">Select a panel or an edge to inspect its measurements.</p>}
     {panel && <p>{({3:'Triangle',4:'Square',5:'Pentagon'} as Record<number,string>)[panel.vertices.length]} · {panel.vertices.length} edges</p>}
     {panel && openFlat && <button className={chip} onClick={openFlat}>View flat panel</button>}
+    {selected && openAssembly && <button className={chip} onClick={openAssembly}>Inspect assembly</button>}
     {panel?.basePanelId && <p>Original panel <strong>{panel.basePanelId}</strong></p>}
     <label className="block">Inspect
       <select className="mt-1 w-full rounded-md border border-slate-300 p-2" value={selected}

@@ -14,6 +14,8 @@ it('shows measurements, filters panels and resets zoom',async () => {
   await user.click(screen.getByText('Fit'))
   expect(screen.getByText('100%')).toBeVisible()
   await user.click(screen.getByLabelText(/angles/i))
+  await user.click(screen.getByLabelText(/folds/i))
+  expect(screen.getAllByText('Mountain 90.00°')).toHaveLength(4)
   expect(screen.getAllByText('90.0°')).toHaveLength(4)
   await user.type(screen.getByRole('searchbox'),'p03')
   await user.click(screen.getByText('P03 · A01'))
