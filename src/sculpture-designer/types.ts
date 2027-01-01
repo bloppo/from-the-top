@@ -5,12 +5,23 @@ export type PanelEdge = { edge: Edge, reversed: boolean }
 export type Panel = { id: string, basePanelId?: string, vertices: Vertex[], boundary: PanelEdge[], normal: Point }
 export type TessellationSettings = { frequency: number, projection: 'Flat' | 'Spherical', preserveDiameter: true }
 export type Joint = { edge: Edge, intendedAngle: number, fold: 'Mountain' | 'Valley' | 'Flat' }
-export type Sculpture = { vertices: Vertex[], edges: Edge[], panels: Panel[], joints: Joint[] }
+export type Sculpture = { vertices: Vertex[], edges: Edge[], panels: Panel[], joints: Joint[], report?: MeshReport }
 export type Display = { surfaces: boolean, edges: boolean, labels: boolean, separation: number, isolated: boolean }
 export const solidNames = ['Tetrahedron', 'Cube', 'Octahedron', 'Dodecahedron', 'Icosahedron'] as const
 export type SolidName = typeof solidNames[number]
 
-export type Configuration = {
+export type MeshGeometry = { positions: Point[], triangles: Point[] }
+export type MeshReport = {
+  boundaryEdges: number, nonManifoldEdges: number, degenerateFaces: number, inconsistentEdges: number
+  volumeAvailable: boolean
+}
+export type ImportSettings = { units: 'mm' | 'cm' | 'm' | 'in', mergeVertices: boolean, center: boolean, scale: number }
+export type ImportedConfiguration = {
+  geometryVersion: 2, modelType: 'Imported', unit: 'mm', filename: string, format: 'OBJ' | 'GLB'
+  mesh: MeshGeometry, options: ImportSettings, display: Omit<Display, 'isolated'>
+}
+export type Configuration = SolidConfiguration | ImportedConfiguration
+export type SolidConfiguration = {
   geometryVersion: 1
   modelType: SolidName
   edgeLength: number

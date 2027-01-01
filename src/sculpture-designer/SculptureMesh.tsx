@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Color, DoubleSide, FrontSide, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
-import { diameter } from './geometry'
+import { bounds, diameter } from './geometry'
 import type { Display, Panel, Sculpture } from './types'
 
 export type SceneProps = { model: Sculpture, display: Display, selected: string, select: (id: string) => void }
@@ -39,8 +39,10 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
   // Keep GPU coordinates near unit scale even for large physical dimensions.
   const isolatedId = display.isolated ? selected : ''
   const { polygons, segments } = useMemo(() => {
-    const radius = diameter(model) / 2
-    const points = new Map(model.vertices.map(v => [v, new Vector3(...v.position).divideScalar(radius)]))
+    const origin = model.report ? new Vector3(...bounds(model.vertices.map(v => v.position)).center) : new Vector3()
+    const radius = model.report ? model.vertices.reduce((r,v) =>
+      Math.max(r,new Vector3(...v.position).distanceTo(origin)),0) : diameter(model) / 2
+    const points = new Map(model.vertices.map(v => [v, new Vector3(...v.position).sub(origin).divideScalar(radius)]))
     const gap = display.separation / 100
     const polygons = model.panels.filter(p => !isolatedId || p.id === isolatedId).map(panel => {
       const original = panel.vertices.map(v => points.get(v)!)
@@ -122,7 +124,7 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
         <bufferAttribute attach="attributes-position" args={[surface.positions, 3]}/>
         <bufferAttribute attach="attributes-color" args={[surface.colors, 3]}/>
       </bufferGeometry>
-      <meshStandardMaterial side={isolatedId || display.separation ? DoubleSide : FrontSide}
+      <meshStandardMaterial side={model.report || isolatedId || display.separation ? DoubleSide : FrontSide}
         vertexColors flatShading />
     </mesh>}
     {display.labels && polygons.map(({ panel, center }) =>

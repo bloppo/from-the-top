@@ -1,19 +1,18 @@
-import type { Edge, Joint, Panel, Point, Sculpture } from './types'
+import type { Edge, Joint, MeshReport, Panel, Point, Sculpture } from './types'
 import { cross, dihedral, dot, scale, subtract } from './geometry'
 
 function id(prefix: string, index: number) {
   return prefix + String(index + 1).padStart(2, '0')
 }
 
-// Each ordered perimeter belongs to a centered convex solid.
-export function buildSculpture(points: Point[], faces: number[][]): Sculpture {
+export function buildSculpture(points: Point[], faces: number[][], report?: MeshReport): Sculpture {
   const vertices = points.map((position, i) => ({ id: id('V', i), position }))
   const shared = new Map<string, Edge>()
   const panels = faces.map((face, i) => {
     if (face.length < 3 || new Set(face).size !== face.length) throw new Error('Invalid polygon boundary')
     const [a,b,c] = face.map(index => points[index])
     const raw = cross(subtract(b,a), subtract(c,a))
-    if (dot(raw, a) <= 0) throw new Error('Expected an outward-facing polygon')
+    if (!report && dot(raw, a) <= 0) throw new Error('Expected an outward-facing polygon')
     const panel: Panel = {
       id: id('P', i), vertices: face.map(index => vertices[index]),
       boundary: [], normal: scale(raw, 1 / Math.hypot(...raw)),
@@ -32,13 +31,13 @@ export function buildSculpture(points: Point[], faces: number[][]): Sculpture {
     return panel
   })
   const edges = [...shared.values()]
-  const joints = edges.map<Joint>(edge => {
+  const joints = edges.filter(e => !report || e.panels.length === 2).map<Joint>(edge => {
     if (edge.panels.length !== 2) throw new Error('Expected a closed surface')
     const intendedAngle = dihedral(edge)
     const fold = intendedAngle === 180 ? 'Flat' : intendedAngle < 180 ? 'Mountain' : 'Valley'
     return { edge, intendedAngle, fold }
   })
-  return { vertices, panels, edges, joints }
+  return { vertices, panels, edges, joints, report }
 }
 
 export function adjacent(panel: Panel) {

@@ -39,6 +39,26 @@ const draft = { name:'Studio', configuration, description:'Test' }
 const design = { id:'one', name:'Studio', description:'Test', revision:1, document:JSON.stringify(configuration) }
 const current = row({ design })
 
+it('round trips an imported mesh and rejects invalid documents before writing', async () => {
+  const agent = await login()
+  const mesh = {positions:[[0,0,0],[10,0,0],[0,10,0]],triangles:[[0,1,2]]}
+  const imported = {geometryVersion:2,modelType:'Imported',filename:'test.obj',unit:'mm',format:'OBJ',mesh,
+    options:{units:'mm',center:false,mergeVertices:true,scale:1},display:configuration.display}
+  const saved = row({design:{...design,document:JSON.stringify(imported)}})
+  mockRun.mockResolvedValue(saved)
+  const response = await agent.post(path).send({...draft,configuration:imported}).expect(201)
+  expect(response.body.configuration).toEqual(imported)
+  const list = await agent.get(path+'?summary=1').expect(200)
+  expect(list.body[0].configuration.panelCount).toBe(1)
+  expect(list.body[0].configuration.mesh).toBeUndefined()
+  for (const invalid of [{filename:'../test.obj'},{options:{}},{mesh:{...mesh,triangles:[[1,1,1]]}},
+    {mesh:{...mesh,triangles:[[0,1,9]]}},{mesh:{...mesh,triangles:[[0,1,2],[2,1,0]]}}]) {
+    await agent.post(path).send({...draft,configuration:{...imported,...invalid}}).expect(400)
+  }
+  await agent.post(path).send({...draft,description:'x'.repeat(150000)}).expect(400)
+  await agent.post(path).send({...draft,description:'x'.repeat(4200000)}).expect(413)
+})
+
 it('requires read access and separate permission for each write', async () => {
   await request(app).get(path).expect(401)
   await (await login(['sculpture:create'])).get(path).expect(403)

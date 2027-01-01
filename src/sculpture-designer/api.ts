@@ -6,6 +6,7 @@ async function request<T>(suffix: string, method = 'GET', body?: object): Promis
     method, cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
   if (!response.ok) {
+    if (response.status === 413) throw new Error('The sculpture exceeds the saved design size limit.')
     const data = await response.json().catch(() => null)
     throw new Error(data?.error || 'Could not reach the sculpture library.')
   }
@@ -14,7 +15,10 @@ async function request<T>(suffix: string, method = 'GET', body?: object): Promis
 
 type Draft = { name: string, description: string, configuration: Configuration }
 
-export const listDesigns = () => request<SavedDesign[]>('')
+export type LibraryDesign = Omit<SavedDesign,'configuration'> & { configuration:
+  Extract<Configuration, {geometryVersion:1}> |
+  {geometryVersion:2, modelType:'Imported', filename:string, format:string, panelCount:number} }
+export const listDesigns = () => request<LibraryDesign[]>('?summary=1')
 export const openDesign = (id: string) => request<SavedDesign>('/' + id)
 export const saveDesign = (draft: Draft, current?: SavedDesign) => current
   ? request<SavedDesign>('/' + current.id, 'PUT', { ...draft, revision: current.revision })

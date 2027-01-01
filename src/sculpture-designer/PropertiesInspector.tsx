@@ -8,12 +8,13 @@ type Props = { model: Sculpture, selected: string, select: (id: string) => void 
 export default function PropertiesInspector({ model, selected, select }: Props) {
   const panel = model.panels.find(p => p.id === selected)
   const joint = model.joints.find(j => j.edge.id === selected)
-  const vertices = panel?.vertices ?? (joint ? [joint.edge.start, joint.edge.end] : [])
-  const neighbors = panel ? adjacent(panel) : joint?.edge.panels
+  const edge = model.edges.find(e => e.id === selected)
+  const vertices = panel?.vertices ?? (edge ? [edge.start, edge.end] : [])
+  const neighbors = panel ? adjacent(panel) : edge?.panels
   const chip = 'rounded-md bg-blue-100 px-2 py-1 font-semibold text-blue-900 hover:bg-blue-200'
   return <aside aria-label="Properties" className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4 text-sm tabular-nums">
     <div className="flex items-center justify-between">
-      <h2 className="text-lg font-semibold">{panel ? 'Panel ' + selected : joint ? 'Edge ' + selected : 'Properties'}</h2>
+      <h2 className="text-lg font-semibold">{panel ? 'Panel ' + selected : edge ? 'Edge ' + selected : 'Properties'}</h2>
       {selected && <button aria-label="Clear selection" onClick={() => select('')}><X size={18}/></button>}
     </div>
     {!selected && <p className="text-slate-600">Select a panel or an edge to inspect its measurements.</p>}
@@ -47,6 +48,7 @@ export default function PropertiesInspector({ model, selected, select }: Props) 
       <p>Interior angles<br/>{interiorAngles(panel).map(a => a.toFixed(2)+'°').join(' · ')}</p>
       <p>Panel area<br/>{area(panel).toFixed(2)} mm²</p>
     </>}
+    {edge && !joint && <p>Boundary edge · {edgeLength(edge).toFixed(2)} mm<br/>No adjoining fold</p>}
     {joint && <>
       <p>Length {edgeLength(joint.edge).toFixed(2)} mm</p>
       <p>Interior dihedral {joint.intendedAngle.toFixed(2)}°</p>

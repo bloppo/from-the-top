@@ -1,17 +1,19 @@
 import { useState } from 'react'
-import { diameter, edgeLength, surfaceArea, volume } from './geometry'
+import { bounds, diameter, edgeLength, surfaceArea, volume } from './geometry'
+import MeshValidationReport from './MeshValidationReport'
 import { initialSettings } from './tessellation'
 import type { TessellationSettings } from './types'
 import { solidNames, type Display, type Sculpture, type SolidName } from './types'
 
 type Props = {
+  filename?: string
   setInvalid: (invalid: boolean) => void
   settings: TessellationSettings, configure: (settings: TessellationSettings) => void
   model: Sculpture, name: SolidName, length: number, selected: string, display: Display
   choose: (name: SolidName) => void, resize: (length: number) => void, change: (options: Display) => void
 }
 
-export default function ModelControls({ model, name, length, selected, display, choose, resize, change, settings, configure, setInvalid }: Props) {
+export default function ModelControls({ model, name, length, selected, display, choose, resize, change, settings, configure, setInvalid, filename }: Props) {
   const lengths = model.edges.map(edgeLength)
   const divided = settings.frequency > 1
   const baseCount = divided ? new Set(model.panels.map(p => p.basePanelId)).size : model.panels.length
@@ -34,10 +36,16 @@ export default function ModelControls({ model, name, length, selected, display, 
             if (valid) resize(Math.min(1e6, Math.max(0.01,next)))
           }}/>
       </label>
-      {invalid && <p role="alert" className="text-red-700">Use an edge length of 0.01 to 1,000,000 mm.</p>}
+      {invalid && <p role="alert" className="text-red-700">Use a size of 0.01 to 1,000,000 mm.</p>}
     </div>
   }
   return <aside className="space-y-5 overflow-auto rounded-xl border border-slate-200 bg-white p-4 text-sm">
+    {model.report ? <>
+      <h2 className="break-all font-semibold">{filename}</h2>
+      {dimension('Longest dimension',1)}
+      <p>XYZ (mm)<br/>{bounds(model.vertices.map(v => v.position)).size.map(n => n.toFixed(2)).join(' × ')}</p>
+      <MeshValidationReport report={model.report}/>
+    </> : <>
     <label className="block font-medium">Model
       <select className={field} value={name} onChange={e => {
         setDraft(null)
@@ -65,6 +73,7 @@ export default function ModelControls({ model, name, length, selected, display, 
       <button className="w-full rounded-md bg-blue-100 px-2 py-2 text-blue-900 hover:bg-blue-200"
         onClick={() => configure(initialSettings)}>Reset tessellation</button>
     </fieldset>
+    </>}
     <fieldset className="space-y-3">
       <legend className="mb-2 font-semibold">Display</legend>
       {(['surfaces','edges','labels'] as const).map((key, i) =>
@@ -87,7 +96,7 @@ export default function ModelControls({ model, name, length, selected, display, 
       <h2 className="font-semibold">Model summary</h2>
       {Object.entries({ Vertices: model.vertices, Edges: model.edges, Panels: model.panels, Joints: model.joints })
         .map(([name, items]) => <p key={name} className="flex justify-between">{name}<strong>{items.length}</strong></p>)}
-      <p>Volume <span className="block break-all text-slate-600">{volume(model).toFixed(2)} mm³</span></p>
+      <p>Volume <span className="block break-all text-slate-600">{model.report && !model.report.volumeAvailable ? 'Unavailable' : volume(model).toFixed(2) + ' mm³'}</span></p>
       <p>Surface area <span className="block break-all text-slate-600">{surfaceArea(model).toFixed(2)} mm²</span></p>
       <p>Shortest edge <span className="block text-slate-600">{Math.min(...lengths).toFixed(2)} mm</span></p>
       <p>Longest edge <span className="block text-slate-600">{Math.max(...lengths).toFixed(2)} mm</span></p>

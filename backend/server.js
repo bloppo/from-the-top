@@ -71,6 +71,12 @@ const neo4jDriver = neo4jConfigured
     )
   : null
 
+// Only sculpture writes carry indexed meshes. Keep the normal limit on all other routes.
+const sculptureJson = express.json({ limit: '4mb' })
+app.use('/api/sculptures', (req, res, next) => {
+  if (req.method === 'POST' || req.method === 'PUT') return sculptureJson(req, res, next)
+  next()
+})
 app.use(express.json())
 
 app.get('/api/health/ready', async (request, response) => {

@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto')
+const validateMesh = require('./sculptureMesh')
 
 const path = '/api/sculptures'
 const projection = 's { .id, .name, .description, .createdAt, .createdBy, .updatedAt, .updatedBy, .revision, .document } AS design'
@@ -9,14 +10,15 @@ function check(ok, message, status = 400) {
 
 function configuration(input) {
   const { geometryVersion, modelType, edgeLength, unit, frequency, projection, display } = input ?? {}
+  const { edges, surfaces, labels, separation } = display ?? {}
+  check([edges,surfaces,labels].every(value => typeof value === 'boolean') &&
+    Number.isInteger(separation) && separation >= 0 && separation <= 100, 'Invalid display settings.')
+  if (geometryVersion === 2) return validateMesh(input, {edges,surfaces,labels,separation})
   check(geometryVersion === 1 && unit === 'mm' &&
     ['Tetrahedron','Cube','Octahedron','Dodecahedron','Icosahedron'].includes(modelType) &&
     Number.isFinite(edgeLength) && edgeLength >= 0.01 && edgeLength <= 1000000 &&
     Number.isInteger(frequency) && frequency >= 1 && frequency <= 4 &&
     ['Flat','Spherical'].includes(projection), 'Invalid or unsupported sculpture configuration.')
-  const { edges, surfaces, labels, separation } = display ?? {}
-  check([edges,surfaces,labels].every(value => typeof value === 'boolean') &&
-    Number.isInteger(separation) && separation >= 0 && separation <= 100, 'Invalid display settings.')
   return { geometryVersion, modelType, edgeLength, unit, frequency, projection, display: { edges, surfaces, labels, separation } }
 }
 
@@ -42,7 +44,15 @@ module.exports = function registerSculptureDesigner(app, services) {
       const records = await runNeo4jQuery('MATCH (s:SculptureDesign) ' +
         (id ? 'WHERE s.id = $id ' : '') + 'RETURN ' + projection + ' ORDER BY s.updatedAt DESC', id ? { id } : {})
       check(!id || records.length, 'Sculpture no longer exists.', 404)
-      res.set('Cache-Control','no-store').json(id ? unpack(records[0]) : records.map(unpack))
+      res.set('Cache-Control','no-store').json(id ? unpack(records[0]) : records.map(record => {
+        const design = unpack(record)
+        const config = design.configuration
+        if (req.query.summary === '1' && config.geometryVersion === 2) {
+          design.configuration = { geometryVersion:2, modelType:config.modelType, filename:config.filename,
+            format:config.format, panelCount:config.mesh.triangles.length }
+        }
+        return design
+      }))
     } catch (error) {
       failure(res, error)
     }

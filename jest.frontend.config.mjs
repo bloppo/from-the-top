@@ -25,9 +25,10 @@ export default {
   },
   setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
   transformIgnorePatterns: [
-    '/node_modules/(?!(react-router|@remix-run|cookie-es)/)',
+    '/node_modules/(?!(react-router|@remix-run|cookie-es|three/build)/)',
   ],
   moduleNameMapper: {
+    '^three$': '<rootDir>/node_modules/three/build/three.core.js',
     '^@/(.*)$': '<rootDir>/src/$1',
     '^react-router$': '<rootDir>/test/reactRouterMock.cjs',
     '\\.(css|less|scss|sass)$': '<rootDir>/test/styleMock.cjs',

@@ -1,6 +1,13 @@
 import { diameter, dot, edgeLength, subtract, surfaceArea, volume } from './geometry'
 import type { Sculpture, SolidName, TessellationSettings } from './types'
 
+export function validateDisplay(display: unknown) {
+  if (!display || typeof display !== 'object') return false
+  const { edges, surfaces, labels, separation } = display as Record<string, unknown>
+  return [edges, surfaces, labels].every(flag => typeof flag === 'boolean') &&
+    typeof separation === 'number' && Number.isInteger(separation) && separation >= 0 && separation <= 100
+}
+
 export function validateSubdivision(base: Sculpture, mesh: Sculpture, settings: TessellationSettings) {
   const expected = base.panels.reduce((sum,p) => sum + (p.vertices.length === 3 ? 1 : p.vertices.length), 0)
     * settings.frequency ** 2

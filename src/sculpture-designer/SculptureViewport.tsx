@@ -25,7 +25,7 @@ function Camera({ request, isolated }: { request: { reset: boolean }, isolated?:
 
 const fallback = <p role="alert" className="p-6">3D view unavailable. Check WebGL support or use the inspector to explore measurements.</p>
 
-export default function SculptureViewport(props: SceneProps) {
+export default function SculptureViewport(props: SceneProps & { generation: number }) {
   const [request, frame] = useState({ reset: true })
   const button = 'flex items-center gap-1.5 rounded-md bg-slate-700 px-3 py-2 hover:bg-slate-600'
   return <section tabIndex={0} aria-label="Sculpture viewport"
@@ -42,7 +42,7 @@ export default function SculptureViewport(props: SceneProps) {
           <ambientLight intensity={0.85}/>
           <directionalLight position={[4,6,5]} intensity={2.2}/>
           <directionalLight position={[-4,1,-3]} intensity={1.2}/>
-          <Camera request={request} isolated={props.display.isolated
+          <Camera key={props.generation} request={request} isolated={props.display.isolated
             ? props.model.panels.find(p => p.id === props.selected)?.normal : undefined}/>
           <SculptureMesh {...props}/>
         </Canvas>

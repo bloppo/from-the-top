@@ -4,6 +4,25 @@ import Page10 from '../../src/Page10'
 
 jest.mock('../../src/auth', () => ({useAuth: () => ({permissions:['sculpture:read','sculpture:create']})}))
 
+it('inspects boundary edges, resizes imports and hides solid-only controls', async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByText('Import'))
+  const file = new File(['panel'],'panel.obj')
+  Object.defineProperty(file,'text',{value:async ()=>'v 0 0 0\nv 10 0 0\nv 0 10 0\nf 1 2 3'})
+  await user.upload(screen.getByLabelText(/browse/),file)
+  await user.click(within(screen.getByRole('dialog')).getByText('Import'))
+  expect(screen.queryByText('Tessellation')).toBeNull()
+  expect(screen.getByText('Unavailable')).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Inspect'),'E01')
+  expect(screen.getByText(/Boundary edge · 10/)).toBeVisible()
+  const size = screen.getByLabelText(/Longest dimension/)
+  await user.clear(size)
+  await user.type(size,'25')
+  expect(screen.getByText(/Boundary edge · 25/)).toBeVisible()
+  expect(screen.getByText(/Unsaved changes/)).toBeVisible()
+})
+
 it('guards unsaved changes and clears the workspace only after confirmation', async () => {
   const user = userEvent.setup()
   render(<Page10/>)

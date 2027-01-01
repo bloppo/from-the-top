@@ -210,6 +210,29 @@ Revisions prevent overwriting or deleting another editor's newer changes.
 Use Save As to retain conflicting edits before reopening. Save before leaving
 the page. There is no autosave, historical restore or undo for deletion.
 
+### Importing OBJ and GLB sculptures
+
+Use **Import** to drop or browse for a local file up to 10 MB. The browser reads
+geometry only. OBJ defaults to millimeters and GLB to meters. Choose source units,
+optionally center and merge identical positions, then check dimensions and the
+validation report. Target height uses Y, falling back to longest span for zero
+height. The workspace resizes uniformly by longest dimension. New imports stay
+unsaved until you use Save or Save As.
+
+- OBJ supports polygon faces, including negative indices. Polygons become triangles.
+- GLB supports self-contained glTF 2.0 static triangle lists with float positions,
+  optional indices and node transforms. External resources, animation, skinning,
+  sparse accessors, compression and extension-dependent geometry are unsupported.
+- Limit imports to 10,000 triangles and 30,000 referenced vertices. The longest
+  dimension must be 0.01–1,000,000 mm. Source materials and textures are ignored.
+- Boundary edges have no fold. Open surfaces can be inspected without volume.
+  Repair duplicate, degenerate, inconsistently wound or non-manifold triangles
+  before importing. Validation does not check self-intersections or nested shells.
+- Saved imports use geometry version 2 with indexed millimeter coordinates,
+  filename, settings and display preferences. The original file is never uploaded.
+  Sculpture writes accept up to 4 MB of JSON. Version 1 solids remain compatible.
+  Restart the backend after updating. No database migration is needed.
+
 ### Tessellation
 
 Set Frequency from 1 to 4. At 1 the original polygons remain intact. At higher

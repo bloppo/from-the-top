@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../auth'
 import { deleteDesign, duplicateDesign, openDesign, renameDesign, saveDesign } from './api'
 import { blank, matches } from './persistence'
+import ImportMeshDialog from './ImportMeshDialog'
 import SculptureDialog, { type Action } from './SculptureDialog'
 import type { Configuration, SavedDesign } from './types'
 
@@ -11,6 +12,7 @@ export default function SculptureToolbar({ configuration, load, invalid }: Props
   const { permissions } = useAuth()
   const [current, setCurrent] = useState<SavedDesign>()
   const [action, setAction] = useState<Action>()
+  const [importing, setImporting] = useState(false)
   const dirty = invalid || !matches(configuration, current?.configuration ?? blank)
   const create = permissions.includes('sculpture:create')
   const update = permissions.includes('sculpture:update')
@@ -64,6 +66,13 @@ export default function SculptureToolbar({ configuration, load, invalid }: Props
   return <section aria-label="Sculpture management" className="flex flex-wrap items-center gap-2 text-sm">
     <button className={button} onClick={() => { if (discard()) replace() }}>New</button>
     <button className={button} onClick={() => setAction('Open')}>Open</button>
+    <button className={button} onClick={() => setImporting(true)}>Import</button>
+    {importing && <ImportMeshDialog close={() => setImporting(false)} apply={config => {
+      if (!discard()) return
+      load(config)
+      setCurrent(undefined)
+      setImporting(false)
+    }}/>}
     {(current ? update : create) && <button className={button} disabled={invalid} onClick={() => setAction('Save')}>Save</button>}
     {create && <button className={button} disabled={invalid} onClick={() => setAction('Save As')}>Save As</button>}
     {current && create && <button className={button} onClick={() => setAction('Duplicate')}>Duplicate</button>}

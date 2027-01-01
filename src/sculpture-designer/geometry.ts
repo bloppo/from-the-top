@@ -1,5 +1,17 @@
 import type { Point, Panel, Edge, Sculpture } from './types'
 
+export function bounds(points: Point[]) {
+  const low: Point = [Infinity,Infinity,Infinity]
+  const high: Point = [-Infinity,-Infinity,-Infinity]
+  for (const p of points) for (let i=0; i<3; i++) {
+    low[i] = Math.min(low[i],p[i])
+    high[i] = Math.max(high[i],p[i])
+  }
+  const size = subtract(high,low)
+  const center = subtract(high,scale(size,0.5))
+  return { center, size, longest: Math.max(...size) }
+}
+
 export function diameter(model: Sculpture) {
   return 2 * model.vertices.reduce((radius, v) => Math.max(radius, Math.hypot(...v.position)), 0)
 }
