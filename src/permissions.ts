@@ -1,4 +1,4 @@
-import { Box, Club, Crown, Database, FileText, Home, Network, PanelsTopLeft, ShieldCheck, Spade } from 'lucide-react'
+import { Box, Club, Crown, Database, FileText, Home, Network, PanelsTopLeft, Pyramid, ShieldCheck, Spade } from 'lucide-react'
 import { matchPath } from 'react-router'
 
 export const pages = [
@@ -11,6 +11,7 @@ export const pages = [
   { path: '/page7', label: 'Solitaire', icon: Club, anyOf: ['page7:read'] },
   { path: '/page8', label: 'Domain Designer', icon: Network, anyOf: ['designer:read'] },
   { path: '/page9', label: 'ER Designer', icon: Database, anyOf: ['erd:read'] },
+  { path: '/page10', label: 'Sculpture Designer', icon: Pyramid, anyOf: ['sculpture:read'] },
   {
     path: '/access-control',
     label: 'Access Control',
@@ -113,6 +114,11 @@ export const permissionGroups: PermissionGroup[] = [
       ['erd:import', 'Import ER models and inspect PostgreSQL metadata'],
       ['erd:deploy', 'Deploy approved PostgreSQL schema changes'],
     ],
+  },
+  {
+    title: 'Sculpture Designer',
+    requiredForAdmin: false,
+    options: [['sculpture:read', 'View and inspect sculptures']],
   },
 ]
 

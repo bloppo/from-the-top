@@ -176,6 +176,20 @@ No database records, preview data or environment files with credentials are copi
 Follow the extracted README to configure a fresh PostgreSQL database and local
 password. The server starts read-only and is intended for local development.
 
+## Sculpture Designer
+
+Apply Neo4j migration V025 with `npm run migrate:neo4j`. The admin role receives
+`sculpture:read` initially. Sign in again and open Sculpture Designer at `/page10`.
+
+The regular icosahedron starts at a 100 mm edge length. Changing the size updates
+measurements while keeping the model framed. Drag to orbit, right-drag to pan,
+and scroll to zoom. Fit view keeps the viewing direction. Reset camera restores it.
+Toggle surfaces, edges and panel IDs independently. Click a panel or edge, or
+use the Inspect selector. Follow adjacent panel IDs to explore the topology.
+Escape clears selection. The fold from flat equals 180° minus the interior
+dihedral angle. Mountain folds are viewed from outside. Changes are in memory
+only and are discarded when you leave the page.
+
 ## ER Designer
 
 Run `npm run migrate:neo4j` and sign in again. Migration V021 grants admin

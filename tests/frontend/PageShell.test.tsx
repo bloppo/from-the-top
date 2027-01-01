@@ -129,6 +129,18 @@ it('guards Solitaire and places it immediately after Checkers', () => {
     .toBe(screen.getByRole('link', { name: 'Solitaire' }))
 })
 
+it('shows Sculpture Designer after ER Designer only with permission', () => {
+  const session = { authenticated: true, loading: false, role: 'editor', logout: mockLogout }
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['erd:read'] })
+  const { rerender } = render(route('/page10'))
+  expect(screen.getByRole('alert')).toHaveTextContent('Access Denied')
+  expect(screen.queryByRole('link', { name: 'Sculpture Designer' })).toBeNull()
+  mockUseAuth.mockReturnValue({ ...session, permissions: ['erd:read', 'sculpture:read'] })
+  rerender(route('/page10'))
+  expect(screen.getByRole('link', { name: 'ER Designer' }).nextElementSibling)
+    .toBe(screen.getByRole('link', { name: 'Sculpture Designer' }))
+})
+
 it('places ER Designer after Domain Designer for authorized readers', () => {
   mockUseAuth.mockReturnValue({ authenticated: true, loading: false, permissions: ['designer:read', 'erd:read'], logout: mockLogout })
   render(route('/page9'))

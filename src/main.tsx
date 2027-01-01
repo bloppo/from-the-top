@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { createElement, lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import './index.css'
@@ -18,6 +18,8 @@ import ProtectedRoutes, { PermissionRoute } from './ProtectedRoutes.tsx'
 import AccessControl from './AccessControl.tsx'
 import { pages, type Page } from './permissions'
 
+const sculpturePage = lazy(() => import('./Page10'))
+
 const screens = {
   '/': <Page3Route />,
   '/page2': <Page2 />,
@@ -28,6 +30,7 @@ const screens = {
   '/page7': <Page7 />,
   '/page8': <Page8 />,
   '/page9': <Page9 />,
+  '/page10': <Suspense fallback={<p role="status">Loading sculpture…</p>}>{createElement(sculpturePage)}</Suspense>,
   '/access-control': <AccessControl />,
 } satisfies Record<Page['path'], React.ReactElement>
 

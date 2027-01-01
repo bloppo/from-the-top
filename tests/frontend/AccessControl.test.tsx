@@ -55,6 +55,12 @@ describe('Access Control', () => {
     return userEvent.setup()
   }
 
+  it('requires a separate sculpture read grant', () => {
+    const page = pages.find(item => item.path === '/page10')!
+    expect(canAccess(page, ['designer:read', 'erd:read'])).toBe(false)
+    expect(canAccess(page, ['sculpture:read'])).toBe(true)
+  })
+
   it('requires a separate read grant for ER Designer', () => {
     const page = pages.find(item => item.path === '/page9')!
     expect(canAccess(page, ['designer:read', 'erd:update'])).toBe(false)
