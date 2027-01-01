@@ -1092,9 +1092,32 @@ tabs use zero taper. A dashed hinge replaces the corresponding cut segment.
 
 Red edges indicate invalid tabs. Totals exclude invalid tabs and sheet waste.
 Overlap checks apply to tabs on the same flat panel. They do not simulate folded
-collisions. The flange preview omits material thickness and bend allowances.
+collisions. Bend compensation is optional.
 Save the design to retain settings and assignments. Replacing its topology
 resets the assignments. Older designs open with tabs disabled.
+
+## Sculpture Designer · Material compensation
+
+Under **Flat Panels**, enable **Generate tabs** and then **Material → Enable
+compensation**. Select a profile and enter measured thickness and inside bend
+radius in millimeters. Presets are starting estimates. Test a sample from the
+same stock, especially with scored or corrugated cardboard. Set Correction to
+the measured allowance minus the calculated allowance for a representative bend.
+The correction applies to every non-flat bend, so check other angles separately.
+
+Use Outside or Inside according to the virtual corner used for the flange
+dimension. With absolute angle from flat A in radians, thickness T and inside
+radius R, the allowance is A × (R + K × T) plus the correction. Inside and
+outside setbacks are R × tan(A/2) and (R + T) × tan(A/2). The deduction is
+twice the selected setback minus allowance. The tab extension loses the full
+deduction and the fold moves inward by half. Negative deductions extend the tab.
+
+Gray dashes show the original outline, black the compensated cuts and blue
+dashes the adjusted folds. Visibility controls affect preview only. Material
+estimates, SVG and print use the adjusted geometry while compensation is on.
+Only owned joining tabs change. Flat seams and nominal panels stay unchanged.
+The model does not simulate bend relief, tooling, springback or folded collisions.
+Save the sculpture to keep the material settings. Older designs default to off.
 
 ## Sculpture Designer · Export & Print
 

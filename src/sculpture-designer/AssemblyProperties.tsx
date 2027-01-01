@@ -1,9 +1,11 @@
+import CompensationProperties from './CompensationProperties'
+import type { JoiningTab } from './types'
 import { edgeLength } from './geometry'
 import type { AssemblyConnection, AssemblyReport, Panel } from './types'
 
-type Props = { owner?:string, connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
+type Props = { tab?:JoiningTab, owner?:string, connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
 
-export default function AssemblyProperties({connection,panel,report,select,openFlat,owner}:Props) {
+export default function AssemblyProperties({connection,panel,report,select,openFlat,owner,tab}:Props) {
   const fold = connection?.instruction
   const chip = 'rounded-md bg-blue-100 px-2 py-1 text-blue-900 hover:bg-blue-200'
   return <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
@@ -31,6 +33,7 @@ export default function AssemblyProperties({connection,panel,report,select,openF
         </button>
       })}
       {owner && <p>Tab owner · {owner}</p>}
+      {tab && <CompensationProperties tab={tab}/>}
       {fold ? <section className="space-y-2">
         <h3 className="font-semibold">{fold.direction} · {fold.foldDegrees.toFixed(2)}° from flat</h3>
         <p>Interior angle {fold.interiorDegrees.toFixed(2)}°</p>

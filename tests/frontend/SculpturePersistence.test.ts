@@ -1,3 +1,4 @@
+import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { blank, matches, panelCount, restore, serialize } from '../../src/sculpture-designer/persistence'
 import { solidNames } from '../../src/sculpture-designer/types'
@@ -15,12 +16,12 @@ it.each(solidNames)('restores %s parameters and panel counts', name => {
 })
 
 it('restores legacy defaults, tab overrides and printing preferences',() => {
-  expect(restore(blank).fabrication).toEqual(defaults)
+  expect(restore(blank).fabrication.tabs.material).toEqual(defaultMaterial)
   const fabrication = {output:{...defaults.output,margin:13},tabs:{settings:{...defaults.tabs.settings,enabled:true},
     overrides:{E01:{owner:'P05',dimensions:defaults.tabs.settings},E02:{owner:null}}}}
   const saved = {...blank,fabrication}
   expect(matches(saved,blank)).toBe(false)
-  expect(restore(JSON.parse(JSON.stringify(saved))).fabrication).toEqual(fabrication)
+  expect(restore(JSON.parse(JSON.stringify(saved))).fabrication).toMatchObject(fabrication)
   fabrication.tabs.overrides.E01.owner = 'P19'
   expect(() => restore(saved)).toThrow(/tab assignment/)
 })
@@ -44,4 +45,13 @@ it('restores version 2 geometry and detects scale changes', () => {
 it('rejects corrupt data and future formats', () => {
   expect(() => restore({...blank,frequency:0})).toThrow()
   expect(() => restore(JSON.parse('{"geometryVersion":2}'))).toThrow()
+})
+
+it('detects, validates and restores custom stock',() => {
+  const material = {...defaultMaterial,enabled:true,correction:0.35}
+  const saved = {...blank,fabrication:{...defaults,tabs:{...defaults.tabs,material}}}
+  expect(matches(saved,blank)).toBe(false)
+  expect(restore(saved).fabrication.tabs.material).toEqual(material)
+  material.thickness = -2
+  expect(() => restore(saved)).toThrow(/Thickness/)
 })

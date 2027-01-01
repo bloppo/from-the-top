@@ -1,3 +1,4 @@
+import CompensationProperties from './CompensationProperties'
 import { DimensionFields } from './TabControls'
 import { tabOwner } from './tabAssignment'
 import type { AssemblyGraph, FlatPanel, TabAssignment, TabSession } from './types'
@@ -11,6 +12,7 @@ export default function TabProperties({panel,graph,session,change,active,pick,se
   if (!edge) return <p>No shared edges on this panel.</p>
   const connection = graph.byEdge.get(edge.id)!
   const owner = tabOwner(connection,session)
+  const tab = panel.fabrication?.tabs.find(t => t?.edgeId === edge.id)
   const override = session.overrides[edge.id] ?? {}
   const update = (value:TabAssignment) => change({...session,overrides:{...session.overrides,[edge.id]:value}})
   const field = 'mt-1 w-full rounded border border-slate-300 p-1.5'
@@ -33,5 +35,6 @@ export default function TabProperties({panel,graph,session,change,active,pick,se
     {owner && <label className="block"><input type="checkbox" checked={!!override.dimensions}
       onChange={e => update({dimensions:e.target.checked ? {...session.settings} : undefined})}/> Custom dimensions</label>}
     {owner && override.dimensions && <DimensionFields value={override.dimensions} change={dimensions => update({dimensions})}/>}
+    {session.material?.enabled && tab && <CompensationProperties tab={tab}/>}
   </fieldset>
 }

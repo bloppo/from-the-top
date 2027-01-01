@@ -6,6 +6,7 @@ import FlatPanelViewer from './FlatPanelViewer'
 import FlatPanelControls from './FlatPanelControls'
 import PatternLibrary from './PatternLibrary'
 import PatternProperties from './PatternProperties'
+import { defaultMaterial } from './materialProfiles'
 import { defaultTabs } from './tabAssignment'
 import { fabricate, tabTotals } from './fabricationPatterns'
 import TabProperties from './TabProperties'
@@ -39,15 +40,19 @@ export default function FlatPanelWorkspace({model,selected,select,library,openAs
   const source = model.edges.find(e => e.id === selected)?.panels[0]?.id
   const panel = index.get(source ?? selected) ?? panels[0]
   const pattern = byPanel.get(panel.id)!
+  const material = session.material ?? defaultMaterial
+  const nominal = material.enabled && session.settings.enabled ?
+    fabricate(panel,graph,{...session,material:undefined}).fabrication : undefined
   return <div className="grid min-h-0 gap-3 text-sm tabular-nums xl:flex-1 xl:grid-cols-[16rem_minmax(0,1fr)_17rem]">
     <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-3">
-      <FlatPanelControls {...{settings,change}} tabs={session.settings} setTabs={next => update({...session,settings:next})}/>
+      <FlatPanelControls material={material} setMaterial={next => update({...session,material:next})} {...{settings,change}} tabs={session.settings} setTabs={next => update({...session,settings:next})}/>
       <PatternLibrary key={String(library)} {...{library,patterns,panels,byPanel,panel,pattern,select,openExport}}/>
     </aside>
-    <FlatPanelViewer key={panel.id} tabs={session.settings} {...{panel,settings,selected,select,graph,active,pick}}/>
+    <FlatPanelViewer material={material} nominal={nominal} key={panel.id} tabs={session.settings} {...{panel,settings,selected,select,graph,active,pick}}/>
     <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
       <section className="rounded-lg bg-blue-50 p-3 text-blue-950">
         <h2 className="font-semibold">Material estimate</h2>
+        {nominal && <p>{material.name} · {material.thickness} mm · Compensated</p>}
         <p>{panels.length} panels · {patterns.length} unique {patterns.length === 1 ? 'pattern' : 'patterns'}</p>
         {session.settings.enabled ? <>
           <p>Panels {totalArea.toFixed(2)} mm²</p>
@@ -64,7 +69,7 @@ export default function FlatPanelWorkspace({model,selected,select,library,openAs
         </>}
       </section>
       {session.settings.enabled && <TabProperties {...{panel,graph,session,active,pick,select}} change={update}/>}
-      <PatternProperties {...{panel,pattern,select,graph,openAssembly}}/>
+      <PatternProperties nominal={nominal} {...{panel,pattern,select,graph,openAssembly}}/>
     </aside>
   </div>
 }

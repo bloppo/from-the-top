@@ -33,3 +33,14 @@ it('shows measurements, filters panels and resets zoom',async () => {
   await user.click(screen.getByText('P03 · A01'))
   expect(select).toHaveBeenCalledWith('P03')
 })
+
+it('toggles original and developed outlines',async () => {
+  const user = userEvent.setup()
+  render(<FlatPanelWorkspace model={solid('Cube',100)} selected="P01" select={jest.fn()} library={false}/>)
+  await user.click(screen.getByLabelText('Generate tabs'))
+  await user.click(screen.getByLabelText('Enable compensation'))
+  expect(screen.getByLabelText('Original cutting outline')).toBeVisible()
+  expect(screen.getByText(/Bend estimate/)).toBeVisible()
+  await user.click(screen.getByLabelText('Original outline'))
+  expect(screen.queryByLabelText('Original cutting outline')).toBeNull()
+})

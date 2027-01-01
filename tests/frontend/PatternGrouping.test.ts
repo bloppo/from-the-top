@@ -1,3 +1,4 @@
+import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { fabricate } from '../../src/sculpture-designer/fabricationPatterns'
 import { defaultTabs } from '../../src/sculpture-designer/tabAssignment'
 import { buildAssemblyGraph } from '../../src/sculpture-designer/assemblyGraph'
@@ -51,4 +52,13 @@ it('indexes ten thousand panels without duplicating patterns',() => {
   expect(result.byPanel.size).toBe(10000)
   expect(result.patterns).toHaveLength(1)
   expect(result.totalArea).toBeCloseTo(triangle.area*10000)
+})
+
+it('distinguishes matching panels with different bend allowances',() => {
+  const model = solid('Cube',100)
+  const graph = buildAssemblyGraph(model)
+  const panels = [0,0.25].map(correction => fabricate(developPanel(model.panels[0]),graph,{
+    settings:{...defaultTabs.settings,enabled:true},overrides:{},material:{...defaultMaterial,enabled:true,correction}
+  }))
+  expect(groupPatterns(panels).patterns).toHaveLength(2)
 })

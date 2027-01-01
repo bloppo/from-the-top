@@ -1,3 +1,4 @@
+import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { svgDocument } from '../../src/sculpture-designer/svgExport'
 import { cuttingPattern } from '../../src/sculpture-designer/cuttingPatterns'
 import { buildAssemblyGraph } from '../../src/sculpture-designer/assemblyGraph'
@@ -17,4 +18,15 @@ it('writes a metric multi-panel SVG with separate layer groups and escaped label
   expect(xml.querySelectorAll('[data-layer="cut"] path')).toHaveLength(6)
   expect(xml.querySelectorAll('[data-layer="fold"]')).toHaveLength(6)
   expect(xml.querySelector('[data-layer="annotations"] text')?.textContent).toBe('<test & label>')
+})
+
+it('exports adjusted exterior width and four shifted folds',() => {
+  const model = solid('Cube',100)
+  const graph = buildAssemblyGraph(model)
+  const [p] = preparePanels(model,graph,{...defaults.tabs,settings:{...defaults.tabs.settings,enabled:true},
+    material:{...defaultMaterial,enabled:true}})
+  const cut = cuttingPattern(p,'A01',1,graph,defaults.output)
+  const xml = new DOMParser().parseFromString(svgDocument([cut],defaults.output),'image/svg+xml')
+  expect(parseFloat(xml.documentElement.getAttribute('width')!)).toBeCloseTo(102+2*(4+1.05*Math.PI))
+  expect(xml.querySelectorAll('[data-layer=fold] path')).toHaveLength(4)
 })

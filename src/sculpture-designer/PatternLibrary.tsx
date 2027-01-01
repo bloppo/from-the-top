@@ -41,6 +41,7 @@ export default function PatternLibrary({patterns,panels,byPanel,panel,pattern,li
         </svg>
         <span>{grouped ? row.code+' × '+row.panels.length : p.id+' · '+byPanel.get(p.id)?.code}
           <small className="block">{box.width.toFixed(2)} × {box.height.toFixed(2)} mm</small>
+          {f?.tabs.some(t => t?.bend) && <small className="block text-blue-800">Bend adjusted</small>}
           {f && <small className={f.invalid ? 'block text-red-800' : 'block'}>{f.count} tabs · {f.invalid} invalid</small>}
           {grouped && <small className="block">{(p.area+(f?.tabArea ?? 0)).toFixed(2)} mm² each</small>}
         </span>

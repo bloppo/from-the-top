@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { FlatPanel, PanelPattern } from './types'
 
-import type { AssemblyGraph } from './types'
-type Props = { panel: FlatPanel, pattern: PanelPattern, select: (id:string) => void, graph:AssemblyGraph, openAssembly?:(id:string) => void }
+import type { AssemblyGraph, FabricationPattern } from './types'
+type Props = { nominal?:FabricationPattern, panel: FlatPanel, pattern: PanelPattern, select: (id:string) => void, graph:AssemblyGraph, openAssembly?:(id:string) => void }
 
-export default function PatternProperties({panel,pattern,select,graph,openAssembly}: Props) {
+export default function PatternProperties({panel,pattern,select,graph,openAssembly,nominal}: Props) {
   const [limit,show] = useState(30)
   const chip = 'rounded bg-blue-100 px-2 py-1 text-blue-900 hover:bg-blue-200'
   return <>
@@ -13,6 +13,10 @@ export default function PatternProperties({panel,pattern,select,graph,openAssemb
       <p>{panel.vertices.length} sides · {panel.width.toFixed(2)} × {panel.height.toFixed(2)} mm</p>
       <p>Area {panel.area.toFixed(2)} mm²</p>
       {panel.fabrication && <>
+        {nominal && <>
+          <p>Original cut {nominal.cutLength.toFixed(2)} mm</p>
+          <p>Area with tabs {(panel.area+nominal.tabArea).toFixed(2)} → {(panel.area+panel.fabrication.tabArea).toFixed(2)} mm²</p>
+        </>}
         <p>With tabs {panel.fabrication.width.toFixed(2)} × {panel.fabrication.height.toFixed(2)} mm</p>
         <p>Cut {panel.fabrication.cutLength.toFixed(2)} mm · Fold {panel.fabrication.foldLength.toFixed(2)} mm</p>
         {panel.fabrication.tabs.map(tab => tab?.error && <p key={tab.edgeId} className="text-red-800">{tab.edgeId} · {tab.error}</p>)}

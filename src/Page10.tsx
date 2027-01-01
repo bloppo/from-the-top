@@ -50,7 +50,7 @@ export default function Page10() {
     [imported, name, length, settings])
   const config = serialize(name, length, settings, display)
   function accept(next: ImportedConfiguration) {
-    setTabs(defaultTabs)
+    setTabs({...defaultTabs,material:tabs.material})
     setImported(next)
     resize(bounds(next.mesh.positions).longest)
     setInvalid(false)
@@ -97,11 +97,11 @@ export default function Page10() {
     <div className="grid min-h-0 gap-3 xl:flex-1 xl:grid-cols-[12rem_minmax(0,1fr)_17rem]">
       <ModelControls key={generation} setInvalid={setInvalid} resize={changeSize} filename={imported?.filename}
         {...{model, name, length, display, selected, settings}} configure={next => {
-        setTabs(defaultTabs)
+        setTabs({...defaultTabs,material:tabs.material})
         setSettings(next)
         select('')
       }} choose={next => {
-        setTabs(defaultTabs)
+        setTabs({...defaultTabs,material:tabs.material})
         setName(next)
         select('')
       }} change={next => {

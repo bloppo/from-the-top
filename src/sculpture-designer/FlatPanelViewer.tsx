@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { DevelopmentSettings, FlatPanel } from './types'
 
+import CompensationOverlay from './CompensationOverlay'
+import type { FabricationPattern, MaterialProfile } from './types'
 import TabOverlay from './TabOverlay'
 import type { AssemblyGraph, TabSettings, Point2D } from './types'
-type Props = {tabs:TabSettings, active:string, pick:(id:string) => void, panel:FlatPanel, settings:DevelopmentSettings, selected:string, select:(id:string) => void, graph:AssemblyGraph}
+type Props = {material:MaterialProfile, nominal?:FabricationPattern, tabs:TabSettings, active:string, pick:(id:string) => void, panel:FlatPanel, settings:DevelopmentSettings, selected:string, select:(id:string) => void, graph:AssemblyGraph}
 
-export default function FlatPanelViewer({panel,settings,selected,select,graph,tabs,active,pick}: Props) {
+export default function FlatPanelViewer({panel,settings,selected,select,graph,tabs,active,pick,material,nominal}: Props) {
   const grid = useId()
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{x:number,y:number} | null>(null)
@@ -24,12 +26,19 @@ export default function FlatPanelViewer({panel,settings,selected,select,graph,ta
     return () => node.removeEventListener('wheel',wheel)
   },[])
   const f = panel.fabrication
-  const box = f ?? panel
+  const original = nominal && material.showOriginal ? nominal : undefined
+  const adjusted = !nominal || material.showCompensated
+  const minX = Math.min(f?.minX ?? 0,original?.minX ?? 0)
+  const minY = Math.min(f?.minY ?? 0,original?.minY ?? 0)
+  const box = {
+    width:Math.max(f ? f.minX+f.width : panel.width,original ? original.minX+original.width : 0)-minX,
+    height:Math.max(f ? f.minY+f.height : panel.height,original ? original.minY+original.height : 0)-minY
+  }
   const unit = Math.min(400/box.width,310/box.height)*zoom
   const spacing = 10**Math.floor(Math.log10(80/unit))
   const step = spacing*unit < 18 ? spacing*5 : spacing
   const project = (v:Point2D) => ({
-    x:(v.x-(f?.minX ?? 0)-box.width/2)*unit,y:(box.height/2+(f?.minY ?? 0)-v.y)*unit
+    x:(v.x-minX-box.width/2)*unit,y:(box.height/2+minY-v.y)*unit
   })
   const points = panel.vertices.map(project)
   const center = points.reduce((c,p) => ({x:c.x+p.x/points.length,y:c.y+p.y/points.length}),{x:0,y:0})
@@ -63,7 +72,8 @@ export default function FlatPanelViewer({panel,settings,selected,select,graph,ta
       </>}
       <g transform={`translate(${offset.x} ${offset.y})`} textAnchor="middle" fontSize="14" fill="#172554">
         <polygon points={points.map(p => p.x+','+p.y).join(' ')} fill="#bfdbfe" stroke={f ? 'none' : '#1e40af'} strokeWidth="2"/>
-        {f && <TabOverlay settings={tabs} {...{panel,active,pick,project}}/>}
+        {f && adjusted && <TabOverlay compensated={!!nominal} settings={tabs} {...{panel,active,pick,project}}/>}
+        {original && <CompensationOverlay outline={original.outline} project={project}/>}
         {settings.labels && <text x={center.x} y={center.y+5} fontWeight="bold">{panel.id}</text>}
         {panel.edges.map((edge,i) => {
           const a = points[i], b = points[(i+1)%points.length]
@@ -71,7 +81,7 @@ export default function FlatPanelViewer({panel,settings,selected,select,graph,ta
           const flip = dx < 0 ? -1 : 1
           const angle = Math.atan2(dy,dx)*180/Math.PI
           const tab = f?.tabs[i]
-          const depth = tab?.geometry && !tab.error ? tab.dimensions.depth*unit : 0
+          const depth = tab?.geometry && !tab.error ? (tab.bend?.depth ?? tab.dimensions.depth)*unit : 0
           const vertex = edge.start
           const connection = graph.byEdge.get(edge.id)!
           return <g key={edge.id}>

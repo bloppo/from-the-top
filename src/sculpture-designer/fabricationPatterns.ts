@@ -1,6 +1,7 @@
 import { developPanel } from './panelDevelopment'
 import type { Sculpture } from './types'
 import { tabOwner } from './tabAssignment'
+import { compensate } from './materialCompensation'
 import { makeTab } from './tabGeometry'
 import { checkTabs } from './tabValidation'
 import type { AssemblyGraph, FlatPanel, JoiningTab, Point2D, TabSession, TabValidationReport } from './types'
@@ -14,7 +15,9 @@ export function fabricate(panel:FlatPanel, graph:AssemblyGraph, session:TabSessi
   const tabs = panel.edges.map(edge => {
     const connection = graph.byEdge.get(edge.id)!
     if (tabOwner(connection,session) !== panel.id) return
-    return makeTab(edge,session.overrides[edge.id]?.dimensions ?? session.settings)
+    const tab = makeTab(edge,session.overrides[edge.id]?.dimensions ?? session.settings)
+    return session.material?.enabled && connection.instruction ?
+      compensate(panel,edge,tab,connection.instruction,session.material) : tab
   })
   checkTabs(tabs.filter((t):t is JoiningTab => !!t))
   const outline:Point2D[] = []

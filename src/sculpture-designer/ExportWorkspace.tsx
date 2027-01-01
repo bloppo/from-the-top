@@ -45,7 +45,7 @@ export default function ExportWorkspace({model,selected,select,tabs,settings,cha
     {typeof result === 'string' ? <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-900">{result}</p> :
       <>
         <PrintPreview key={current+settings.scope+settings.paper+settings.orientation} layout={result.layout} settings={settings}/>
-        <ExportProperties patterns={result.cuts} layout={result.layout} settings={settings}/>
+        <ExportProperties material={tabs.settings.enabled ? tabs.material : undefined} patterns={result.cuts} layout={result.layout} settings={settings}/>
       </>}
   </div>
 }

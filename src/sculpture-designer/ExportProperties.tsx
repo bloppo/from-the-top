@@ -1,13 +1,19 @@
 import { downloadSvg } from './svgExport'
-import type { CuttingPattern, ExportSettings } from './types'
+import type { CuttingPattern, ExportSettings, MaterialProfile } from './types'
 import type { PrintLayout } from './printLayout'
 
-export default function ExportProperties({patterns,layout,settings}:{
+export default function ExportProperties({patterns,layout,settings,material}:{
+  material?:MaterialProfile,
   patterns:CuttingPattern[],layout:PrintLayout,settings:ExportSettings
 }) {
   return <aside className="space-y-3 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
     <button className="w-full rounded-md bg-blue-800 p-2 text-white" onClick={() => downloadSvg(patterns,settings)}>Download SVG</button>
     <h2 className="font-semibold">Actual size · 1:1</h2>
+    {material?.enabled && <p className="rounded-md bg-blue-50 p-2">
+      {material.name} · {material.thickness} mm · {material.reference} dimensions.
+      {' '}{patterns.reduce((sum,p) => sum+(p.panel.fabrication?.tabs.filter(t => t?.bend).length ?? 0),0)} adjusted bends.
+      Verify a test bend before cutting.
+    </p>}
     <p>{patterns.length} outlines · {layout.count} sheets</p>
     <p>{layout.width} × {layout.height} mm</p>
     {!!layout.tiled && <p className="rounded bg-amber-50 p-2 text-amber-900">Oversized patterns ({layout.tiled}) use tiles. Align crosses over the 10 mm overlap.</p>}

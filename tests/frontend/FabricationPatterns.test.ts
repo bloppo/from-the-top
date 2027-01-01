@@ -1,3 +1,4 @@
+import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { fabricate, tabTotals } from '../../src/sculpture-designer/fabricationPatterns'
 import { defaultTabs } from '../../src/sculpture-designer/tabAssignment'
 import { solid } from '../../src/sculpture-designer/solids'
@@ -23,4 +24,14 @@ it.each([100,3])('counts valid material once and skips impossible tabs at %i mm'
     },0)
     expect(perimeter).toBeCloseTo(f.cutLength)
   }
+})
+
+it('adjusts rectangular tab area and perimeter using the developed depth',() => {
+  const model = solid('Cube',100)
+  const graph = buildAssemblyGraph(model)
+  const panel = fabricate(developPanel(model.panels[0]),graph,{settings:{...defaultTabs.settings,enabled:true,shape:'Rectangular'},
+    overrides:{},material:{...defaultMaterial,enabled:true}})
+  const depth = 10-6+Math.PI*1.05
+  expect(panel.fabrication!.tabArea).toBeCloseTo(4*96*depth)
+  expect(panel.fabrication!.cutLength).toBeCloseTo(400+8*depth)
 })

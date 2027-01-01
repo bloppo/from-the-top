@@ -1,3 +1,4 @@
+import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { render,screen,fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ExportWorkspace from '../../src/sculpture-designer/ExportWorkspace'
@@ -22,6 +23,14 @@ it('prints one true-size sheet per panel and removes the isolated print containe
 it('prevents export with invalid tabs',() => {
   render(<ExportWorkspace model={solid('Cube',5)} selected="P01" select={jest.fn()}
     tabs={{settings:{...defaults.tabs.settings,enabled:true},overrides:{}}} settings={defaults.output} change={jest.fn()}/>)
+  expect(screen.getByRole('alert')).toHaveTextContent('invalid tabs')
+  expect(screen.queryByText('Download SVG')).toBeNull()
+})
+
+it('blocks flanges shorter than their setback',() => {
+  render(<ExportWorkspace model={solid('Cube',100)} selected="P01" select={jest.fn()}
+    tabs={{settings:{...defaults.tabs.settings,enabled:true,depth:1},overrides:{},material:{...defaultMaterial,enabled:true}}}
+    settings={defaults.output} change={jest.fn()}/>)
   expect(screen.getByRole('alert')).toHaveTextContent('invalid tabs')
   expect(screen.queryByText('Download SVG')).toBeNull()
 })

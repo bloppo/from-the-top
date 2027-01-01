@@ -172,3 +172,15 @@ it('subdivides, projects and restores the base panels without stale selection', 
   expect(screen.getByLabelText('Flat')).toBeChecked()
   expect(within(inspect).getAllByRole('option')).toHaveLength(51)
 })
+
+it('shares material compensation with assembly and export',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByText('Flat Panels'))
+  await user.click(screen.getByLabelText('Generate tabs'))
+  await user.click(screen.getByLabelText('Enable compensation'))
+  await user.click(screen.getByText(/Inspect E01/))
+  expect(screen.getByText(/Bend estimate/)).toBeVisible()
+  await user.click(screen.getByText('Export & Print'))
+  expect(screen.getByText(/adjusted bends/)).toBeVisible()
+})

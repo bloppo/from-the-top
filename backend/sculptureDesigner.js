@@ -8,6 +8,16 @@ function check(ok, message, status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status })
 }
 
+function materialProfile(value) {
+  if (value === undefined) return
+  const {name,thickness,radius,kFactor,correction,reference,enabled,showOriginal,showCompensated} = value ?? {}
+  check(['Cardstock','Cardboard','Corrugated cardboard','Aluminum','Mild steel','Stainless steel','Custom'].includes(name) &&
+    [thickness,radius,kFactor,correction].every(Number.isFinite) && thickness > 0 && radius >= 0 &&
+    kFactor >= 0 && kFactor <= 1 && ['Outside','Inside'].includes(reference) &&
+    [enabled,showOriginal,showCompensated].every(v => typeof v === 'boolean'),'Invalid material profile.')
+  return {name,thickness,radius,kFactor,correction,reference,enabled,showOriginal,showCompensated}
+}
+
 function fabricationSettings(value) {
   if (value === undefined) return
   const {tabs,output} = value ?? {}
@@ -34,7 +44,7 @@ function fabricationSettings(value) {
     'Invalid tab assignment.')
     clean[id] = {owner:entry.owner,dimensions:entry.dimensions === undefined ? undefined : size(entry.dimensions)}
   }
-  return {tabs:{settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
+  return {tabs:{material:materialProfile(tabs.material),settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
     overrides:clean},output:{paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions}}
 }
 

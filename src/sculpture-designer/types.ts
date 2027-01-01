@@ -6,9 +6,16 @@ export type PatternDimensions = { width: number, height: number, area: number, p
 export type TabDimensions = { depth:number, clearance:number, taper:number, shape:'Rectangular'|'Trapezoidal' }
 export type TabSettings = TabDimensions & { enabled:boolean, foldLines:boolean, dimensions:boolean }
 export type TabAssignment = { owner?:string | null, dimensions?:TabDimensions }
-export type TabSession = { settings:TabSettings, overrides:Record<string,TabAssignment> }
-export type TabGeometry = { points:Point2D[], area:number, hinge:number, cutDelta:number }
-export type JoiningTab = { edgeId:string, dimensions:TabDimensions, geometry?:TabGeometry, error?:string }
+export type MaterialProfile = {
+  name:string, thickness:number, radius:number, kFactor:number, correction:number, reference:'Outside'|'Inside',
+  enabled:boolean, showOriginal:boolean, showCompensated:boolean
+}
+export type BendResult = {
+  allowance:number, deduction:number, inside:number, outside:number, shift:number, depth:number
+}
+export type TabSession = { settings:TabSettings, overrides:Record<string,TabAssignment>, material?:MaterialProfile }
+export type TabGeometry = { points:Point2D[], area:number, hinge:number, cutDelta:number, fold?:[Point2D,Point2D] }
+export type JoiningTab = { edgeId:string, dimensions:TabDimensions, geometry?:TabGeometry, error?:string, bend?:BendResult, direction?:Joint['fold'] }
 export type TabValidationReport = { invalid:number, count:number, tabArea:number, cutLength:number, foldLength:number }
 export type FabricationPattern = TabValidationReport & {
   tabs:(JoiningTab | undefined)[], outline:Point2D[], minX:number, minY:number, width:number, height:number

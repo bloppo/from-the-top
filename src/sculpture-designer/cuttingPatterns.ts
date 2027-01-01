@@ -18,7 +18,8 @@ export function cuttingPattern(panel:FlatPanel,code:string,quantity:number,graph
       const joint = graph.byEdge.get(edge.id)?.instruction
       if (!joint || !tab.geometry) throw new Error('Missing hinge for '+edge.id)
       const points = tab.geometry.points
-      folds.push({start:project(points[0]),end:project(points[3]),direction:joint.direction})
+      const [start,end] = tab.geometry.fold ?? [points[0],points[3]]
+      folds.push({start:project(start),end:project(end),direction:joint.direction})
     }
     if (!o.edgeIds && !o.dimensions) return
     const a = vertices[i], b = vertices[(i+1)%vertices.length]

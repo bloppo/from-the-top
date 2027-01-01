@@ -1,3 +1,4 @@
+import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { cuttingPattern } from '../../src/sculpture-designer/cuttingPatterns'
 import { buildAssemblyGraph } from '../../src/sculpture-designer/assemblyGraph'
 import { preparePanels } from '../../src/sculpture-designer/fabricationPatterns'
@@ -21,4 +22,16 @@ it('replaces each tab hinge with its three exterior cuts at full scale',() => {
     return sum+Math.hypot(next.x-v.x,next.y-v.y)
   },0)
   expect(length).toBeCloseTo(480)
+})
+
+it('uses the compensated hinge in cutting coordinates',() => {
+  const model = solid('Cube',100)
+  const graph = buildAssemblyGraph(model)
+  const [p] = preparePanels(model,graph,{...defaults.tabs,settings:{...defaults.tabs.settings,enabled:true},
+    material:{...defaultMaterial,enabled:true}})
+  const cut = cuttingPattern(p,'A01',1,graph,defaults.output)
+  const tab = p.fabrication!.tabs[0]!
+  const root = tab.geometry!.points[0]
+  const offset = tab.bend!.shift
+  expect(cut.folds[0].start.y).toBeCloseTo(cut.height+p.fabrication!.minY-root.y+offset)
 })

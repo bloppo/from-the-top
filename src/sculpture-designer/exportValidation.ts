@@ -3,6 +3,15 @@ import type { FlatPanel } from './types'
 export function validateOutline(panel:FlatPanel) {
   const f = panel.fabrication
   if (f?.invalid) throw new Error(panel.id+' has invalid tabs. Correct them in Flat Panels before exporting.')
+  for (const tab of f?.tabs ?? []) {
+    if (!tab?.bend) continue
+    const fold = tab.geometry?.fold
+    if (tab.error || !fold || fold.some(p => !Number.isFinite(p.x+p.y)) ||
+        !(tab.bend.depth > 0) || !(tab.bend.allowance > 0) ||
+        Math.hypot(fold[0].x-fold[1].x,fold[0].y-fold[1].y) <= 1e-9) {
+      throw new Error('Invalid compensated fold on '+tab.edgeId)
+    }
+  }
   const points = f?.outline ?? panel.vertices
   const {width,height} = f ?? panel
   if (!points || points.length < 3 || !Number.isFinite(width+height) || width <= 0 || height <= 0 ||

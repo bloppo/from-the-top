@@ -12,6 +12,9 @@ export function equivalent(a: FlatPanel,b: FlatPanel) {
       const left = a.fabrication?.tabs[i], right = b.fabrication?.tabs[(i+offset)%n]
       if (!!left !== !!right) return false
       if (left && right) {
+        if (left.direction !== right.direction || !!left.bend !== !!right.bend) return false
+        if (left.bend && right.bend && (Math.abs(left.bend.depth-right.bend.depth) > tolerance ||
+            Math.abs(left.bend.shift-right.bend.shift) > tolerance)) return false
         const x = left.dimensions, y = right.dimensions
         // A cleared number input produces NaN. Keep identical invalid drafts grouped.
         if (!!left.error !== !!right.error || x.shape !== y.shape || !Object.is(x.depth,y.depth) ||

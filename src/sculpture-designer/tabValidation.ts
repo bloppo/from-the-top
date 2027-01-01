@@ -15,12 +15,21 @@ export function overlaps(a:Point2D[],b:Point2D[]) {
   return true
 }
 
+// A fold shifted into the panel occupies a strip between the nominal edge and its center line.
+function inwardStrip(tab:JoiningTab) {
+  const g = tab.geometry
+  if (!g?.fold || !tab.bend || tab.bend.shift >= 0) return
+  return [g.points[0],g.points[3],g.fold[1],g.fold[0]]
+}
+
 export function checkTabs(tabs:JoiningTab[]) {
   for (let i=0;i<tabs.length;i++) {
     const a = tabs[i]
     if (!a.geometry) continue
     for (const b of tabs.slice(i+1)) {
-      if (b.geometry && overlaps(a.geometry.points,b.geometry.points)) {
+      const first = inwardStrip(a), second = inwardStrip(b)
+      if (b.geometry && (overlaps(a.geometry.points,b.geometry.points) ||
+          (first && second && overlaps(first,second)))) {
         a.error = 'Overlaps '+b.edgeId
         b.error = 'Overlaps '+a.edgeId
       }

@@ -42,7 +42,9 @@ const current = row({ design })
 it('validates fabrication preferences before saving and round trips overrides',async () => {
   const agent = await login()
   const settings = {shape:'Rectangular',depth:10,clearance:2,taper:30,enabled:true,foldLines:true,dimensions:true}
-  const fabrication = {tabs:{settings,overrides:{E01:{owner:null},E02:{dimensions:{shape:'Rectangular',depth:5,clearance:1,taper:0}}}},
+  const material = {name:'Cardboard',thickness:1.5,radius:1.5,kFactor:0.4,correction:0.1,reference:'Outside',
+    enabled:true,showOriginal:true,showCompensated:true}
+  const fabrication = {tabs:{settings,material,overrides:{E01:{owner:null},E02:{dimensions:{shape:'Rectangular',depth:5,clearance:1,taper:0}}}},
     output:{scope:'All panels',paper:'A4',orientation:'Portrait',margin:10,calibration:true,panelIds:true,edgeIds:true,foldLines:true,dimensions:false}}
   const config = {...configuration,fabrication}
   mockRun.mockResolvedValue(row({design:{...design,document:JSON.stringify(config)}}))
@@ -51,6 +53,8 @@ it('validates fabrication preferences before saving and round trips overrides',a
   const write = mockRun.mock.calls.find(([,params]) => params?.document)
   expect(JSON.parse(write[1].document).fabrication).toEqual(fabrication)
   for (const bad of [{...fabrication,output:{...fabrication.output,margin:-1}},
+    {...fabrication,tabs:{...fabrication.tabs,material:{...material,kFactor:2}}},
+    {...fabrication,tabs:{...fabrication.tabs,material:{...material,thickness:0}}},
     {...fabrication,tabs:{settings,overrides:{E99999:{owner:null}}}},
     {...fabrication,tabs:{settings:{...settings,depth:0},overrides:{}}}]) {
     await agent.post(path).send({...draft,configuration:{...config,fabrication:bad}}).expect(400)

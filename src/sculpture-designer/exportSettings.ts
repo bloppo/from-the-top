@@ -1,3 +1,5 @@
+import { materialError } from './compensationValidation'
+import { defaultMaterial } from './materialProfiles'
 import { defaultTabs } from './tabAssignment'
 import type { ExportSettings, FabricationSettings, TabDimensions } from './types'
 
@@ -22,6 +24,10 @@ export function settingsError(value:FabricationSettings) {
       ![o.panelIds,o.edgeIds,o.dimensions,o.foldLines,o.calibration].every(v => typeof v === 'boolean')) {
     return 'Check print settings. Margins must be between 0 and 70 mm.'
   }
+  if (value.tabs?.material !== undefined) {
+    const error = materialError(value.tabs.material)
+    if (error) return error
+  }
   if (!validSize(s) || ![s.enabled,s.foldLines,s.dimensions].every(v => typeof v === 'boolean') ||
       !overrides || typeof overrides !== 'object' || Array.isArray(overrides) ||
       Object.entries(overrides).some(([id,a]) => !/^E\d{2,5}$/.test(id) || !a || typeof a !== 'object' ||
@@ -41,7 +47,9 @@ export function preferences(value?:FabricationSettings) {
 export function settingsKey(value:FabricationSettings = defaults) {
   const {tabs,output} = value
   const {depth,clearance,taper,shape,enabled,foldLines,dimensions} = tabs.settings
-  return JSON.stringify([Object.keys(defaultOutput).map(k => output[k as keyof ExportSettings]),
+  const material = tabs.material ?? defaultMaterial
+  return JSON.stringify([Object.keys(defaultMaterial).map(k => material[k as keyof typeof material]),
+    Object.keys(defaultOutput).map(k => output[k as keyof ExportSettings]),
     depth,clearance,taper,shape,enabled,foldLines,dimensions,
     Object.keys(tabs.overrides).sort().map(id => {
       const {owner,dimensions:d} = tabs.overrides[id]
