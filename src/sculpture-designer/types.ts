@@ -5,4 +5,6 @@ export type PanelEdge = { edge: Edge, reversed: boolean }
 export type Panel = { id: string, vertices: Vertex[], boundary: PanelEdge[], normal: Point }
 export type Joint = { edge: Edge, intendedAngle: number, fold: 'Mountain' | 'Valley' | 'Flat' }
 export type Sculpture = { vertices: Vertex[], edges: Edge[], panels: Panel[], joints: Joint[] }
-export type Display = { surfaces: boolean, edges: boolean, labels: boolean }
+export type Display = { surfaces: boolean, edges: boolean, labels: boolean, separation: number, isolated: boolean }
+export const solidNames = ['Tetrahedron', 'Cube', 'Octahedron', 'Dodecahedron', 'Icosahedron'] as const
+export type SolidName = typeof solidNames[number]

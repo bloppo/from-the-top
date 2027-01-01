@@ -6,19 +6,20 @@ import { Vector3 } from 'three'
 import { Maximize, RotateCcw } from 'lucide-react'
 import SculptureMesh, { type SceneProps } from './SculptureMesh'
 
-function Camera({ request }: { request: { reset: boolean } }) {
+function Camera({ request, isolated }: { request: { reset: boolean }, isolated?: number[] }) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const { camera, size, invalidate } = useThree()
   useEffect(() => {
     const orbit = controls.current
     if (!orbit) return
-    const direction = request.reset ? new Vector3(2,1.3,4) : camera.position.clone().sub(orbit.target)
+    const direction = isolated ? new Vector3().fromArray(isolated) :
+      request.reset ? new Vector3(2,1.3,4) : camera.position.clone().sub(orbit.target)
     const halfAngle = Math.atan(Math.tan(Math.PI / 8) * Math.min(1, size.width / size.height))
     orbit.target.set(0,0,0)
     camera.position.copy(direction.normalize().multiplyScalar(1.18 / Math.sin(halfAngle)))
     orbit.update()
     invalidate()
-  }, [request, camera, size.width, size.height, invalidate])
+  }, [request, camera, size.width, size.height, invalidate, isolated])
   return <OrbitControls ref={controls} enablePan enableDamping={false} minDistance={1.2} maxDistance={50}/>
 }
 
@@ -41,7 +42,8 @@ export default function SculptureViewport(props: SceneProps) {
           <ambientLight intensity={0.85}/>
           <directionalLight position={[4,6,5]} intensity={2.2}/>
           <directionalLight position={[-4,1,-3]} intensity={1.2}/>
-          <Camera request={request}/>
+          <Camera request={request} isolated={props.display.isolated
+            ? props.model.panels.find(p => p.id === props.selected)?.normal : undefined}/>
           <SculptureMesh {...props}/>
         </Canvas>
       </ErrorBoundary>

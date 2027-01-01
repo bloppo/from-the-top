@@ -1,6 +1,12 @@
 import { icosahedron } from '../../src/sculpture-designer/icosahedron'
 import { area, dihedral, edgeLength, interiorAngles } from '../../src/sculpture-designer/geometry'
 
+import { volume } from '../../src/sculpture-designer/geometry'
+
+it('scales enclosed volume with the cube of edge length', () => {
+  expect(volume(icosahedron(2))).toBeCloseTo(8 * volume(icosahedron(1)))
+})
+
 it('measures every equilateral panel and interior dihedral angle', () => {
   const model = icosahedron(100)
   for (const edge of model.edges) {

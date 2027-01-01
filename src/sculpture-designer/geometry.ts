@@ -1,4 +1,13 @@
-import type { Point, Panel, Edge } from './types'
+import type { Point, Panel, Edge, Sculpture } from './types'
+
+export function diameter(model: Sculpture) {
+  return 2 * Math.hypot(...model.vertices[0].position)
+}
+
+// Sum signed pyramids from the origin to each planar face.
+export function volume(model: Sculpture) {
+  return model.panels.reduce((sum, p) => sum + area(p) * dot(p.normal, p.vertices[0].position) / 3, 0)
+}
 
 export function subtract(a: Point, b: Point): Point {
   return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]

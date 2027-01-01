@@ -181,7 +181,12 @@ password. The server starts read-only and is intended for local development.
 Apply Neo4j migration V025 with `npm run migrate:neo4j`. The admin role receives
 `sculpture:read` initially. Sign in again and open Sculpture Designer at `/page10`.
 
-The regular icosahedron starts at a 100 mm edge length. Changing the size updates
+The regular icosahedron starts at a 100 mm edge length. Switch to a tetrahedron,
+cube, octahedron or dodecahedron to keep the edge length and clear selection.
+Change either edge length or circumscribed diameter in millimeters. Surface area
+and enclosed volume describe the assembled solid. Exploded view separates the
+panels for inspection. Select a panel and check Isolate selected for a face-on
+view. Escape returns to the assembly. Changing the size updates
 measurements while keeping the model framed. Drag to orbit, right-drag to pan,
 and scroll to zoom. Fit view keeps the viewing direction. Reset camera restores it.
 Toggle surfaces, edges and panel IDs independently. Click a panel or edge, or

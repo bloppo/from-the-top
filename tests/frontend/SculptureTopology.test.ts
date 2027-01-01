@@ -1,6 +1,17 @@
 import { icosahedron } from '../../src/sculpture-designer/icosahedron'
 import { adjacent } from '../../src/sculpture-designer/topology'
 
+import { solid } from '../../src/sculpture-designer/solids'
+
+it('keeps diagonals out of polygon boundaries and adjacency', () => {
+  for (const name of ['Cube','Dodecahedron'] as const) {
+    for (const p of solid(name, 100).panels) {
+      expect(new Set(adjacent(p)).size).toBe(p.vertices.length)
+      for (const other of adjacent(p)) expect(adjacent(other)).toContain(p)
+    }
+  }
+})
+
 it('builds a closed oriented icosahedron', () => {
   const { vertices, panels, edges, joints } = icosahedron(100)
   expect([vertices.length, panels.length, edges.length, joints.length]).toEqual([12,20,30,30])

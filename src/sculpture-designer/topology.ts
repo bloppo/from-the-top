@@ -5,14 +5,15 @@ function id(prefix: string, index: number) {
   return prefix + String(index + 1).padStart(2, '0')
 }
 
-// Triangle winding must face outward for the centered convex model.
+// Each ordered perimeter belongs to a centered convex solid.
 export function buildSculpture(points: Point[], faces: number[][]): Sculpture {
   const vertices = points.map((position, i) => ({ id: id('V', i), position }))
   const shared = new Map<string, Edge>()
   const panels = faces.map((face, i) => {
+    if (face.length < 3 || new Set(face).size !== face.length) throw new Error('Invalid polygon boundary')
     const [a,b,c] = face.map(index => points[index])
     const raw = cross(subtract(b,a), subtract(c,a))
-    if (dot(raw, a) <= 0) throw new Error('Expected an outward-facing triangle')
+    if (dot(raw, a) <= 0) throw new Error('Expected an outward-facing polygon')
     const panel: Panel = {
       id: id('P', i), vertices: face.map(index => vertices[index]),
       boundary: [], normal: scale(raw, 1 / Math.hypot(...raw)),

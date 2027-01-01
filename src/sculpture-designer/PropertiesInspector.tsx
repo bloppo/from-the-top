@@ -16,7 +16,8 @@ export default function PropertiesInspector({ model, selected, select }: Props) 
       <h2 className="text-lg font-semibold">{panel ? 'Panel ' + selected : joint ? 'Edge ' + selected : 'Properties'}</h2>
       {selected && <button aria-label="Clear selection" onClick={() => select('')}><X size={18}/></button>}
     </div>
-    {!selected && <p className="text-slate-600">Select a triangular panel or an edge to inspect its measurements.</p>}
+    {!selected && <p className="text-slate-600">Select a panel or an edge to inspect its measurements.</p>}
+    {panel && <p>{({3:'Triangle',4:'Square',5:'Pentagon'} as Record<number,string>)[panel.vertices.length]} · {panel.vertices.length} edges</p>}
     <label className="block">Inspect
       <select className="mt-1 w-full rounded-md border border-slate-300 p-2" value={selected}
         onChange={e => select(e.target.value)}>
