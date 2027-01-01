@@ -3,6 +3,13 @@ import { area, dihedral, edgeLength, interiorAngles } from '../../src/sculpture-
 
 import { volume } from '../../src/sculpture-designer/geometry'
 
+it('distinguishes coplanar seams from mountain folds', () => {
+  const mesh = icosahedron(10)
+  const edge = mesh.edges[0]
+  expect(dihedral({...edge, panels:[edge.panels[0],edge.panels[0]]})).toBe(180)
+  expect(dihedral(edge)).toBeLessThan(180)
+})
+
 it('scales enclosed volume with the cube of edge length', () => {
   expect(volume(icosahedron(2))).toBeCloseTo(8 * volume(icosahedron(1)))
 })

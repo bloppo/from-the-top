@@ -3,6 +3,13 @@ import { adjacent } from '../../src/sculpture-designer/topology'
 
 import { solid } from '../../src/sculpture-designer/solids'
 
+it('preserves shared vertex identities across subdivided cube boundaries', () => {
+  const cube = solid('Cube',10,{frequency:2,projection:'Flat',preserveDiameter:true})
+  const seams = cube.edges.filter(e => e.panels[0].basePanelId !== e.panels[1].basePanelId)
+  expect(seams).toHaveLength(24)
+  for (const edge of seams) expect(edge.panels[1].vertices).toContain(edge.start)
+})
+
 it('keeps diagonals out of polygon boundaries and adjacency', () => {
   for (const name of ['Cube','Dodecahedron'] as const) {
     for (const p of solid(name, 100).panels) {

@@ -3,6 +3,7 @@ import { icosahedron, icosahedronFaces } from './icosahedron'
 import { buildSculpture } from './topology'
 import type { Point, SolidName } from './types'
 import { validateSolid } from './validation'
+import { initialSettings, tessellate } from './tessellation'
 
 // Dual construction: each icosahedron face normal is a dodecahedron vertex.
 // Sort incident faces around each radial axis to obtain an ordered pentagon.
@@ -48,9 +49,9 @@ function polygonSolid(name: Exclude<SolidName, 'Icosahedron'>, length: number) {
   return buildSculpture(points.map(p => scale(p, factor)), ordered)
 }
 
-export function solid(name: SolidName, length: number) {
+export function solid(name: SolidName, length: number, settings = initialSettings) {
   if (!Number.isFinite(length) || length <= 0) throw new RangeError('Expected a positive edge length')
   const model = name === 'Icosahedron' ? icosahedron(length) : polygonSolid(name, length)
   validateSolid(model, name, length)
-  return model
+  return tessellate(model, settings)
 }

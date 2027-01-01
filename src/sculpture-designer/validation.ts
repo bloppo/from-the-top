@@ -1,5 +1,24 @@
-import { dot, edgeLength, subtract, volume } from './geometry'
-import type { Sculpture, SolidName } from './types'
+import { diameter, dot, edgeLength, subtract, surfaceArea, volume } from './geometry'
+import type { Sculpture, SolidName, TessellationSettings } from './types'
+
+export function validateSubdivision(base: Sculpture, mesh: Sculpture, settings: TessellationSettings) {
+  const expected = base.panels.reduce((sum,p) => sum + (p.vertices.length === 3 ? 1 : p.vertices.length), 0)
+    * settings.frequency ** 2
+  const { vertices, edges, panels } = mesh
+  if (panels.length !== expected || vertices.length - edges.length + panels.length !== 2 ||
+      edges.some(e => e.panels.length !== 2) || panels.some(p => p.vertices.length !== 3 || !p.basePanelId)) {
+    throw new Error('Incomplete subdivision')
+  }
+  const near = (value: number, reference: number) => Math.abs(value/reference - 1) < 1e-8
+  if (settings.projection === 'Flat') {
+    if (!near(surfaceArea(mesh), surfaceArea(base)) || !near(volume(mesh), volume(base))) {
+      throw new Error('Flat subdivision changed the solid')
+    }
+  } else {
+    const radius = diameter(base)/2
+    if (vertices.some(v => !near(Math.hypot(...v.position), radius))) throw new Error('Invalid projected radius')
+  }
+}
 
 const counts = {
   Tetrahedron: [4,6,4,3],

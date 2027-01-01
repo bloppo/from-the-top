@@ -1,13 +1,19 @@
 import { useState } from 'react'
-import { area, diameter, volume } from './geometry'
+import { diameter, edgeLength, surfaceArea, volume } from './geometry'
+import { initialSettings } from './tessellation'
+import type { TessellationSettings } from './types'
 import { solidNames, type Display, type Sculpture, type SolidName } from './types'
 
 type Props = {
+  settings: TessellationSettings, configure: (settings: TessellationSettings) => void
   model: Sculpture, name: SolidName, length: number, selected: string, display: Display
   choose: (name: SolidName) => void, resize: (length: number) => void, change: (options: Display) => void
 }
 
-export default function ModelControls({ model, name, length, selected, display, choose, resize, change }: Props) {
+export default function ModelControls({ model, name, length, selected, display, choose, resize, change, settings, configure }: Props) {
+  const lengths = model.edges.map(edgeLength)
+  const divided = settings.frequency > 1
+  const baseCount = divided ? new Set(model.panels.map(p => p.basePanelId)).size : model.panels.length
   const [draft, setDraft] = useState<{ label: string, value: string } | null>(null)
   const ratio = diameter(model) / length
   const field = 'mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 font-normal'
@@ -37,8 +43,24 @@ export default function ModelControls({ model, name, length, selected, display, 
         {solidNames.map(item => <option key={item}>{item}</option>)}
       </select>
     </label>
-    {dimension('Edge length', 1)}
+    {dimension(divided ? 'Base edge length' : 'Edge length', 1)}
     {dimension('Overall diameter', ratio)}
+    <fieldset className="space-y-2">
+      <legend className="mb-2 font-semibold">Tessellation</legend>
+      <label className="flex justify-between" htmlFor="frequency">Frequency <strong>{settings.frequency}</strong></label>
+      <input id="frequency" className="w-full accent-blue-700" type="range" min="1" max="4"
+        value={settings.frequency} onChange={e => configure({ ...settings, frequency: e.target.valueAsNumber })}/>
+      <fieldset className="flex flex-wrap gap-3">
+        <legend className="mb-1">Projection</legend>
+        {(['Flat','Spherical'] as const).map(projection => <label key={projection}>
+          <input type="radio" name="projection" className="accent-blue-700" checked={settings.projection === projection}
+            onChange={() => configure({...settings, projection})}/> {projection}
+        </label>)}
+      </fieldset>
+      <p className="text-xs text-slate-600">{divided ? baseCount + ' base panels → ' + model.panels.length + ' triangles' : 'Frequency 1 keeps the original panels.'}</p>
+      <button className="w-full rounded-md bg-blue-100 px-2 py-2 text-blue-900 hover:bg-blue-200"
+        onClick={() => configure(initialSettings)}>Reset tessellation</button>
+    </fieldset>
     <fieldset className="space-y-3">
       <legend className="mb-2 font-semibold">Display</legend>
       {(['surfaces','edges','labels'] as const).map((key, i) =>
@@ -62,7 +84,9 @@ export default function ModelControls({ model, name, length, selected, display, 
       {Object.entries({ Vertices: model.vertices, Edges: model.edges, Panels: model.panels, Joints: model.joints })
         .map(([name, items]) => <p key={name} className="flex justify-between">{name}<strong>{items.length}</strong></p>)}
       <p>Volume <span className="block break-all text-slate-600">{volume(model).toFixed(2)} mm³</span></p>
-      <p>Surface area <span className="block break-all text-slate-600">{model.panels.reduce((sum,p) => sum+area(p),0).toFixed(2)} mm²</span></p>
+      <p>Surface area <span className="block break-all text-slate-600">{surfaceArea(model).toFixed(2)} mm²</span></p>
+      <p>Shortest edge <span className="block text-slate-600">{Math.min(...lengths).toFixed(2)} mm</span></p>
+      <p>Longest edge <span className="block text-slate-600">{Math.max(...lengths).toFixed(2)} mm</span></p>
     </section>
   </aside>
 }

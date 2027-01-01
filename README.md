@@ -195,6 +195,18 @@ Escape clears selection. The fold from flat equals 180° minus the interior
 dihedral angle. Mountain folds are viewed from outside. Changes are in memory
 only and are discarded when you leave the page.
 
+### Tessellation
+
+Set Frequency from 1 to 4. At 1 the original polygons remain intact. At higher
+frequencies each triangle becomes frequency squared triangles. Square and
+pentagonal panels first split around their center into four or five triangles.
+Flat preserves the original planes, area and volume. Spherical projects vertices
+onto the original circumsphere while keeping each physical panel planar.
+The edge input controls the base solid. The summary shows actual edge lengths.
+Select a triangle to find its original panel. Reset tessellation restores the
+base polygons at the current size. Above 100 panels only the selected panel ID
+is shown when labels are enabled.
+
 ## ER Designer
 
 Run `npm run migrate:neo4j` and sign in again. Migration V021 grants admin

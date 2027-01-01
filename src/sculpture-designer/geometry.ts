@@ -1,7 +1,7 @@
 import type { Point, Panel, Edge, Sculpture } from './types'
 
 export function diameter(model: Sculpture) {
-  return 2 * Math.hypot(...model.vertices[0].position)
+  return 2 * model.vertices.reduce((radius, v) => Math.max(radius, Math.hypot(...v.position)), 0)
 }
 
 // Sum signed pyramids from the origin to each planar face.
@@ -45,6 +45,13 @@ export function area({ vertices, normal }: Panel) {
     sum + dot(normal, cross(v.position, vertices[(i+1)%vertices.length].position)), 0)) / 2
 }
 
-export function dihedral({ panels: [a,b] }: Edge) {
-  return 180 - angle(a.normal, b.normal)
+export function dihedral({ start, end, panels: [a,b] }: Edge) {
+  const turn = angle(a.normal, b.normal)
+  if (turn < 1e-8) return 180
+  const direction = subtract(end.position, start.position)
+  return dot(cross(a.normal,b.normal), direction) < 0 ? 180 + turn : 180 - turn
+}
+
+export function surfaceArea(model: Sculpture) {
+  return model.panels.reduce((sum, panel) => sum + area(panel), 0)
 }

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { DoubleSide, FrontSide, Quaternion, Vector3 } from 'three'
+import { Color, DoubleSide, FrontSide, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
+import { diameter } from './geometry'
 import type { Display, Panel, Sculpture } from './types'
 
 export type SceneProps = { model: Sculpture, display: Display, selected: string, select: (id: string) => void }
@@ -38,15 +39,15 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
   // Keep GPU coordinates near unit scale even for large physical dimensions.
   const isolatedId = display.isolated ? selected : ''
   const { polygons, segments } = useMemo(() => {
-    const radius = Math.hypot(...model.vertices[0].position)
-    const points = model.vertices.map(v => new Vector3(...v.position).divideScalar(radius))
-    const position = (v: typeof model.vertices[number]) => points[model.vertices.indexOf(v)]
+    const radius = diameter(model) / 2
+    const points = new Map(model.vertices.map(v => [v, new Vector3(...v.position).divideScalar(radius)]))
     const gap = display.separation / 100
     const polygons = model.panels.filter(p => !isolatedId || p.id === isolatedId).map(panel => {
-      const original = panel.vertices.map(position)
+      const original = panel.vertices.map(v => points.get(v)!)
       const center = original.reduce((sum,v) => sum.add(v), new Vector3()).divideScalar(original.length)
       const offset = isolatedId ? center.clone().negate() : new Vector3(...panel.normal).multiplyScalar(gap)
-      const extent = original[0].clone().add(offset).length()
+      // Shared vertices must use the same scale even on subdivided flat panels.
+      const extent = isolatedId ? Math.max(...original.map(v => v.distanceTo(center))) : 1 + gap
       const vertices = original.map(v => v.clone().add(offset).divideScalar(extent))
       center.add(offset).divideScalar(extent)
       // Fan triangles share one pick target. Only physical perimeter edges are drawn.
@@ -58,11 +59,54 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
       const start = vertices[i]
       const end = vertices[(i+1)%vertices.length]
       const axis = end.clone().sub(start)
-      return [{ edge, key: panel.id + edge.id, center: start.clone().lerp(end, 0.5), length: axis.length(),
+      return [{ edge, center: start.clone().lerp(end, 0.5), length: axis.length(),
         rotation: new Quaternion().setFromUnitVectors(new Vector3(0,1,0), axis.normalize()) }]
     }))
     return { polygons, segments }
   }, [model, display.separation, isolatedId])
+
+  // Batch surface triangles and map hits back to physical panels.
+  const surface = useMemo(() => {
+    const positions: number[] = []
+    const colors: number[] = []
+    const ids: string[] = []
+    for (const polygon of polygons) {
+      const active = polygon.panel.id === selected
+      if (!display.surfaces && !active) continue
+      positions.push(...polygon.positions)
+      const color = new Color(active ? '#fbbf24' : '#8bc9fc')
+      for (let i=0; i<polygon.positions.length; i+=9) {
+        ids.push(polygon.panel.id)
+        for (let j=0; j<3; j++) colors.push(color.r,color.g,color.b)
+      }
+    }
+    return { positions: new Float32Array(positions), colors: new Float32Array(colors), ids }
+  }, [display.surfaces, polygons, selected])
+
+  const visible = useMemo(() => display.edges ? segments : segments.filter(s => s.edge.id === selected),
+    [display.edges, segments, selected])
+  const lines = useRef<InstancedMesh>(null)
+  const targets = useRef<InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const rendered = lines.current
+    const hits = targets.current
+    if (!rendered || !hits) return
+    const matrix = new Matrix4()
+    const size = new Vector3()
+    visible.forEach(({ edge, center, rotation, length }, i) => {
+      const active = edge.id === selected
+      const width = Math.min(1, length * 2.5) * (active ? 0.019 : 0.007)
+      const target = Math.min(0.024, length * 0.075)
+      rendered.setMatrixAt(i, matrix.compose(center,rotation,size.set(width,length,width)))
+      rendered.setColorAt(i, new Color(active ? '#ff6900' : display.surfaces ? '#163968' : '#93c5fd'))
+      hits.setMatrixAt(i, matrix.compose(center,rotation,size.set(target,length,target)))
+    })
+    for (const mesh of [rendered,hits]) {
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.computeBoundingSphere()
+    }
+  }, [visible, selected, display.surfaces])
 
   function pick(event: ThreeEvent<MouseEvent>, id: string) {
     event.stopPropagation()
@@ -70,30 +114,30 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
   }
 
   return <>
-    {polygons.map(({ panel, positions, center }) => <group key={panel.id}>
-      {(display.surfaces || selected === panel.id) && <mesh onClick={e => pick(e, panel.id)}>
-        <bufferGeometry onUpdate={geometry => geometry.computeVertexNormals()}>
-          <bufferAttribute attach="attributes-position" args={[positions, 3]}/>
-        </bufferGeometry>
-        <meshStandardMaterial side={isolatedId || display.separation ? DoubleSide : FrontSide}
-          color={selected === panel.id ? '#fbbf24' : '#8bc9fc'} flatShading />
-      </mesh>}
-      {display.labels && <PanelLabel panel={panel} center={center}/>}
-    </group>)}
-    {segments.map(({edge,key,center,length,rotation}) => {
-      const active = edge.id === selected
-      if (!display.edges && !active) return null
-      const width = active ? 0.019 : 0.007
-      return <group key={key} position={center} quaternion={rotation}>
-        <mesh onClick={e => pick(e, edge.id)}>
-          <cylinderGeometry args={[width,width,length,10]}/>
-          <meshBasicMaterial color={active ? '#ff6900' : display.surfaces ? '#163968' : '#93c5fd'}/>
-        </mesh>
-        <mesh onClick={e => pick(e, edge.id)}>
-          <cylinderGeometry args={[0.024,0.024,length,8]}/>
-          <meshBasicMaterial visible={false}/>
-        </mesh>
-      </group>
-    })}
+    {surface.ids.length > 0 && <mesh onClick={e => pick(e, surface.ids[e.faceIndex!])}>
+      <bufferGeometry onUpdate={geometry => {
+        geometry.computeVertexNormals()
+        geometry.computeBoundingSphere()
+      }}>
+        <bufferAttribute attach="attributes-position" args={[surface.positions, 3]}/>
+        <bufferAttribute attach="attributes-color" args={[surface.colors, 3]}/>
+      </bufferGeometry>
+      <meshStandardMaterial side={isolatedId || display.separation ? DoubleSide : FrontSide}
+        vertexColors flatShading />
+    </mesh>}
+    {display.labels && polygons.map(({ panel, center }) =>
+      (polygons.length <= 100 || panel.id === selected) &&
+      <PanelLabel key={panel.id} panel={panel} center={center}/>)}
+    {visible.length > 0 && <>
+      <instancedMesh ref={lines} args={[undefined,undefined,visible.length]}>
+        <cylinderGeometry args={[1,1,1,8]}/>
+        <meshBasicMaterial/>
+      </instancedMesh>
+      <instancedMesh ref={targets} args={[undefined,undefined,visible.length]}
+        onClick={e => pick(e, visible[e.instanceId!].edge.id)}>
+        <cylinderGeometry args={[1,1,1,8]}/>
+        <meshBasicMaterial visible={false}/>
+      </instancedMesh>
+    </>}
   </>
 }

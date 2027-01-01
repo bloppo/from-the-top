@@ -18,6 +18,7 @@ export default function PropertiesInspector({ model, selected, select }: Props) 
     </div>
     {!selected && <p className="text-slate-600">Select a panel or an edge to inspect its measurements.</p>}
     {panel && <p>{({3:'Triangle',4:'Square',5:'Pentagon'} as Record<number,string>)[panel.vertices.length]} · {panel.vertices.length} edges</p>}
+    {panel?.basePanelId && <p>Original panel <strong>{panel.basePanelId}</strong></p>}
     <label className="block">Inspect
       <select className="mt-1 w-full rounded-md border border-slate-300 p-2" value={selected}
         onChange={e => select(e.target.value)}>

@@ -1,4 +1,4 @@
-import type { Edge, Panel, Point, Sculpture } from './types'
+import type { Edge, Joint, Panel, Point, Sculpture } from './types'
 import { cross, dihedral, dot, scale, subtract } from './geometry'
 
 function id(prefix: string, index: number) {
@@ -32,9 +32,11 @@ export function buildSculpture(points: Point[], faces: number[][]): Sculpture {
     return panel
   })
   const edges = [...shared.values()]
-  const joints = edges.map(edge => {
+  const joints = edges.map<Joint>(edge => {
     if (edge.panels.length !== 2) throw new Error('Expected a closed surface')
-    return { edge, intendedAngle: dihedral(edge), fold: 'Mountain' as const }
+    const intendedAngle = dihedral(edge)
+    const fold = intendedAngle === 180 ? 'Flat' : intendedAngle < 180 ? 'Mountain' : 'Valley'
+    return { edge, intendedAngle, fold }
   })
   return { vertices, panels, edges, joints }
 }
