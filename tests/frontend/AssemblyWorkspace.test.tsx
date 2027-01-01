@@ -1,7 +1,15 @@
+import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
+import { defaultTabs } from '../../src/sculpture-designer/tabAssignment'
 import { render,screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AssemblyWorkspace from '../../src/sculpture-designer/AssemblyWorkspace'
 import { solid } from '../../src/sculpture-designer/solids'
+
+it('identifies supports on the selected connection',() => {
+  render(<AssemblyWorkspace model={solid('Cube',100)} selected="E01" select={jest.fn()} openFlat={jest.fn()}
+    tabs={{...defaultTabs,gussets:{...defaultGussets,enabled:true}}}/>)
+  expect(screen.getByText(/G01-1 · 50.00 mm/)).toBeVisible()
+})
 
 jest.mock('../../src/sculpture-designer/AssemblyViewport',() => () => null)
 

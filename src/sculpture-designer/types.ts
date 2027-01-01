@@ -13,7 +13,18 @@ export type MaterialProfile = {
 export type BendResult = {
   allowance:number, deduction:number, inside:number, outside:number, shift:number, depth:number
 }
-export type TabSession = { settings:TabSettings, overrides:Record<string,TabAssignment>, material?:MaterialProfile }
+export type GussetSettings = {
+  enabled:boolean, shape:'Triangular'|'Truncated', contact:number, count:number, clearance:number,
+  relief:number, inherit:boolean, thickness:number, labels:boolean, overrides:Record<string,number|null>
+}
+export type GussetGeometry = { outline:Point2D[], angle:number, contact:number, relief:number } & PatternDimensions
+export type Gusset = {
+  id:string, edge:Edge, station:number, thickness:number, geometry:GussetGeometry,
+  points:Point[], error?:string, warning?:string
+}
+export type GussetPattern = {code:string, items:Gusset[]}
+export type GussetSet = {items:Gusset[], removed:string[], concave:string[], patterns:GussetPattern[], error?:string}
+export type TabSession = { gussets?:GussetSettings, settings:TabSettings, overrides:Record<string,TabAssignment>, material?:MaterialProfile }
 export type TabGeometry = { points:Point2D[], area:number, hinge:number, cutDelta:number, fold?:[Point2D,Point2D] }
 export type JoiningTab = { edgeId:string, dimensions:TabDimensions, geometry?:TabGeometry, error?:string, bend?:BendResult, direction?:Joint['fold'] }
 export type TabValidationReport = { invalid:number, count:number, tabArea:number, cutLength:number, foldLength:number }
@@ -23,18 +34,18 @@ export type FabricationPattern = TabValidationReport & {
 export type FlatPanel = PatternDimensions & { id: string, vertices: FlatVertex[], edges: FlatEdge[], fabrication?:FabricationPattern }
 export type PanelPattern = { code: string, representative: FlatPanel, panels: FlatPanel[] }
 export type DevelopmentSettings = { grid: boolean, labels: boolean, dimensions: boolean, angles: boolean, neighbors: boolean, folds: boolean }
-export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly' | 'Export & Print'
+export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly' | 'Gussets' | 'Export & Print'
 export type PrintSettings = {
   paper:'US Letter'|'US Legal'|'A4'|'A3', orientation:'Automatic'|'Portrait'|'Landscape',
   margin:number, calibration:boolean
 }
 export type ExportSettings = PrintSettings & {
-  scope:'Selected panel'|'Selected pattern'|'All unique patterns'|'All panels',
+  scope:'Selected panel'|'Selected pattern'|'All unique patterns'|'All panels'|'Selected gusset'|'All gussets'|'Unique gusset patterns'|'Complete fabrication set',
   panelIds:boolean, edgeIds:boolean, dimensions:boolean, foldLines:boolean
 }
 export type FabricationSettings = { tabs:TabSession, output:ExportSettings }
 export type CuttingPattern = {
-  panel:FlatPanel, code:string, quantity:number, width:number, height:number,
+  panel:Pick<FlatPanel,'id'|'area'|'fabrication'>, gusset?:Gusset, code:string, quantity:number, width:number, height:number,
   outline:Point2D[], folds:{start:Point2D,end:Point2D,direction:Joint['fold']}[],
   annotations:{point:Point2D,text:string,angle:number}[]
 }

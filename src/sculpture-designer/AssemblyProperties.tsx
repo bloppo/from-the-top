@@ -1,11 +1,11 @@
 import CompensationProperties from './CompensationProperties'
-import type { JoiningTab } from './types'
+import type { JoiningTab, Gusset } from './types'
 import { edgeLength } from './geometry'
 import type { AssemblyConnection, AssemblyReport, Panel } from './types'
 
-type Props = { tab?:JoiningTab, owner?:string, connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
+type Props = { gussets?:Gusset[], tab?:JoiningTab, owner?:string, connection?:AssemblyConnection, panel?:Panel, report:AssemblyReport, select:(id:string) => void, openFlat:() => void }
 
-export default function AssemblyProperties({connection,panel,report,select,openFlat,owner,tab}:Props) {
+export default function AssemblyProperties({connection,panel,report,select,openFlat,owner,tab,gussets}:Props) {
   const fold = connection?.instruction
   const chip = 'rounded-md bg-blue-100 px-2 py-1 text-blue-900 hover:bg-blue-200'
   return <aside className="space-y-4 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
@@ -33,6 +33,10 @@ export default function AssemblyProperties({connection,panel,report,select,openF
         </button>
       })}
       {owner && <p>Tab owner · {owner}</p>}
+      {gussets && <section>
+        <h3 className="font-semibold">Gussets · {gussets.length}</h3>
+        {gussets.map(g => <p key={g.id}>{g.id} · {g.station.toFixed(2)} mm {g.error ?? g.warning}</p>)}
+      </section>}
       {tab && <CompensationProperties tab={tab}/>}
       {fold ? <section className="space-y-2">
         <h3 className="font-semibold">{fold.direction} · {fold.foldDegrees.toFixed(2)}° from flat</h3>

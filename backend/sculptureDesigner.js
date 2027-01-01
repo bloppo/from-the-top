@@ -18,6 +18,21 @@ function materialProfile(value) {
   return {name,thickness,radius,kFactor,correction,reference,enabled,showOriginal,showCompensated}
 }
 
+function gussetSettings(value) {
+  if (value === undefined) return
+  const {enabled,shape,contact,count,clearance,relief,inherit,thickness,labels,overrides} = value ?? {}
+  check([enabled,inherit,labels].every(v => typeof v === 'boolean') &&
+    ['Triangular','Truncated'].includes(shape) && Number.isInteger(count) && count >= 1 && count <= 8 &&
+    [contact,clearance,relief,thickness].every(v => Number.isFinite(v) && v >= 0 && v <= 1e6) &&
+    contact > 0 && thickness > 0 && overrides && typeof overrides === 'object' && !Array.isArray(overrides),
+  'Invalid gusset settings.')
+  for (const [id,n] of Object.entries(overrides)) {
+    check(/^G(?:0[1-9]|[1-9]\d{1,4})-[1-8]$/.test(id) &&
+      (n === null || (Number.isFinite(n) && n >= 0 && n <= 1e6)),'Invalid gusset assignment.')
+  }
+  return {enabled,shape,contact,count,clearance,relief,inherit,thickness,labels,overrides}
+}
+
 function fabricationSettings(value) {
   if (value === undefined) return
   const {tabs,output} = value ?? {}
@@ -25,7 +40,8 @@ function fabricationSettings(value) {
   const {paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions} = output ?? {}
   check(['US Letter','US Legal','A4','A3'].includes(paper) &&
     ['Automatic','Portrait','Landscape'].includes(orientation) &&
-    ['Selected panel','Selected pattern','All unique patterns','All panels'].includes(scope) &&
+    ['Selected panel','Selected pattern','All unique patterns','All panels',
+      'Selected gusset','All gussets','Unique gusset patterns','Complete fabrication set'].includes(scope) &&
     Number.isFinite(margin) && margin >= 0 && margin <= 70 &&
     [calibration,panelIds,edgeIds,foldLines,dimensions,settings?.enabled,settings?.foldLines,settings?.dimensions]
       .every(v => typeof v === 'boolean'),'Invalid fabrication settings.')
@@ -44,7 +60,8 @@ function fabricationSettings(value) {
     'Invalid tab assignment.')
     clean[id] = {owner:entry.owner,dimensions:entry.dimensions === undefined ? undefined : size(entry.dimensions)}
   }
-  return {tabs:{material:materialProfile(tabs.material),settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
+  return {tabs:{material:materialProfile(tabs.material),gussets:gussetSettings(tabs.gussets),
+    settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
     overrides:clean},output:{paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions}}
 }
 
@@ -63,6 +80,9 @@ function configuration(input) {
   if (fabrication) {
     const [faces,sides] = {Tetrahedron:[4,3],Cube:[6,4],Octahedron:[8,3],Dodecahedron:[12,5],Icosahedron:[20,3]}[modelType]
     const panels = frequency === 1 ? faces : faces*(sides === 3 ? 1 : sides)*frequency**2
+    for (const id of Object.keys(fabrication.tabs.gussets?.overrides ?? {})) {
+      check(Number(id.slice(1,-2)) <= panels*(frequency === 1 ? sides : 3)/2,'Unknown gusset edge.')
+    }
     for (const [id,{owner}] of Object.entries(fabrication.tabs.overrides)) {
       check(Number(id.slice(1)) <= panels*(frequency === 1 ? sides : 3)/2 &&
         (!owner || Number(owner.slice(1)) <= panels),'Unknown tab edge or panel.')

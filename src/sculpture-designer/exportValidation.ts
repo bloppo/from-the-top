@@ -1,5 +1,13 @@
 import type { FlatPanel } from './types'
 
+export function validateGussets(items:import('./types').Gusset[]) {
+  if (!items.length) throw new Error('No gussets available. Check Generate gussets and eligible joints.')
+  for (const g of items) {
+    if (g.error || g.warning) throw new Error(g.id+' · '+(g.error ?? g.warning)+' Review in Gussets.')
+    if (!(g.geometry.area > 0) || !Number.isFinite(g.geometry.area)) throw new Error('Invalid profile '+g.id)
+  }
+}
+
 export function validateOutline(panel:FlatPanel) {
   const f = panel.fabrication
   if (f?.invalid) throw new Error(panel.id+' has invalid tabs. Correct them in Flat Panels before exporting.')

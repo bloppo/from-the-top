@@ -1132,3 +1132,33 @@ footers. Measure the 25 mm square before cutting. Large patterns have 10 mm
 overlap. Align the crosses and join the sheets before cutting. For more than
 100 pages, navigate to each successive batch and print separately. Save as PDF
 through the browser print dialog. Export preferences are saved with the design.
+
+## Sculpture Designer · Internal angle-control gussets
+
+Open **Gussets** and check **Generate gussets**. A 100 mm icosahedron starts
+with 30 centered parts, one per convex edge. Choose **Isolate joint** to see
+the two supporting faces. Click a gusset or search the list by edge ID.
+Stations are measured from the first named vertex along the edge. **Automatic**
+resets the selected station. Restore removed slots from the **Removed** list.
+Save the design to retain settings and overrides. Replacing the topology clears
+them. Earlier designs open with generation disabled.
+
+The model surface represents the outer skin. Each contact face is offset inward
+by the material thickness in Flat Panels, even with bend compensation off.
+Gusset stock inherits that thickness unless overridden. Each side has 20 mm
+contact by default. A truncated profile removes the tip by the specified
+distance along each side, retaining the requested contact length. The default
+end gap is 10 mm measured to the nearest stock face. Choose one to eight slots
+per edge. Open boundaries and coplanar edges are skipped. Concave angles are
+reported separately. Confirm the orientation of open meshes.
+
+Use **Patterns** for quantities and **Issues** for fit problems. Red indicates
+invalid geometry or overlap. Orange indicates possible interference with other
+panel stock. Resolve or remove affected pieces before exporting them. The check
+uses flat panel prisms and gusset stock. It does not model adhesive, folded
+tabs, bend radii, assembly access or load capacity. Test fit a sample.
+
+**Export & Print** offers one gusset, all gussets, unique profiles or a complete
+set including the individual panels. A unique sheet identifies a representative
+piece and its quantity. Use all copies for individual joint labels. Preview
+measurements and print output use millimeters.

@@ -1,9 +1,18 @@
+import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { render,screen,fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ExportWorkspace from '../../src/sculpture-designer/ExportWorkspace'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { solid } from '../../src/sculpture-designer/solids'
+
+it('groups equivalent gussets into one sheet and counts every copy',() => {
+  render(<ExportWorkspace model={solid('Icosahedron',100)} selected="" select={jest.fn()}
+    tabs={{...defaults.tabs,gussets:{...defaultGussets,enabled:true}}}
+    settings={{...defaults.output,scope:'Unique gusset patterns'}} change={jest.fn()}/>)
+  expect(screen.getByText(/GS01 × 30/)).toBeVisible()
+  expect(screen.getByText(/30 gussets · 1.5 mm stock/)).toBeVisible()
+})
 
 it('prints one true-size sheet per panel and removes the isolated print container',async () => {
   const user = userEvent.setup()

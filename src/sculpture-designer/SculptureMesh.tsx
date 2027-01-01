@@ -4,13 +4,13 @@ import { Color, DoubleSide, FrontSide, InstancedMesh, Matrix4, Quaternion, Vecto
 import { bounds, diameter } from './geometry'
 import type { Display, Panel, Sculpture } from './types'
 
-export type SceneProps = { model: Sculpture, display: Display, selected: string, select: (id: string) => void }
+export type SceneProps = { translucent?:boolean, joint?:string, model: Sculpture, display: Display, selected: string, select: (id: string) => void }
 
-function PanelLabel({ panel, center }: { panel: Panel, center: Vector3 }) {
+export function PanelLabel({ panel, center }: { panel: Pick<Panel,'id'> & Partial<Pick<Panel,'normal'>>, center: Vector3 }) {
   const { gl, invalidate } = useThree()
   const element = useRef<HTMLSpanElement | null>(null)
   const projected = useMemo(() => new Vector3(), [])
-  const normal = useMemo(() => new Vector3(...panel.normal), [panel])
+  const normal = useMemo(() => panel.normal && new Vector3(...panel.normal), [panel])
   useLayoutEffect(() => {
     const label = document.createElement('span')
     element.current = label
@@ -27,7 +27,7 @@ function PanelLabel({ panel, center }: { panel: Panel, center: Vector3 }) {
     const label = element.current
     if (!label) return
     projected.copy(center).project(camera)
-    label.hidden = normal.dot(camera.position) <= normal.dot(center) || Math.abs(projected.z) > 1
+    label.hidden = (!!normal && normal.dot(camera.position) <= normal.dot(center)) || Math.abs(projected.z) > 1
     label.style.left = (1 + projected.x) * 50 + '%'
     label.style.top = (1 - projected.y) * 50 + '%'
     label.style.transform = 'translate(-50%, -50%)'
@@ -35,7 +35,7 @@ function PanelLabel({ panel, center }: { panel: Panel, center: Vector3 }) {
   return null
 }
 
-export default function SculptureMesh({ model, selected, select, display }: SceneProps) {
+export default function SculptureMesh({ model, selected, select, display, translucent, joint }: SceneProps) {
   // Keep GPU coordinates near unit scale even for large physical dimensions.
   const isolatedId = display.isolated ? selected : ''
   const { polygons, segments } = useMemo(() => {
@@ -44,7 +44,7 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
       Math.max(r,new Vector3(...v.position).distanceTo(origin)),0) : diameter(model) / 2
     const points = new Map(model.vertices.map(v => [v, new Vector3(...v.position).sub(origin).divideScalar(radius)]))
     const gap = display.separation / 100
-    const polygons = model.panels.filter(p => !isolatedId || p.id === isolatedId).map(panel => {
+    const polygons = model.panels.filter(p => joint ? p.boundary.some(b => b.edge.id === joint) : !isolatedId || p.id === isolatedId).map(panel => {
       const original = panel.vertices.map(v => points.get(v)!)
       const center = original.reduce((sum,v) => sum.add(v), new Vector3()).divideScalar(original.length)
       const offset = isolatedId ? center.clone().negate() : new Vector3(...panel.normal).multiplyScalar(gap)
@@ -57,7 +57,7 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
       return { panel, center, vertices, positions: new Float32Array(triangles.flatMap(v => v.toArray())) }
     })
     const segments = polygons.flatMap(({ panel, vertices }) => panel.boundary.flatMap(({ edge, reversed }, i) => {
-      if (!isolatedId && !gap && reversed) return []
+      if (!joint && !isolatedId && !gap && reversed) return []
       const start = vertices[i]
       const end = vertices[(i+1)%vertices.length]
       const axis = end.clone().sub(start)
@@ -65,7 +65,7 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
         rotation: new Quaternion().setFromUnitVectors(new Vector3(0,1,0), axis.normalize()) }]
     }))
     return { polygons, segments }
-  }, [model, display.separation, isolatedId])
+  }, [model, display.separation, isolatedId, joint])
 
   // Batch surface triangles and map hits back to physical panels.
   const surface = useMemo(() => {
@@ -116,7 +116,7 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
   }
 
   return <>
-    {surface.ids.length > 0 && <mesh onClick={e => pick(e, surface.ids[e.faceIndex!])}>
+    {surface.ids.length > 0 && <mesh onClick={translucent ? undefined : e => pick(e, surface.ids[e.faceIndex!])}>
       <bufferGeometry onUpdate={geometry => {
         geometry.computeVertexNormals()
         geometry.computeBoundingSphere()
@@ -125,7 +125,7 @@ export default function SculptureMesh({ model, selected, select, display }: Scen
         <bufferAttribute attach="attributes-color" args={[surface.colors, 3]}/>
       </bufferGeometry>
       <meshStandardMaterial side={model.report || isolatedId || display.separation ? DoubleSide : FrontSide}
-        vertexColors flatShading />
+        vertexColors flatShading transparent={!!translucent} opacity={translucent ? 0.22 : 1} depthWrite={!translucent}/>
     </mesh>}
     {display.labels && polygons.map(({ panel, center }) =>
       (polygons.length <= 100 || panel.id === selected) &&

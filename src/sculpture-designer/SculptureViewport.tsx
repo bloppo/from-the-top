@@ -84,12 +84,13 @@ export default function SculptureViewport(props: SceneProps & { generation: numb
           <SculptureMesh {...props}/>
           {props.children}
         </Canvas>
-        {props.model.panels.length > 100 && props.display.labels && !props.display.isolated &&
+        {!props.joint && props.model.panels.length > 100 && props.display.labels && !props.display.isolated &&
           <p className="pointer-events-none absolute left-3 top-14 rounded bg-slate-900/80 px-2 py-1 text-xs">
             Dense mesh · select a panel to see its ID
           </p>}
       </ErrorBoundary>
     </div>
+    {props.joint && <p className="text-center text-xs">Isolated joint · {props.joint}</p>}
     <p className="px-2 py-3 text-center text-xs text-slate-300">Drag to rotate · Scroll to zoom · Right-drag to pan · Esc to clear</p>
   </section>
 }

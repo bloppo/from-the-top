@@ -1,8 +1,19 @@
+import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { blank, matches, panelCount, restore, serialize } from '../../src/sculpture-designer/persistence'
 import { solidNames } from '../../src/sculpture-designer/types'
 import { solid } from '../../src/sculpture-designer/solids'
+
+it('defaults old designs to disabled and detects station changes',() => {
+  const gussets = {...defaultGussets,enabled:true,overrides:{'G01-1':36,'G02-1':null}}
+  const saved = {...blank,fabrication:{...defaults,tabs:{...defaults.tabs,gussets}}}
+  expect(restore(blank).fabrication.tabs.gussets.enabled).toBe(false)
+  expect(matches(saved,blank)).toBe(false)
+  expect(restore(JSON.parse(JSON.stringify(saved))).fabrication.tabs.gussets).toEqual(gussets)
+  gussets.count = -1
+  expect(() => restore(saved)).toThrow()
+})
 
 it.each(solidNames)('restores %s parameters and panel counts', name => {
   for (const frequency of [1,2,3,4]) {

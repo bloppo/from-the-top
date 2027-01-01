@@ -15,6 +15,7 @@ export function printLayout(patterns:CuttingPattern[],settings:PrintSettings) {
     const dx = w-overlap, dy = h-overlap
     let count = 0, tiled = 0
     const entries = patterns.map(pattern => {
+      if (pattern.gusset && (pattern.gusset.error || pattern.gusset.warning)) throw new Error('Check gusset fit before printing.')
       // One millimeter of padding keeps strokes inside the print area.
       const cols = Math.max(1,Math.ceil((pattern.width+2-overlap)/dx))
       const rows = Math.max(1,Math.ceil((pattern.height+2-overlap)/dy))

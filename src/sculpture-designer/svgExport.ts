@@ -7,7 +7,7 @@ export function drawing(p:CuttingPattern,settings:ExportSettings) {
   const path = p.outline.map(v => v.x+','+v.y).join(' L')
   const lines = settings.foldLines ? p.folds.map(({start:a,end:b,direction}) =>
     `<path d="M${a.x},${a.y} L${b.x},${b.y}" stroke="${colors[direction]}"/>`).join('') : ''
-  const size = Math.min(3,Math.min(p.width,p.height)/20)
+  const size = p.gusset ? Math.min(2.4,p.height/6,p.width/23) : Math.min(3,Math.min(p.width,p.height)/20)
   const labels = p.annotations.map(({point:{x,y},angle,text}) =>
     `<text transform="translate(${x} ${y}) rotate(${angle})">${escapeXml(text)}</text>`).join('')
   return `<g data-layer="cut" fill="none" stroke="black" stroke-width="0.2"><path d="M${path} Z"/></g>
@@ -22,7 +22,7 @@ export function svgDocument(patterns:CuttingPattern[],settings:ExportSettings) {
   const body = patterns.map(p => {
     const y = height+1
     height += p.height+2
-    return `<g id="${p.panel.id}" transform="translate(1 ${y})"><title>${p.code} × ${p.quantity}</title>${drawing(p,settings)}</g>`
+    return `<g id="${p.panel.id}" transform="translate(1 ${y})"><title>${p.code} × ${p.quantity}${p.gusset ? ' · '+p.gusset.edge.id+' · '+p.gusset.thickness+' mm stock' : ''}</title>${drawing(p,settings)}</g>`
   }).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}">${body}</svg>`
 }

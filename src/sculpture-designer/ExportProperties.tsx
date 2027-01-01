@@ -2,10 +2,13 @@ import { downloadSvg } from './svgExport'
 import type { CuttingPattern, ExportSettings, MaterialProfile } from './types'
 import type { PrintLayout } from './printLayout'
 
-export default function ExportProperties({patterns,layout,settings,material}:{
+export default function ExportProperties({patterns,layout,settings,material,skipped}:{
+  skipped?:number,
   material?:MaterialProfile,
   patterns:CuttingPattern[],layout:PrintLayout,settings:ExportSettings
 }) {
+  const supports = patterns.filter(p => p.gusset)
+  const area = patterns.reduce((sum,p) => sum+p.quantity*(p.panel.area+(p.panel.fabrication?.tabArea ?? 0)),0)
   return <aside className="space-y-3 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
     <button className="w-full rounded-md bg-blue-800 p-2 text-white" onClick={() => downloadSvg(patterns,settings)}>Download SVG</button>
     <h2 className="font-semibold">Actual size · 1:1</h2>
@@ -14,6 +17,9 @@ export default function ExportProperties({patterns,layout,settings,material}:{
       {' '}{patterns.reduce((sum,p) => sum+(p.panel.fabrication?.tabs.filter(t => t?.bend).length ?? 0),0)} adjusted bends.
       Verify a test bend before cutting.
     </p>}
+    <p>Required area {area.toFixed(2)} mm²</p>
+    {!!supports.length && <p>{supports.reduce((n,p) => n+p.quantity,0)} gussets · {supports[0].gusset?.thickness} mm stock</p>}
+    {!!skipped && <p>Skipped {skipped} unsupported joints.</p>}
     <p>{patterns.length} outlines · {layout.count} sheets</p>
     <p>{layout.width} × {layout.height} mm</p>
     {!!layout.tiled && <p className="rounded bg-amber-50 p-2 text-amber-900">Oversized patterns ({layout.tiled}) use tiles. Align crosses over the 10 mm overlap.</p>}

@@ -1,5 +1,17 @@
+import type { Gusset } from './types'
 import { validateOutline } from './exportValidation'
 import type { AssemblyGraph, CuttingPattern, ExportSettings, FlatPanel, Point2D } from './types'
+
+export function gussetCut(g:Gusset,code:string,quantity:number,o:ExportSettings):CuttingPattern {
+  const {width,height,outline,area,angle,contact} = g.geometry
+  const points = outline.map(p => ({x:p.x+width/2,y:p.y-outline[2].y}))
+  const annotations:CuttingPattern['annotations'] = []
+  const label = (text:string,y:number) => annotations.push({point:{x:width/2,y:height*y},text,angle:0})
+  if (o.panelIds) label(g.id,0.46)
+  if (o.edgeIds) label(g.edge.id+' · '+g.edge.panels.map(p => p.id).join('/'),0.65)
+  if (o.dimensions) label(angle.toFixed(2)+'° · '+contact+' mm',0.84)
+  return {panel:{id:g.id,area},gusset:g,code,quantity,width,height,outline:points,annotations,folds:[]}
+}
 
 export function cuttingPattern(panel:FlatPanel,code:string,quantity:number,graph:AssemblyGraph,o:ExportSettings):CuttingPattern {
   validateOutline(panel)

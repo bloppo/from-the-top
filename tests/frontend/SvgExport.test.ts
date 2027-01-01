@@ -1,3 +1,6 @@
+import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
+import { generateGussets } from '../../src/sculpture-designer/gussetGeneration'
+import { gussetCut } from '../../src/sculpture-designer/cuttingPatterns'
 import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { svgDocument } from '../../src/sculpture-designer/svgExport'
 import { cuttingPattern } from '../../src/sculpture-designer/cuttingPatterns'
@@ -5,6 +8,13 @@ import { buildAssemblyGraph } from '../../src/sculpture-designer/assemblyGraph'
 import { preparePanels } from '../../src/sculpture-designer/fabricationPatterns'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { solid } from '../../src/sculpture-designer/solids'
+
+it('exports gusset outlines and identifiers at actual size',() => {
+  const g = generateGussets(solid('Cube',100),{...defaults.tabs,gussets:{...defaultGussets,enabled:true}}).items[0]
+  const xml = new DOMParser().parseFromString(svgDocument([gussetCut(g,'GS01',12,defaults.output)],defaults.output),'image/svg+xml')
+  expect(parseFloat(xml.documentElement.getAttribute('width')!)).toBeCloseTo(20*Math.SQRT2+2)
+  expect(xml.getElementById('G01-1')?.textContent).toContain('E01')
+})
 
 it('writes a metric multi-panel SVG with separate layer groups and escaped labels',() => {
   const model = solid('Cube',100)

@@ -55,6 +55,9 @@ function validateMesh(input, display, fabrication) {
   requireValid(referenced.size === positions.length,'Unreferenced mesh vertex.')
   if (fabrication) {
     const edges = [...owners.values()]
+    for (const id of Object.keys(fabrication.tabs.gussets?.overrides ?? {})) {
+      requireValid(edges[Number(id.slice(1,-2))-1]?.length === 2,'Invalid mesh gusset assignment.')
+    }
     for (const [id,{owner}] of Object.entries(fabrication.tabs.overrides)) {
       const panels = edges[Number(id.slice(1))-1]
       requireValid(panels?.length === 2 && (!owner || panels.includes(owner)),'Invalid mesh tab assignment.')

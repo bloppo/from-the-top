@@ -2,6 +2,17 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Page10 from '../../src/Page10'
 
+it('exports the selected gusset and shows a complete fabrication set',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByRole('button',{name:'Gussets'}))
+  await user.click(screen.getByLabelText('Generate gussets'))
+  await user.click(screen.getByText('Export gusset'))
+  expect(screen.getByLabelText('Source gusset')).toHaveValue('G01-1')
+  await user.selectOptions(screen.getByLabelText('Export scope'),'Complete fabrication set')
+  expect(screen.getByText('50 outlines · 50 sheets')).toBeVisible()
+})
+
 jest.mock('../../src/auth', () => ({useAuth: () => ({permissions:['sculpture:read','sculpture:create']})}))
 
 it('keeps panel selection across all three workspaces',async () => {

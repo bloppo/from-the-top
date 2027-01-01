@@ -1,6 +1,17 @@
+import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
+import { generateGussets } from '../../src/sculpture-designer/gussetGeneration'
+import { gussetCut } from '../../src/sculpture-designer/cuttingPatterns'
+import { solid } from '../../src/sculpture-designer/solids'
+import { defaultTabs } from '../../src/sculpture-designer/tabAssignment'
 import { printLayout } from '../../src/sculpture-designer/printLayout'
 import { defaultOutput } from '../../src/sculpture-designer/exportSettings'
 import type { CuttingPattern } from '../../src/sculpture-designer/types'
+
+it('paginates panel and support sheets together',() => {
+  const g = generateGussets(solid('Cube',100),{...defaultTabs,gussets:{...defaultGussets,enabled:true}}).items[0]
+  const layout = printLayout([pattern(50,60),gussetCut(g,'GS01',1,defaultOutput)],defaultOutput)
+  expect(layout.sheet(1).pattern.gusset?.id).toBe(g.id)
+})
 
 const pattern = (width:number,height:number) => ({width,height} as CuttingPattern)
 

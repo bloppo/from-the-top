@@ -89,7 +89,7 @@ export default function SculptureToolbar({ configuration, load, invalid, preview
     </p>
     {action && <SculptureDialog {...{action, current, submit}} close={() => setAction(undefined)}/>}
     {switchTo && <div className="ml-auto flex rounded-lg bg-slate-100 p-1">
-      {(['3D Model','Flat Panels','Pattern Library','Assembly','Export & Print'] as const).map(name =>
+      {(['3D Model','Flat Panels','Pattern Library','Assembly','Gussets','Export & Print'] as const).map(name =>
         <button key={name} disabled={invalid || previewing} aria-pressed={workspace === name}
           onClick={() => switchTo(name)}
           className="rounded-md px-3 py-1.5 font-medium hover:bg-blue-100 aria-pressed:bg-blue-800 aria-pressed:text-white disabled:opacity-50">
