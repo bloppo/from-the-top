@@ -1058,3 +1058,15 @@ Neo4j mocked. Tests do not require a running database.
   passwords are never included.
 - Production still requires operational PostgreSQL/Neo4j readiness checks and
   deployment-specific secret management.
+
+## Sculpture Designer · Flat panels
+
+Select a face in **3D Model** and choose **View flat panel**, or open **Flat Panels**
+to search by panel or pattern ID. Drag to pan, scroll to zoom and use **Fit** to
+reset the view. Toggle dimensions, IDs, angles, neighbors and the metric grid.
+
+**Pattern Library** groups rotated copies by ordered chord lengths within
+0.000001 mm. Asymmetric mirror images remain separate. Pattern codes are local
+to the current geometry. Measurements use the accepted mesh, including any
+accepted simplification. Material totals exclude waste and tabs. Perimeter
+counts each panel boundary separately. These previews are for inspection only.

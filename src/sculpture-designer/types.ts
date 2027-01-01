@@ -1,4 +1,12 @@
 export type Point = [number, number, number]
+export type Point2D = { x: number, y: number }
+export type FlatVertex = Point2D & { id: string, angle: number }
+export type FlatEdge = { id: string, start: FlatVertex, end: FlatVertex, length: number, neighbor?: string }
+export type PatternDimensions = { width: number, height: number, area: number, perimeter: number }
+export type FlatPanel = PatternDimensions & { id: string, vertices: FlatVertex[], edges: FlatEdge[] }
+export type PanelPattern = { code: string, representative: FlatPanel, panels: FlatPanel[] }
+export type DevelopmentSettings = { grid: boolean, labels: boolean, dimensions: boolean, angles: boolean, neighbors: boolean }
+export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library'
 export type Vertex = { id: string, position: Point }
 export type Edge = { id: string, start: Vertex, end: Vertex, panels: Panel[] }
 export type PanelEdge = { edge: Edge, reversed: boolean }

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { PageHeading } from './PageShell'
 import { solid } from './sculpture-designer/solids'
 import { blank, restore, serialize } from './sculpture-designer/persistence'
-import type { Configuration, ImportedConfiguration } from './sculpture-designer/types'
+import type { Configuration, ImportedConfiguration, Workspace } from './sculpture-designer/types'
+import FlatPanelWorkspace from './sculpture-designer/FlatPanelWorkspace'
 import { importedSculpture } from './sculpture-designer/meshNormalization'
 import { bounds, scale } from './sculpture-designer/geometry'
 import { workingLimit } from './sculpture-designer/meshValidation'
@@ -13,6 +14,7 @@ import ModelControls from './sculpture-designer/ModelControls'
 import PropertiesInspector from './sculpture-designer/PropertiesInspector'
 
 export default function Page10() {
+  const [workspace, setWorkspace] = useState<Workspace>('3D Model')
   const [length, resize] = useState(blank.edgeLength)
   const [name, setName] = useState(blank.modelType)
   const [selected, setSelected] = useState('')
@@ -25,6 +27,7 @@ export default function Page10() {
   const [previewing, setPreviewing] = useState(false)
   function load(configuration: Configuration, source?: ImportedConfiguration) {
     const restored = restore(configuration)
+    setWorkspace('3D Model')
     setOriginal(source ?? restored.imported)
     setImported(restored.imported)
     setName(restored.name)
@@ -68,11 +71,12 @@ export default function Page10() {
     if (!id.startsWith('P')) setDisplay(previous => ({ ...previous, isolated: false }))
   }
   return <div className="flex min-h-[36rem] flex-col gap-5 xl:h-full" onKeyDown={event => {
-    if (event.key === 'Escape') select('')
+    if (event.key === 'Escape' && workspace === '3D Model') select('')
   }}>
     <PageHeading title="Sculpture Designer" description="Inspect flat panels, shared edges and fold angles." />
     <SculptureToolbar configuration={imported ? {...imported,display:config.display} : config}
-      load={load} invalid={invalid} previewing={previewing}/>
+      load={load} invalid={invalid} previewing={previewing} workspace={workspace} switchTo={setWorkspace}/>
+    {workspace !== '3D Model' ? <FlatPanelWorkspace {...{model,selected,select}} library={workspace === 'Pattern Library'}/> :
     <div className="grid min-h-0 gap-3 xl:flex-1 xl:grid-cols-[12rem_minmax(0,1fr)_17rem]">
       <ModelControls key={generation} setInvalid={setInvalid} resize={changeSize} filename={imported?.filename}
         {...{model, name, length, display, selected, settings}} configure={next => {
@@ -97,7 +101,7 @@ export default function Page10() {
         </>}
       </ModelControls>
       <SculptureViewport {...{model, display, selected, select}} generation={generation} />
-      <PropertiesInspector {...{model, selected, select}} />
-    </div>
+      <PropertiesInspector {...{model, selected, select}} openFlat={invalid || previewing ? undefined : () => setWorkspace('Flat Panels')} />
+    </div>}
   </div>
 }

@@ -1,0 +1,44 @@
+import { useState } from 'react'
+import type { FlatPanel, PanelPattern } from './types'
+
+type Props = {
+  patterns: PanelPattern[], panels: FlatPanel[], byPanel: Map<string,PanelPattern>,
+  panel: FlatPanel, pattern: PanelPattern, library: boolean, select: (id:string) => void
+}
+
+export default function PatternLibrary({patterns,panels,byPanel,panel,pattern,library,select}: Props) {
+  const [query,search] = useState('')
+  const [page,setPage] = useState(0)
+  const term = query.trim().toUpperCase()
+  const rows = library ? patterns.filter(p => p.code.includes(term) || p.panels.some(x => x.id.includes(term)))
+    : panels.filter(p => p.id.includes(term) || byPanel.get(p.id)?.code.includes(term))
+  const size = 30
+  return <section>
+    <h2 className="font-semibold">{library ? 'Patterns' : 'Panels'}</h2>
+    <input type="search" aria-label="Search panels or patterns" placeholder="Panel or pattern ID"
+      className="my-2 w-full rounded-md border border-slate-300 p-2" value={query}
+      onChange={e => {search(e.target.value); setPage(0)}}/>
+    {!rows.length && <p>No matches</p>}
+    {rows.length > size && <div className="mb-2 flex justify-between text-blue-800">
+      <button disabled={!page} onClick={() => setPage(page-1)}>Previous</button>
+      {page+1} / {Math.ceil(rows.length/size)}
+      <button disabled={(page+1)*size >= rows.length} onClick={() => setPage(page+1)}>Next</button>
+    </div>}
+    {rows.slice(page*size,(page+1)*size).map(row => {
+      const grouped = 'representative' in row
+      const p = grouped ? row.representative : row
+      const active = grouped ? row === pattern : panel === p
+      return <button key={p.id} aria-pressed={active} onClick={() => select(p.id)}
+        className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-blue-50 aria-pressed:bg-blue-100">
+        <svg aria-hidden="true" className="h-10 w-10 shrink-0" viewBox={`0 0 ${p.width} ${p.height}`}>
+          <polygon points={p.vertices.map(v => v.x+','+(p.height-v.y)).join(' ')}
+            fill="#93c5fd" stroke="#1e40af" vectorEffect="non-scaling-stroke"/>
+        </svg>
+        <span>{grouped ? row.code+' × '+row.panels.length : p.id+' · '+byPanel.get(p.id)?.code}
+          <small className="block">{p.width.toFixed(2)} × {p.height.toFixed(2)} mm</small>
+          {grouped && <small className="block">{p.area.toFixed(2)} mm² each</small>}
+        </span>
+      </button>
+    })}
+  </section>
+}

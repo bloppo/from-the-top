@@ -4,6 +4,19 @@ import Page10 from '../../src/Page10'
 
 jest.mock('../../src/auth', () => ({useAuth: () => ({permissions:['sculpture:read','sculpture:create']})}))
 
+it('keeps panel selection across all three workspaces',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByText('Pick triangle'))
+  await user.click(screen.getByText('View flat panel'))
+  expect(screen.getByLabelText('Flat outline P01')).toBeVisible()
+  await user.click(screen.getByText('P02 · A01'))
+  await user.click(screen.getByText('Pattern Library'))
+  expect(screen.getByLabelText('Flat outline P02')).toBeVisible()
+  await user.click(screen.getByText('3D Model'))
+  expect(screen.getByRole('heading',{name:'Panel P02'})).toBeVisible()
+})
+
 it('offers simplification for imported meshes only', async () => {
   const user = userEvent.setup()
   render(<Page10/>)

@@ -4,11 +4,13 @@ import { deleteDesign, duplicateDesign, openDesign, renameDesign, saveDesign } f
 import { blank, matches } from './persistence'
 import ImportMeshDialog from './ImportMeshDialog'
 import SculptureDialog, { type Action } from './SculptureDialog'
-import type { Configuration, ImportedConfiguration, SavedDesign } from './types'
+import type { Configuration, ImportedConfiguration, SavedDesign, Workspace } from './types'
 
 type Props = { configuration: Configuration, load: (value: Configuration, original?: ImportedConfiguration) => void, invalid: boolean, previewing?: boolean }
 
-export default function SculptureToolbar({ configuration, load, invalid, previewing }: Props) {
+type Navigation = { workspace?: Workspace, switchTo?: (name: Workspace) => void }
+
+export default function SculptureToolbar({ configuration, load, invalid, previewing, workspace, switchTo }: Props & Navigation) {
   const { permissions } = useAuth()
   const [current, setCurrent] = useState<SavedDesign>()
   const [action, setAction] = useState<Action>()
@@ -84,5 +86,13 @@ export default function SculptureToolbar({ configuration, load, invalid, preview
       {dirty ? ' · Unsaved changes' : current ? ' · Saved' : ''}
     </p>
     {action && <SculptureDialog {...{action, current, submit}} close={() => setAction(undefined)}/>}
+    {switchTo && <div className="ml-auto flex rounded-lg bg-slate-100 p-1">
+      {(['3D Model','Flat Panels','Pattern Library'] as const).map(name =>
+        <button key={name} disabled={invalid || previewing} aria-pressed={workspace === name}
+          onClick={() => switchTo(name)}
+          className="rounded-md px-3 py-1.5 font-medium hover:bg-blue-100 aria-pressed:bg-blue-800 aria-pressed:text-white disabled:opacity-50">
+          {name}
+        </button>)}
+    </div>}
   </section>
 }

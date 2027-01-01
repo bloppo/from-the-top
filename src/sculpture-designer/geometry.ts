@@ -53,8 +53,11 @@ export function interiorAngles({ vertices }: Panel) {
 }
 
 export function area({ vertices, normal }: Panel) {
+  // A local origin avoids cancellation for imported models far from (0,0,0).
+  const origin = vertices[0].position
   return Math.abs(vertices.reduce((sum, v, i) =>
-    sum + dot(normal, cross(v.position, vertices[(i+1)%vertices.length].position)), 0)) / 2
+    sum + dot(normal, cross(subtract(v.position,origin),
+      subtract(vertices[(i+1)%vertices.length].position,origin))), 0)) / 2
 }
 
 export function dihedral({ start, end, panels: [a,b] }: Edge) {
