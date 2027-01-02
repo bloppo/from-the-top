@@ -75,6 +75,14 @@ export type AssemblyGraph = {
   groups: AssemblyGroup[], connections: AssemblyConnection[], byEdge: Map<string,AssemblyConnection>
 }
 export type AssemblyReport = { connectionCount:number, boundaryCount:number, missingCount:number, groupCount:number }
+export type AssemblyOperation = {
+  id:string, stage:string, panel?:Panel, rib?:Rib, gusset?:Gusset,
+  connection?:AssemblyConnection, owner?:string, warning?:string
+}
+export type AssemblyStep = AssemblyOperation & {
+  requires:string[], title:string, instructions:string[]
+}
+export type AssemblyPlan = {steps:AssemblyStep[],warnings:string[]}
 export type Vertex = { id: string, position: Point }
 export type Edge = { id: string, start: Vertex, end: Vertex, panels: Panel[] }
 export type PanelEdge = { edge: Edge, reversed: boolean }

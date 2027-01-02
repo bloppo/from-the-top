@@ -13,6 +13,16 @@ it('identifies supports on the selected connection',() => {
 })
 
 jest.mock('../../src/sculpture-designer/AssemblyViewport',() => () => null)
+jest.mock('../../src/sculpture-designer/AssemblyAnimation',() => () => null)
+
+it('returns to the inspected joint after playback',async () => {
+  const user = userEvent.setup()
+  render(<AssemblyWorkspace model={solid('Cube',100)} selected="E01" select={jest.fn()} openFlat={jest.fn()}/>)
+  await user.click(screen.getByText('Sequence'))
+  expect(screen.getByLabelText('Assembly step')).toHaveValue('1')
+  await user.click(screen.getByText('Inspect'))
+  expect(screen.getByText(/Interior angle 90/)).toBeVisible()
+})
 
 it('filters connections, inspects signed angles and follows panel links',async () => {
   const user = userEvent.setup()

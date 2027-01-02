@@ -7,7 +7,8 @@ import type { Rib, Sculpture } from './types'
 type Props = {model:Sculpture,items:Rib[],selected?:string,labels:boolean,select:(id:string) => void,isolated:boolean,separation:number}
 const axis = [new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1)]
 
-export default function RibMesh({model,items,selected,labels,select,isolated,separation}:Props) {
+export default function RibMesh({model,items,selected,labels,select,isolated,separation,tint,spread=0,ghost=false}:
+  Props & {tint?:string,spread?:number,ghost?:boolean}) {
   const parts = useMemo(() => {
     const origin = model.report ? new Vector3(...bounds(model.vertices.map(v => v.position)).center) : new Vector3()
     const radius = model.report ? model.vertices.reduce((r,v) => Math.max(r,new Vector3(...v.position).distanceTo(origin)),0) : diameter(model)/2
@@ -25,13 +26,14 @@ export default function RibMesh({model,items,selected,labels,select,isolated,sep
     })
   },[model,items,separation])
   return <>{parts.map(({r,shape,matrix,label,options}) => isolated && r.id !== selected ? null :
-    <group key={r.id}>
+    <group key={r.id} position={axis[r.axis].clone().multiplyScalar(r.station<0 ? -spread : spread)}>
       <mesh matrixAutoUpdate={false} matrix={matrix} onClick={e => {
         e.stopPropagation()
         if (e.delta < 5 && e.button === 0) select(r.id)
       }}>
         <extrudeGeometry args={[shape,options]}/>
-        <meshStandardMaterial side={DoubleSide} color={r.issues.length ? '#ef4444' : r.warnings.length ? '#fb923c' : r.id === selected ? '#facc15' : '#14b8a6'}/>
+        <meshStandardMaterial side={DoubleSide} transparent={ghost} opacity={ghost ? .2 : 1} depthWrite={!ghost}
+          color={tint ?? (r.issues.length ? '#ef4444' : r.warnings.length ? '#fb923c' : r.id === selected ? '#facc15' : '#14b8a6')}/>
       </mesh>
       {labels && (parts.length <= 30 || selected === r.id) && <PanelLabel panel={{id:r.id}} center={label}/>}
     </group>)}</>

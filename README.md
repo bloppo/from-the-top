@@ -1,5 +1,19 @@
 # from-the-top
 
+### Sculpture Designer assembly sequence
+
+Choose **Assembly → Sequence** to preview a suggested build order. Start from a
+selected panel or choose another in the starting panel list. Enabled internal
+ribs come first. Each connected group starts with a base panel. Other panels
+attach at shared edges, with separate steps for closing additional seams and
+placing enabled gussets. Instructions use the assigned glue tab and fold angles.
+
+Play, pause, change speed or jump to a fitted step. Restart returns to the first
+approach. Drag to orbit, scroll to zoom and right-drag to pan. Toggle exploded
+view or hide remaining parts to see the interior. Inspect shows the original
+joint measurements. Plans are regenerated in memory. Verify access, dry fit
+and clearances before assembly. The animation does not check collisions.
+
 ### Sculpture Designer sheet layout
 
 Open **Sheet Layout**, choose stock and components, then select **Generate layout**.

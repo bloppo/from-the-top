@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { buildAssemblyGraph } from '../../src/sculpture-designer/assemblyGraph'
+import { assemblyPlan } from '../../src/sculpture-designer/assemblyPlan'
 import { solid } from '../../src/sculpture-designer/solids'
 import { solidNames, type Point } from '../../src/sculpture-designer/types'
 import { importedSculpture } from '../../src/sculpture-designer/meshNormalization'
@@ -38,6 +39,7 @@ it('traverses a 10000-panel grid without recursion',() => {
     triangles.push([i,i+1,i+102],[i,i+102,i+101])
   }
   const graph = buildAssemblyGraph(importedSculpture({positions,triangles}))
+  expect(assemblyPlan(graph,'P01').steps.filter(s => s.panel)).toHaveLength(10000)
   expect(graph.groups[0].panels).toHaveLength(10000)
   expect(graph.connections.filter(c => c.kind === 'Boundary')).toHaveLength(300)
 })
