@@ -1,11 +1,7 @@
 import { useMemo } from 'react'
-import { buildAssemblyGraph } from './assemblyGraph'
-import { preparePanels } from './fabricationPatterns'
-import { groupPatterns } from './patternGrouping'
+import { prepareInventory, inventoryCuts } from './fabricationInventory'
 import { generateGussets } from './gussetGeneration'
 import { generateRibs } from './ribGeneration'
-import { validateGussets, validateRibs } from './exportValidation'
-import { cuttingPattern, gussetCut, ribCut } from './cuttingPatterns'
 import { printLayout } from './printLayout'
 import { settingsError } from './exportSettings'
 import ExportControls from './ExportControls'
@@ -19,9 +15,7 @@ type Props = {rib?:string,setRib?:(id:string) => void,gusset?:string,setGusset?:
 export default function ExportWorkspace({model,selected,select,tabs,settings,change,gusset,setGusset,rib,setRib}:Props) {
   const data = useMemo(() => {
     try {
-      const graph = buildAssemblyGraph(model)
-      const panels = preparePanels(model,graph,tabs)
-      return {graph,panels,...groupPatterns(panels)}
+      return prepareInventory(model,tabs)
     } catch (e) { return e instanceof Error ? e.message : 'Missing geometry.' }
   },[model,tabs])
   const ids = useMemo(() => model.panels.map(p => p.id),[model])
@@ -41,42 +35,10 @@ export default function ExportWorkspace({model,selected,select,tabs,settings,cha
     if (error) return error
     if (typeof data === 'string') return data
     try {
-      const {graph,patterns,panels,byPanel} = data
-      const unique = settings.scope === 'Selected pattern' || settings.scope === 'All unique patterns'
-      const source = onlyGussets || onlyRibs ? [] : settings.scope === 'All unique patterns' ? patterns.map(p => p.representative) :
-        settings.scope === 'All panels' || complete ? panels : panels.filter(p => p.id === current)
-      const cuts = source.map(panel => {
-        const group = byPanel.get(panel.id)!
-        return cuttingPattern(panel,group.code,unique ? group.panels.length : 1,graph,settings)
-      })
-      if (supports) {
-        if (supports.error) throw new Error(supports.error)
-        const single = settings.scope === 'Selected gusset'
-        const items = single ? (chosen ? [chosen] : []) : supports.items
-        if (!complete || items.length) validateGussets(items)
-        const codes = new Map(supports.patterns.flatMap(p => p.items.map(g => [g.id,p.code] as const)))
-        if (settings.scope === 'Unique gusset patterns') {
-          for (const p of supports.patterns) cuts.push(gussetCut(p.items[0],p.code,p.items.length,settings))
-        } else {
-          for (const g of items) cuts.push(gussetCut(g,codes.get(g.id)!,1,settings))
-        }
-      }
-      if (frame) {
-        if (frame.error) throw new Error(frame.error)
-        const single = settings.scope === 'Selected rib'
-        const items = single ? (chosenRib ? [chosenRib] : []) : frame.items
-        if (!complete || items.length) validateRibs(items)
-        for (const pattern of frame.patterns) {
-          if (settings.scope === 'Unique rib patterns') {
-            cuts.push(ribCut(pattern.items[0],pattern.code,pattern.items.length,settings))
-          } else {
-            for (const r of pattern.items) if (!single || r === chosenRib) cuts.push(ribCut(r,pattern.code,1,settings))
-          }
-        }
-      }
+      const cuts = inventoryCuts(data,settings,current,supports,chosen,frame,chosenRib)
       return {cuts,layout:printLayout(cuts,settings)}
     } catch (e) { return e instanceof Error ? e.message : 'Cannot prepare patterns.' }
-  },[current,data,tabs,settings,onlyGussets,complete,supports,chosen,frame,onlyRibs,chosenRib])
+  },[current,data,tabs,settings,supports,chosen,frame,chosenRib])
   return <div className="grid min-h-0 gap-3 text-sm xl:flex-1 xl:grid-cols-[15rem_minmax(0,1fr)_17rem]">
     <ExportControls settings={settings} change={change} current={onlyRibs ? chosenRib?.id ?? '' : onlyGussets ? chosen?.id ?? '' : current}
       select={onlyRibs && setRib ? setRib : onlyGussets && setGusset ? setGusset : select}

@@ -47,7 +47,7 @@ export type FabricationPattern = TabValidationReport & {
 export type FlatPanel = PatternDimensions & { id: string, vertices: FlatVertex[], edges: FlatEdge[], fabrication?:FabricationPattern }
 export type PanelPattern = { code: string, representative: FlatPanel, panels: FlatPanel[] }
 export type DevelopmentSettings = { grid: boolean, labels: boolean, dimensions: boolean, angles: boolean, neighbors: boolean, folds: boolean }
-export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly' | 'Gussets' | 'Ribs' | 'Export & Print'
+export type Workspace = '3D Model' | 'Flat Panels' | 'Pattern Library' | 'Assembly' | 'Gussets' | 'Ribs' | 'Sheet Layout' | 'Export & Print'
 export type PrintSettings = {
   paper:'US Letter'|'US Legal'|'A4'|'A3', orientation:'Automatic'|'Portrait'|'Landscape',
   margin:number, calibration:boolean
@@ -56,8 +56,10 @@ export type ExportSettings = PrintSettings & {
   scope:'Selected panel'|'Selected pattern'|'All unique patterns'|'All panels'|'Selected gusset'|'All gussets'|'Unique gusset patterns'|'Selected rib'|'All ribs'|'Unique rib patterns'|'Complete fabrication set',
   panelIds:boolean, edgeIds:boolean, dimensions:boolean, foldLines:boolean
 }
-export type FabricationSettings = { tabs:TabSession, output:ExportSettings }
+export type NestingSettings = {width:number,height:number,margin:number,gap:number,grainLocked:boolean,stock:string}
+export type FabricationSettings = { sheet?:NestingSettings, tabs:TabSession, output:ExportSettings }
 export type CuttingPattern = {
+  placements?:{cut:CuttingPattern,transform:string}[],
   rib?:Rib, holes?:Point2D[][],
   panel:Pick<FlatPanel,'id'|'area'|'fabrication'>, gusset?:Gusset, code:string, quantity:number, width:number, height:number,
   outline:Point2D[], folds:{start:Point2D,end:Point2D,direction:Joint['fold']}[],

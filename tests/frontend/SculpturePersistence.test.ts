@@ -3,6 +3,14 @@ import { defaultGussets } from '../../src/sculpture-designer/gussetSettings'
 import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { blank, matches, panelCount, restore, serialize } from '../../src/sculpture-designer/persistence'
+import { defaultSheet } from '../../src/sculpture-designer/sheetSettings'
+
+it('normalizes legacy sheet defaults and tracks custom stock',() => {
+  expect(matches(blank,{...blank,fabrication:{...defaults,sheet:defaultSheet}})).toBe(true)
+  const custom = {...blank,fabrication:{...defaults,sheet:{...defaultSheet,width:710}}}
+  expect(matches(blank,custom)).toBe(false)
+  expect(restore(custom).fabrication.sheet?.width).toBe(710)
+})
 import { solidNames } from '../../src/sculpture-designer/types'
 import { solid } from '../../src/sculpture-designer/solids'
 

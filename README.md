@@ -1,5 +1,22 @@
 # from-the-top
 
+### Sculpture Designer sheet layout
+
+Open **Sheet Layout**, choose stock and components, then select **Generate layout**.
+The material profile is shared with fabrication. Enable gussets and ribs in their
+workspaces before nesting. Different thicknesses use separate sheets. Enter custom
+dimensions in millimeters. Grain lock allows only 0° and 180° rotations.
+The worker compares two packing orders and keeps the lower sheet count.
+It reserves holes, never mirrors or scales parts, and may leave usable gaps.
+Utilization excludes holes and uses full stock area including margins.
+
+Select a part to inspect its position, zoom and drag to pan. Resolve oversized
+parts before exporting. All-sheets SVG stacks stock vertically at full size.
+For tiled prints choose paper and calibration in Export & Print, then generate
+the layout and open Print preview. Use 100% scale, no browser margins and no
+headers or footers. Verify the 25 mm calibration square and align tile marks.
+Only settings are saved. Generate again after reopening a design.
+
 Authenticated React/Vite frontend with an Express API, Neo4j persistence, and
 role-based authorization.
 

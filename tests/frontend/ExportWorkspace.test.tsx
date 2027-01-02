@@ -7,6 +7,12 @@ import ExportWorkspace from '../../src/sculpture-designer/ExportWorkspace'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { solid } from '../../src/sculpture-designer/solids'
 
+it('keeps physical copies in complete exports',() => {
+  render(<ExportWorkspace model={solid('Cube',100)} selected="" select={jest.fn()} tabs={defaults.tabs}
+    settings={{...defaults.output,scope:'Complete fabrication set'}} change={jest.fn()}/>)
+  expect(screen.getByText('6 outlines · 6 sheets')).toBeVisible()
+})
+
 it('groups equivalent gussets into one sheet and counts every copy',() => {
   render(<ExportWorkspace model={solid('Icosahedron',100)} selected="" select={jest.fn()}
     tabs={{...defaults.tabs,gussets:{...defaultGussets,enabled:true}}}

@@ -51,6 +51,16 @@ function gussetSettings(value) {
   return {enabled,shape,contact,count,clearance,relief,inherit,thickness,labels,overrides}
 }
 
+function sheetSettings(value) {
+  if (value === undefined) return
+  const {width,height,margin,gap,grainLocked,stock} = value ?? {}
+  check([width,height,margin,gap].every(Number.isFinite) &&
+    Math.min(width,height)>2*margin && Math.max(width,height)<=10000 &&
+    margin>=0 && gap>=0 && gap<=10000 && typeof grainLocked==='boolean' &&
+    ['All parts','Panels','Gussets','Ribs'].includes(stock),'Invalid sheet layout settings.')
+  return {width,height,margin,gap,grainLocked,stock}
+}
+
 function fabricationSettings(value) {
   if (value === undefined) return
   const {tabs,output} = value ?? {}
@@ -79,7 +89,7 @@ function fabricationSettings(value) {
     'Invalid tab assignment.')
     clean[id] = {owner:entry.owner,dimensions:entry.dimensions === undefined ? undefined : size(entry.dimensions)}
   }
-  return {tabs:{ribs:ribSettings(tabs.ribs),material:materialProfile(tabs.material),gussets:gussetSettings(tabs.gussets),
+  return {sheet:sheetSettings(value.sheet),tabs:{ribs:ribSettings(tabs.ribs),material:materialProfile(tabs.material),gussets:gussetSettings(tabs.gussets),
     settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
     overrides:clean},output:{paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions}}
 }

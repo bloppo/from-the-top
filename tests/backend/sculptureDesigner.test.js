@@ -50,6 +50,7 @@ it('validates fabrication preferences before saving and round trips overrides',a
     thickness:1.5,clearance:0.5,slotClearance:0.2,automaticSlots:true,labels:true,overrides:{RH01:10,RV01:null}}
   const fabrication = {tabs:{settings,material,gussets,ribs,overrides:{E01:{owner:null},E02:{dimensions:{shape:'Rectangular',depth:5,clearance:1,taper:0}}}},
     output:{scope:'All panels',paper:'A4',orientation:'Portrait',margin:10,calibration:true,panelIds:true,edgeIds:true,foldLines:true,dimensions:false}}
+  fabrication.sheet = {width:600,height:900,gap:3,margin:10,grainLocked:true,stock:'All parts'}
   const config = {...configuration,fabrication}
   mockRun.mockResolvedValue(row({design:{...design,document:JSON.stringify(config)}}))
   const saved = await agent.post(path).send({...draft,configuration:config}).expect(201)
@@ -57,6 +58,9 @@ it('validates fabrication preferences before saving and round trips overrides',a
   const write = mockRun.mock.calls.find(([,params]) => params?.document)
   expect(JSON.parse(write[1].document).fabrication).toEqual(fabrication)
   for (const bad of [{...fabrication,output:{...fabrication.output,margin:-1}},
+    {...fabrication,sheet:{...fabrication.sheet,gap:-1}},
+    {...fabrication,sheet:{...fabrication.sheet,width:20}},
+    {...fabrication,sheet:{...fabrication.sheet,grainLocked:'false'}},
     {...fabrication,tabs:{...fabrication.tabs,ribs:{...ribs,slotClearance:-1}}},
     {...fabrication,tabs:{...fabrication.tabs,ribs:{...ribs,overrides:{bad:10}}}},
     {...fabrication,tabs:{...fabrication.tabs,gussets:{...gussets,count:0}}},

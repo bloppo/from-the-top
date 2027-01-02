@@ -2,6 +2,18 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Page10 from '../../src/Page10'
 
+it('opens sheet layout with default stock',async () => {
+  render(<Page10/>)
+  await userEvent.setup().click(screen.getByText('Sheet Layout'))
+  const width = screen.getByLabelText('width (mm)')
+  expect(width).toHaveValue(600)
+  const user = userEvent.setup()
+  await user.clear(width)
+  await user.type(width,'1250')
+  expect(width).toHaveFocus()
+  expect(width).toHaveValue(1250)
+})
+
 it('exports the selected gusset and shows a complete fabrication set',async () => {
   const user = userEvent.setup()
   render(<Page10/>)

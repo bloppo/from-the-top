@@ -3,7 +3,9 @@ import type { CuttingPattern, ExportSettings } from './types'
 const colors = {Mountain:'#2563eb',Valley:'#ea580c',Flat:'#15803d'}
 const escapeXml = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
-export function drawing(p:CuttingPattern,settings:ExportSettings) {
+export function drawing(p:CuttingPattern,settings:ExportSettings):string {
+  if (p.placements) return p.placements.map(({cut,transform}) =>
+    '<g transform="'+transform+'">'+drawing(cut,settings)+'</g>').join('')
   const paths = [...(p.holes ?? []),p.outline].map(points =>
     '<path d="M'+points.map(v => v.x+','+v.y).join(' L')+' Z"/>').join('')
   const lines = settings.foldLines ? p.folds.map(({start:a,end:b,direction}) =>
@@ -29,11 +31,15 @@ export function svgDocument(patterns:CuttingPattern[],settings:ExportSettings) {
 }
 
 export function downloadSvg(patterns:CuttingPattern[],settings:ExportSettings) {
-  const blob = new Blob([svgDocument(patterns,settings)],{type:'image/svg+xml;charset=utf-8'})
+  saveSvg(svgDocument(patterns,settings),patterns.length === 1 ? patterns[0].code+'-'+patterns[0].panel.id : 'sculpture-patterns')
+}
+
+export function saveSvg(documentText:string,name:string) {
+  const blob = new Blob([documentText],{type:'image/svg+xml;charset=utf-8'})
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = (patterns.length === 1 ? patterns[0].code+'-'+patterns[0].panel.id : 'sculpture-patterns')+'.svg'
+  link.download = name+'.svg'
   link.click()
   setTimeout(() => URL.revokeObjectURL(url),30000)
 }

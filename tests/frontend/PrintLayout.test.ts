@@ -9,6 +9,15 @@ import { defaultTabs } from '../../src/sculpture-designer/tabAssignment'
 import { printLayout } from '../../src/sculpture-designer/printLayout'
 import { defaultOutput } from '../../src/sculpture-designer/exportSettings'
 import type { CuttingPattern } from '../../src/sculpture-designer/types'
+import { sheetPatterns } from '../../src/sculpture-designer/sheetExport'
+import { defaultSheet } from '../../src/sculpture-designer/sheetSettings'
+
+it('tiles stock at its full physical size',() => {
+  const patterns = sheetPatterns([{stock:'Card',used:0,items:[]}],defaultSheet)
+  const layout = printLayout(patterns,defaultOutput)
+  expect(layout.count).toBeGreaterThan(1)
+  expect(layout.sheet(layout.count-1).pattern.width).toBe(600)
+})
 
 it('paginates panel and support sheets together',() => {
   const g = generateGussets(solid('Cube',100),{...defaultTabs,gussets:{...defaultGussets,enabled:true}}).items[0]

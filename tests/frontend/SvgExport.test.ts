@@ -6,6 +6,13 @@ import { generateGussets } from '../../src/sculpture-designer/gussetGeneration'
 import { gussetCut } from '../../src/sculpture-designer/cuttingPatterns'
 import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { svgDocument } from '../../src/sculpture-designer/svgExport'
+import { sheetPatterns, sheetSvg } from '../../src/sculpture-designer/sheetExport'
+import { defaultSheet } from '../../src/sculpture-designer/sheetSettings'
+
+it('escapes stock descriptions in sheet titles',() => {
+  const patterns = sheetPatterns([{stock:'A&B',items:[],used:0}],defaultSheet)
+  expect(sheetSvg(patterns,defaults.output)).toContain('A&amp;B')
+})
 import { cuttingPattern } from '../../src/sculpture-designer/cuttingPatterns'
 import { buildAssemblyGraph } from '../../src/sculpture-designer/assemblyGraph'
 import { preparePanels } from '../../src/sculpture-designer/fabricationPatterns'

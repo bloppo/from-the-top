@@ -1,3 +1,4 @@
+import { defaultSheet, sheetError } from './sheetSettings'
 import { materialError } from './compensationValidation'
 import { defaultMaterial } from './materialProfiles'
 import { ribError, ribKey } from './ribSettings'
@@ -26,6 +27,7 @@ export function settingsError(value:FabricationSettings) {
       ![o.panelIds,o.edgeIds,o.dimensions,o.foldLines,o.calibration].every(v => typeof v === 'boolean')) {
     return 'Check print settings. Margins must be between 0 and 70 mm.'
   }
+  if (value.sheet !== undefined && sheetError(value.sheet)) return sheetError(value.sheet)
   if (value.tabs?.ribs !== undefined) {
     const error = ribError(value.tabs.ribs)
     if (error) return error
@@ -58,7 +60,8 @@ export function settingsKey(value:FabricationSettings = defaults) {
   const {tabs,output} = value
   const {depth,clearance,taper,shape,enabled,foldLines,dimensions} = tabs.settings
   const material = tabs.material ?? defaultMaterial
-  return JSON.stringify([ribKey(tabs.ribs),gussetKey(tabs.gussets),Object.keys(defaultMaterial).map(k => material[k as keyof typeof material]),
+  const sheet = value.sheet ?? defaultSheet
+  return JSON.stringify([Object.keys(defaultSheet).map(k => sheet[k as keyof typeof sheet]),ribKey(tabs.ribs),gussetKey(tabs.gussets),Object.keys(defaultMaterial).map(k => material[k as keyof typeof material]),
     Object.keys(defaultOutput).map(k => output[k as keyof ExportSettings]),
     depth,clearance,taper,shape,enabled,foldLines,dimensions,
     Object.keys(tabs.overrides).sort().map(id => {
