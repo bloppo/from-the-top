@@ -131,8 +131,9 @@ export default function Page10() {
       }}>
         {original && imported && !invalid && <>
           {imported.generation && <p className="rounded bg-blue-50 p-2 text-xs text-blue-900">
-            Image relief · {imported.generation.widthPixels} × {imported.generation.heightPixels} px
-            <br/>Resolution {imported.generation.settings.resolution} · {imported.generation.settings.smoothing} smoothing passes
+            {imported.generation.method==='Relief' ? 'Image relief' : 'Silhouette extrusion'} · {imported.generation.widthPixels} × {imported.generation.heightPixels} px
+            <br/>{imported.generation.method==='Relief' ? 'Resolution '+imported.generation.settings.resolution :
+              imported.generation.settings.channel+' · Threshold '+imported.generation.settings.threshold} · {imported.generation.settings.smoothing} smoothing passes
             {imported.generation.settings.invert && ' · Inverted'}
           </p>}
           {imported.simplification && <p className="text-xs text-slate-600">

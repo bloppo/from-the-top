@@ -13,13 +13,25 @@ function validateMesh(input, display, fabrication) {
   if (image) {
     const {method,widthPixels:w,heightPixels:h,settings} = input.generation ?? {}
     const {width,depth,baseThickness,resolution,smoothing,invert} = settings ?? {}
-    requireValid(method==='Relief' && Number.isInteger(w) && Number.isInteger(h) &&
-      w>0 && h>0 && w*h<=40000000 &&
-      [width,depth,baseThickness,width*h/w].every(v => Number.isFinite(v) && v>=.01 && v<=1e6) &&
-      depth+baseThickness<=1e6 && Number.isInteger(resolution) && resolution>=2 && resolution<=68 &&
-      Number.isInteger(smoothing) && smoothing>=0 && smoothing<=10 && typeof invert==='boolean',
-    'Invalid image relief settings.')
-    generation = {method,widthPixels:w,heightPixels:h,settings:{width,depth,baseThickness,resolution,smoothing,invert}}
+    const dimension = v => Number.isFinite(v) && v>=.01 && v<=1e6
+    requireValid(Number.isInteger(w) && Number.isInteger(h) && w>0 && h>0 && w*h<=40000000 &&
+      dimension(width) && dimension(depth) && Number.isInteger(smoothing) && smoothing>=0 &&
+      typeof invert==='boolean','Invalid image settings.')
+    const clean = {width,depth,smoothing,invert}
+    if (method==='Silhouette') {
+      const {channel,threshold,tolerance,preserveOpenings,removeSpecks,allRegions} = settings
+      requireValid(['Auto','Brightness','Alpha'].includes(channel) && Number.isInteger(threshold) &&
+        threshold>=0 && threshold<=255 && smoothing<=5 && Number.isFinite(tolerance) &&
+        tolerance>=0 && tolerance<width && [preserveOpenings,removeSpecks,allRegions].every(v => typeof v==='boolean'),
+      'Invalid silhouette settings.')
+      Object.assign(clean,{channel,threshold,tolerance,preserveOpenings,removeSpecks,allRegions})
+    } else {
+      requireValid(method==='Relief' && dimension(baseThickness) && dimension(width*h/w) &&
+        depth+baseThickness<=1e6 && Number.isInteger(resolution) && resolution>=2 && resolution<=68 &&
+        smoothing<=10,'Invalid image relief settings.')
+      Object.assign(clean,{baseThickness,resolution})
+    }
+    generation = {method,widthPixels:w,heightPixels:h,settings:clean}
   } else requireValid(input.generation===undefined,'Unexpected image metadata.')
   const { center, mergeVertices, scale, units } = options ?? {}
   requireValid(typeof center === 'boolean' && typeof mergeVertices === 'boolean' &&
@@ -69,7 +81,7 @@ function validateMesh(input, display, fabrication) {
   if (image) {
     for (const [a,b,c] of triangles) {
       requireValid(directed.has(b+':'+a) && directed.has(c+':'+b) && directed.has(a+':'+c),
-        'Image relief must be closed.')
+        'Image mesh must be closed.')
     }
   }
   if (fabrication) {

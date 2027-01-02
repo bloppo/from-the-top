@@ -17,7 +17,7 @@ it('retains dimensions and metadata without saving pixels and supports DXF prepa
   expect(result.size).toEqual([200,100,35])
   expect(JSON.stringify(result.design)).not.toContain('"pixels"')
   const imported = restore(JSON.parse(JSON.stringify(result.design))).imported!
-  expect(imported.generation?.settings.resolution).toBe(4)
+  expect(imported.generation).toMatchObject({method:'Relief',settings:{resolution:4}})
   const model = importedSculpture(imported.mesh)
   const patterns = stockParts(model,defaults.tabs,defaults.output,defaultSheet).map(p => p.cut)
   expect(toolPaths({patterns},defaultLaser)).toHaveLength(model.panels.length)

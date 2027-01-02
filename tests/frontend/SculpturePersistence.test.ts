@@ -7,6 +7,17 @@ import { defaultSheet } from '../../src/sculpture-designer/sheetSettings'
 import { defaultLaser } from '../../src/sculpture-designer/laserSettings'
 import { generateRelief } from '../../src/sculpture-designer/imageGeneration'
 import { defaultImageSettings } from '../../src/sculpture-designer/imageSettings'
+import { defaultSilhouette } from '../../src/sculpture-designer/silhouetteSettings'
+import { generateSilhouette } from '../../src/sculpture-designer/silhouetteGeneration'
+
+it('tracks changed silhouette settings and rejects invalid saved metadata',() => {
+  const {design}=generateSilhouette({filename:'shape.png',format:'PNG',width:1,height:1,
+    widthPixels:1,heightPixels:1,pixels:new Uint8ClampedArray([0,0,0,255])},defaultSilhouette)
+  const generation={method:'Silhouette' as const,widthPixels:1,heightPixels:1,settings:{...defaultSilhouette,threshold:140}}
+  expect(matches(design,{...design,generation})).toBe(false)
+  generation.settings.threshold=300
+  expect(() => restore({...design,generation})).toThrow(/silhouette/)
+})
 
 it('checks relief source settings on restore and compares them independently from geometry',() => {
   const {design} = generateRelief({filename:'photo.webp',format:'WEBP',widthPixels:1,heightPixels:1,

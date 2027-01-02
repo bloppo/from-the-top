@@ -117,7 +117,13 @@ export type Reduction = {
 export type ImageGenerationSettings = {
   width:number, depth:number, baseThickness:number, resolution:number, smoothing:number, invert:boolean
 }
-export type ImageMetadata = {method:'Relief',widthPixels:number,heightPixels:number,settings:ImageGenerationSettings}
+export type SilhouetteSettings = {
+  width:number,depth:number,threshold:number,invert:boolean,channel:'Auto'|'Brightness'|'Alpha',
+  smoothing:number,tolerance:number,preserveOpenings:boolean,removeSpecks:boolean,allRegions:boolean
+}
+export type ContourRegion = {outer:Point2D[],holes:Point2D[][]}
+export type ImageMetadata = {widthPixels:number,heightPixels:number} & (
+  {method:'Relief',settings:ImageGenerationSettings} | {method:'Silhouette',settings:SilhouetteSettings})
 export type ImportedConfiguration = {
   generation?:ImageMetadata
   fabrication?: FabricationSettings

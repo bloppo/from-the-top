@@ -35,7 +35,7 @@ export function restore(config: Configuration) {
     if (image) {
       const extension = config.filename?.split('.').pop()?.toUpperCase()
       if (!config.generation || imageSettingsError(config.generation) || !report.volumeAvailable ||
-          (extension==='JPG' ? 'JPEG' : extension)!==config.format) throw new Error('Invalid image relief.')
+          (extension==='JPG' ? 'JPEG' : extension)!==config.format) throw new Error('Invalid image relief or silhouette.')
     } else if (config.generation!==undefined) throw new Error('Unexpected image metadata.')
     if (config.simplification) {
       const {originalPanels,resultPanels,estimatedPercent,settings} = config.simplification

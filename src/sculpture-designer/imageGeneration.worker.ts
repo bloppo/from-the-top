@@ -1,11 +1,18 @@
 import { generateRelief } from './imageGeneration'
 import type { ImageSource } from './imageLoader'
-import type { ImageGenerationSettings } from './types'
+import { generateSilhouette } from './silhouetteGeneration'
+import { binaryMask, type BinaryMask } from './binaryMask'
+import type { ImageGenerationSettings, SilhouetteSettings } from './types'
 
-self.onmessage = ({data}:MessageEvent<{source:ImageSource,settings:ImageGenerationSettings}>) => {
+self.onmessage = ({data}:MessageEvent<{source:ImageSource,settings:ImageGenerationSettings,silhouette?:SilhouetteSettings}>) => {
+  let mask:BinaryMask|undefined
   try {
-    self.postMessage({result:generateRelief(data.source,data.settings)})
+    if (data.silhouette) {
+      mask=binaryMask(data.source,data.silhouette)
+      const {regions,...result}=generateSilhouette(data.source,data.silhouette,mask)
+      self.postMessage({result,mask,regions})
+    } else self.postMessage({result:generateRelief(data.source,data.settings)})
   } catch (error) {
-    self.postMessage({error:error instanceof Error ? error.message : 'Unable to generate relief.'})
+    self.postMessage({mask,error:error instanceof Error ? error.message : 'Unable to generate model.'})
   }
 }

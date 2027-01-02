@@ -77,6 +77,24 @@ it('validates fabrication preferences before saving and round trips overrides',a
   }
 })
 
+it('persists silhouette settings without mask data and rejects invalid selection options',async () => {
+  const agent = await login()
+  const mesh = {positions:[[0,0,0],[10,0,0],[0,10,0],[0,0,10]],triangles:[[0,2,1],[0,1,3],[1,2,3],[2,0,3]]}
+  const settings = {width:200,depth:30,threshold:128,invert:false,channel:'Auto',smoothing:1,tolerance:1,
+    preserveOpenings:true,removeSpecks:true,allRegions:false}
+  const generation = {method:'Silhouette',widthPixels:800,heightPixels:600,settings}
+  const model = {geometryVersion:2,modelType:'Imported',filename:'shape.png',format:'PNG',unit:'mm',mesh,
+    options:{center:true,mergeVertices:true,units:'mm',scale:1},generation,display:configuration.display}
+  mockRun.mockResolvedValue(row({design:{...design,document:JSON.stringify(model)}}))
+  await agent.post(path).send({...draft,configuration:{...model,generation:{...generation,mask:[1,0]}}}).expect(201)
+  const write = mockRun.mock.calls.find(([,params]) => params?.document)
+  expect(JSON.parse(write[1].document)).toEqual(model)
+  for (const bad of [{threshold:-1},{channel:'Other'},{tolerance:200},{allRegions:'true'},{smoothing:6}]) {
+    const input={...model,generation:{...generation,settings:{...settings,...bad}}}
+    await agent.post(path).send({...draft,configuration:input}).expect(400)
+  }
+})
+
 it('stores closed image reliefs and whitelists generation metadata without pixels',async () => {
   const agent = await login()
   const mesh = {positions:[[0,0,0],[10,0,0],[0,10,0],[0,0,10]],triangles:[[0,2,1],[0,1,3],[1,2,3],[2,0,3]]}

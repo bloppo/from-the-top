@@ -1,5 +1,25 @@
 # from-the-top
 
+### Sculpture Designer silhouette extrusion
+
+Open **Image to 3D → Silhouette Extrusion**, then select a PNG, JPEG or WebP.
+Automatic selection uses opacity if the image contains transparency. Otherwise
+it selects pixels darker than the threshold. Choose a channel explicitly or
+invert the selection for a light subject on a dark background.
+
+Select **Generate** to inspect the mask, outline and 3D solid. Model width
+fits the selected foreground. Depth is constant. Zero smoothing and zero
+simplification retain the sampled pixel edges. Images are sampled at up to
+1,024 pixels on the longer side. The simplification tolerance is in millimeters.
+
+By default the largest connected region is retained with its openings.
+Keep all regions to produce separate solids. Remove small regions filters
+additional specks. Disable Preserve openings to fill enclosed areas. If the
+outline crosses itself, reduce smoothing or simplification. For more than
+10,000 panels, increase simplification or isolate a smaller set of regions.
+Accept a validated preview to use the existing sculpture tools. Saving keeps
+the resulting geometry and settings without the source pixels or mask.
+
 ### Sculpture Designer image reliefs
 
 Choose **Image to 3D** beside Import and select a local JPEG, PNG or WebP
