@@ -1,3 +1,4 @@
+import { imageKey, imageSettingsError } from './imageSettings'
 import type { Configuration, Display, SolidConfiguration, SolidName, TessellationSettings } from './types'
 import { defaultRibs } from './ribSettings'
 import { defaultGussets } from './gussetSettings'
@@ -27,9 +28,15 @@ export function restore(config: Configuration) {
     gussets:saved.tabs.gussets ?? defaultGussets,material:saved.tabs.material ?? defaultMaterial}}
   if (!validateDisplay(config.display) || config.unit !== 'mm') throw new Error('Unsupported sculpture configuration.')
   if (config.geometryVersion === 2) {
-    if (config.modelType !== 'Imported' || !['OBJ','GLB'].includes(config.format) ||
+    const image = ['JPEG','PNG','WEBP'].includes(config.format)
+    if (config.modelType !== 'Imported' || (!image && !['OBJ','GLB'].includes(config.format)) ||
         !Number.isFinite(config.options?.scale) || config.options.scale <= 0) throw new Error('Invalid imported design.')
-    const { mesh } = verifiedMesh(config.mesh)
+    const { mesh,report } = verifiedMesh(config.mesh)
+    if (image) {
+      const extension = config.filename?.split('.').pop()?.toUpperCase()
+      if (!config.generation || imageSettingsError(config.generation) || !report.volumeAvailable ||
+          (extension==='JPG' ? 'JPEG' : extension)!==config.format) throw new Error('Invalid image relief.')
+    } else if (config.generation!==undefined) throw new Error('Unexpected image metadata.')
     if (config.simplification) {
       const {originalPanels,resultPanels,estimatedPercent,settings} = config.simplification
       if (!Number.isInteger(originalPanels) || originalPanels > 100000 || originalPanels <= resultPanels ||
@@ -64,6 +71,7 @@ export function matches(a: Configuration, b: Configuration) {
   if (settingsKey(a.fabrication) !== settingsKey(b.fabrication)) return false
   if (a.geometryVersion === 2 || b.geometryVersion === 2) {
     return a.geometryVersion === 2 && b.geometryVersion === 2 && a.filename === b.filename &&
+      a.format===b.format && imageKey(a.generation)===imageKey(b.generation) &&
       a.simplification?.originalPanels === b.simplification?.originalPanels &&
       a.simplification?.estimatedPercent === b.simplification?.estimatedPercent &&
       a.simplification?.settings.targetPanels === b.simplification?.settings.targetPanels &&

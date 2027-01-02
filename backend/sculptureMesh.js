@@ -4,10 +4,23 @@ function validateMesh(input, display, fabrication) {
     if (!ok) throw Object.assign(new Error(message), {status:400})
   }
   const { filename, format, unit, modelType, mesh, options } = input
-  requireValid(modelType === 'Imported' && unit === 'mm' && ['GLB','OBJ'].includes(format) &&
+  const image = ['PNG','JPEG','WEBP'].includes(format)
+  requireValid(modelType === 'Imported' && unit === 'mm' && (image || ['GLB','OBJ'].includes(format)) &&
     typeof filename === 'string' && filename.length <= 255 && !/[\\/]/.test(filename) &&
     !/\p{Cc}/u.test(filename) &&
-    filename.toUpperCase().endsWith('.'+format), 'Invalid mesh source.')
+    (filename.toUpperCase().endsWith('.'+format) || (format==='JPEG' && /\.jpg$/i.test(filename))), 'Invalid mesh source.')
+  let generation
+  if (image) {
+    const {method,widthPixels:w,heightPixels:h,settings} = input.generation ?? {}
+    const {width,depth,baseThickness,resolution,smoothing,invert} = settings ?? {}
+    requireValid(method==='Relief' && Number.isInteger(w) && Number.isInteger(h) &&
+      w>0 && h>0 && w*h<=40000000 &&
+      [width,depth,baseThickness,width*h/w].every(v => Number.isFinite(v) && v>=.01 && v<=1e6) &&
+      depth+baseThickness<=1e6 && Number.isInteger(resolution) && resolution>=2 && resolution<=68 &&
+      Number.isInteger(smoothing) && smoothing>=0 && smoothing<=10 && typeof invert==='boolean',
+    'Invalid image relief settings.')
+    generation = {method,widthPixels:w,heightPixels:h,settings:{width,depth,baseThickness,resolution,smoothing,invert}}
+  } else requireValid(input.generation===undefined,'Unexpected image metadata.')
   const { center, mergeVertices, scale, units } = options ?? {}
   requireValid(typeof center === 'boolean' && typeof mergeVertices === 'boolean' &&
     Number.isFinite(scale) && scale > 0 && ['mm','cm','m','in'].includes(units),'Invalid import settings.')
@@ -53,6 +66,12 @@ function validateMesh(input, display, fabrication) {
     }
   }
   requireValid(referenced.size === positions.length,'Unreferenced mesh vertex.')
+  if (image) {
+    for (const [a,b,c] of triangles) {
+      requireValid(directed.has(b+':'+a) && directed.has(c+':'+b) && directed.has(a+':'+c),
+        'Image relief must be closed.')
+    }
+  }
   if (fabrication) {
     const edges = [...owners.values()]
     for (const id of Object.keys(fabrication.tabs.gussets?.overrides ?? {})) {
@@ -75,7 +94,7 @@ function validateMesh(input, display, fabrication) {
       typeof preserveBoundaries === 'boolean','Invalid simplification metadata.')
     simplification = {originalPanels,resultPanels,estimatedPercent,settings:{targetPanels,errorPercent,preserveBoundaries}}
   }
-  return { fabrication, geometryVersion:2, modelType, unit, filename, format, mesh:{positions,triangles},
+  return { fabrication, geometryVersion:2, modelType, unit, filename, format, generation, mesh:{positions,triangles},
     options:{center,mergeVertices,scale,units}, display, simplification }
 }
 

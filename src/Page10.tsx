@@ -130,6 +130,11 @@ export default function Page10() {
             (display.surfaces && !next.surfaces && selected.startsWith('P'))) select('')
       }}>
         {original && imported && !invalid && <>
+          {imported.generation && <p className="rounded bg-blue-50 p-2 text-xs text-blue-900">
+            Image relief · {imported.generation.widthPixels} × {imported.generation.heightPixels} px
+            <br/>Resolution {imported.generation.settings.resolution} · {imported.generation.settings.smoothing} smoothing passes
+            {imported.generation.settings.invert && ' · Inverted'}
+          </p>}
           {imported.simplification && <p className="text-xs text-slate-600">
             Accepted · {imported.simplification.originalPanels} → {imported.simplification.resultPanels} panels
             <br/>Estimated error · {imported.simplification.estimatedPercent.toFixed(3)}%

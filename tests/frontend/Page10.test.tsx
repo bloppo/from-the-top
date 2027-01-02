@@ -2,6 +2,17 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Page10 from '../../src/Page10'
 
+it('cancels image generation without replacing the current sculpture',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByText('Image to 3D'))
+  const dialog = screen.getByRole('dialog')
+  expect(within(dialog).getByText('Accept model')).toBeDisabled()
+  await user.click(within(dialog).getByText('Cancel'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByText('Pick triangle')).toBeVisible()
+})
+
 it('keeps laser preferences across workspace changes',async () => {
   const user = userEvent.setup()
   render(<Page10/>)

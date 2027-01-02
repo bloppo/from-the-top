@@ -77,6 +77,24 @@ it('validates fabrication preferences before saving and round trips overrides',a
   }
 })
 
+it('stores closed image reliefs and whitelists generation metadata without pixels',async () => {
+  const agent = await login()
+  const mesh = {positions:[[0,0,0],[10,0,0],[0,10,0],[0,0,10]],triangles:[[0,2,1],[0,1,3],[1,2,3],[2,0,3]]}
+  const settings = {width:200,depth:30,baseThickness:5,resolution:32,smoothing:1,invert:false}
+  const generation = {method:'Relief',widthPixels:800,heightPixels:600,settings}
+  const relief = {geometryVersion:2,modelType:'Imported',filename:'sample.jpg',format:'JPEG',unit:'mm',mesh,
+    options:{center:true,mergeVertices:true,units:'mm',scale:1},generation,display:configuration.display}
+  mockRun.mockResolvedValue(row({design:{...design,document:JSON.stringify(relief)}}))
+  await agent.post(path).send({...draft,configuration:{...relief,generation:{...generation,pixels:[123]}}}).expect(201)
+  const write = mockRun.mock.calls.find(([,params]) => params?.document)
+  expect(JSON.parse(write[1].document)).toEqual(relief)
+  for (const bad of [{filename:'sample.png'},{generation:null},{generation:{...generation,widthPixels:0}},
+    {generation:{...generation,settings:{...settings,resolution:69}}},
+    {mesh:{...mesh,triangles:mesh.triangles.slice(1)}}]) {
+    await agent.post(path).send({...draft,configuration:{...relief,...bad}}).expect(400)
+  }
+})
+
 it('round trips an imported mesh and rejects invalid documents before writing', async () => {
   const agent = await login()
   const mesh = {positions:[[0,0,0],[10,0,0],[0,10,0]],triangles:[[0,1,2]]}

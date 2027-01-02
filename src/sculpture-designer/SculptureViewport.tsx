@@ -28,7 +28,7 @@ function Camera({ request, isolated }: { request: { reset: boolean }, isolated?:
 const fallback = <p role="alert" className="p-6">3D view unavailable. Check WebGL support or use the inspector to explore measurements.</p>
 
 // Both previews use the same origin, radius and camera. No per-panel objects for large sources.
-export function ReductionViewport({ original, mesh }: { original: MeshGeometry, mesh: MeshGeometry }) {
+export function ReductionViewport({ original, mesh, expanded }: { original: MeshGeometry, mesh: MeshGeometry, expanded?:boolean }) {
   const request = useMemo(() => ({ reset:true }), [])
   const data = useMemo(() => {
     const { center } = bounds(original.positions)
@@ -37,7 +37,7 @@ export function ReductionViewport({ original, mesh }: { original: MeshGeometry, 
     mesh.positions.forEach((p,i) => p.forEach((v,k) => { positions[3*i+k] = (v-center[k])/radius }))
     return { positions, indices:new Uint32Array(mesh.triangles.flat()) }
   }, [original,mesh])
-  return <div className="h-72 overflow-hidden rounded-lg bg-slate-900 text-white">
+  return <div className={(expanded ? 'min-h-80 flex-1' : 'h-72')+' overflow-hidden rounded-lg bg-slate-900 text-white'}>
     <ErrorBoundary fallback={fallback}>
       <Canvas frameloop="demand" camera={{position:[2,1.3,4],fov:45}} fallback={fallback}>
         <ambientLight intensity={1}/>

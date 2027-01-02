@@ -5,6 +5,17 @@ import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { blank, matches, panelCount, restore, serialize } from '../../src/sculpture-designer/persistence'
 import { defaultSheet } from '../../src/sculpture-designer/sheetSettings'
 import { defaultLaser } from '../../src/sculpture-designer/laserSettings'
+import { generateRelief } from '../../src/sculpture-designer/imageGeneration'
+import { defaultImageSettings } from '../../src/sculpture-designer/imageSettings'
+
+it('checks relief source settings on restore and compares them independently from geometry',() => {
+  const {design} = generateRelief({filename:'photo.webp',format:'WEBP',widthPixels:1,heightPixels:1,
+    width:1,height:1,pixels:new Uint8ClampedArray([0,0,0,255])},{...defaultImageSettings,resolution:2})
+  const generation = {...design.generation!,heightPixels:3}
+  expect(matches(design,{...design,generation})).toBe(false)
+  expect(() => restore({...design,generation:undefined})).toThrow(/relief/)
+  expect(() => restore({...design,filename:'photo.png'})).toThrow(/relief/)
+})
 
 it('loads old designs and detects measured laser settings',() => {
   expect(matches(blank,{...blank,fabrication:{...defaults,laser:defaultLaser}})).toBe(true)

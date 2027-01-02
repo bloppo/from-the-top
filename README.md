@@ -1,5 +1,24 @@
 # from-the-top
 
+### Sculpture Designer image reliefs
+
+Choose **Image to 3D** beside Import and select a local JPEG, PNG or WebP
+(up to 25 MB and 40 megapixels). Brightness controls height above a flat base.
+Invert depth to raise dark areas. Transparency reduces the sampled height.
+This produces a rectangular relief with a closed back, without inferring the
+unseen sides of a photographed object.
+
+Set the width, maximum relief depth and base thickness in millimeters. Height
+follows the original aspect ratio. Resolution specifies 2–68 samples along the
+longer side. Use fewer samples for fewer panels. Smoothing averages neighboring
+elevations. Actual thickness depends on the brightest sampled elevation.
+
+Select **Generate**, inspect the 3D preview and validation report, then choose
+**Accept model**. Edits require regeneration. Cancel preserves the current design.
+Accepted reliefs use the existing mesh, simplification and fabrication tools.
+Save stores the filename, source dimensions, generation settings and geometry.
+Image pixels stay local. Reselect the original image to regenerate a saved design.
+
 ### Sculpture Designer DXF preparation
 
 Choose a scope in **Export & Print** or generate a complete **Sheet Layout**.

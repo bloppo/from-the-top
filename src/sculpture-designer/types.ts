@@ -114,10 +114,15 @@ export type MeshMeasurements = {
 export type Reduction = {
   mesh: MeshGeometry, metadata: SimplificationResult, before: MeshMeasurements, after: MeshMeasurements
 }
+export type ImageGenerationSettings = {
+  width:number, depth:number, baseThickness:number, resolution:number, smoothing:number, invert:boolean
+}
+export type ImageMetadata = {method:'Relief',widthPixels:number,heightPixels:number,settings:ImageGenerationSettings}
 export type ImportedConfiguration = {
+  generation?:ImageMetadata
   fabrication?: FabricationSettings
   simplification?: SimplificationResult
-  geometryVersion: 2, modelType: 'Imported', unit: 'mm', filename: string, format: 'OBJ' | 'GLB'
+  geometryVersion: 2, modelType: 'Imported', unit: 'mm', filename: string, format: 'OBJ' | 'GLB' | 'PNG' | 'JPEG' | 'WEBP'
   mesh: MeshGeometry, options: ImportSettings, display: Omit<Display, 'isolated'>
 }
 export type Configuration = SolidConfiguration | ImportedConfiguration

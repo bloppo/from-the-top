@@ -4,6 +4,7 @@ import { deleteDesign, duplicateDesign, openDesign, renameDesign, saveDesign } f
 import { settingsError } from './exportSettings'
 import { blank, matches } from './persistence'
 import ImportMeshDialog from './ImportMeshDialog'
+import ImageGenerationDialog from './ImageGenerationDialog'
 import SculptureDialog, { type Action } from './SculptureDialog'
 import type { Configuration, ImportedConfiguration, SavedDesign, Workspace } from './types'
 
@@ -16,6 +17,7 @@ export default function SculptureToolbar({ configuration, load, invalid, preview
   const [current, setCurrent] = useState<SavedDesign>()
   const [action, setAction] = useState<Action>()
   const [importing, setImporting] = useState(false)
+  const [generating,setGenerating] = useState(false)
   const error = configuration.fabrication && settingsError(configuration.fabrication)
   const dirty = invalid || !matches(configuration, current?.configuration ?? blank)
   const create = permissions.includes('sculpture:create')
@@ -71,6 +73,13 @@ export default function SculptureToolbar({ configuration, load, invalid, preview
     <button className={button} onClick={() => { if (discard()) replace() }}>New</button>
     <button className={button} onClick={() => setAction('Open')}>Open</button>
     <button className={button} onClick={() => setImporting(true)}>Import</button>
+    <button className={button} onClick={() => setGenerating(true)}>Image to 3D</button>
+    {generating && <ImageGenerationDialog close={() => setGenerating(false)} apply={config => {
+      if (!discard()) return
+      load(config)
+      setCurrent(undefined)
+      setGenerating(false)
+    }}/>}
     {importing && <ImportMeshDialog close={() => setImporting(false)} apply={(config, original) => {
       if (!discard()) return
       load(config, original)
