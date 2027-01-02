@@ -7,6 +7,16 @@ import ExportWorkspace from '../../src/sculpture-designer/ExportWorkspace'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { solid } from '../../src/sculpture-designer/solids'
 
+it('previews one DXF per physical panel independently from SVG labels',async () => {
+  const user = userEvent.setup()
+  render(<ExportWorkspace model={solid('Cube',100)} selected="" select={jest.fn()} tabs={defaults.tabs}
+    settings={{...defaults.output,scope:'All panels',panelIds:false,edgeIds:false}} change={jest.fn()}/>)
+  await user.click(screen.getByText('Laser cutting · DXF'))
+  expect(screen.getByText(/6 drawings/)).toBeVisible()
+  await user.click(screen.getByLabelText('Engrave edge IDs'))
+  expect(screen.getByLabelText('DXF toolpaths').querySelectorAll('text')).toHaveLength(4)
+})
+
 it('keeps physical copies in complete exports',() => {
   render(<ExportWorkspace model={solid('Cube',100)} selected="" select={jest.fn()} tabs={defaults.tabs}
     settings={{...defaults.output,scope:'Complete fabrication set'}} change={jest.fn()}/>)

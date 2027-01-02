@@ -1,3 +1,4 @@
+import { defaultLaser, laserError, laserKeys } from './laserSettings'
 import { defaultSheet, sheetError } from './sheetSettings'
 import { materialError } from './compensationValidation'
 import { defaultMaterial } from './materialProfiles'
@@ -27,6 +28,7 @@ export function settingsError(value:FabricationSettings) {
       ![o.panelIds,o.edgeIds,o.dimensions,o.foldLines,o.calibration].every(v => typeof v === 'boolean')) {
     return 'Check print settings. Margins must be between 0 and 70 mm.'
   }
+  if (value.laser !== undefined && laserError(value.laser)) return laserError(value.laser)
   if (value.sheet !== undefined && sheetError(value.sheet)) return sheetError(value.sheet)
   if (value.tabs?.ribs !== undefined) {
     const error = ribError(value.tabs.ribs)
@@ -61,7 +63,7 @@ export function settingsKey(value:FabricationSettings = defaults) {
   const {depth,clearance,taper,shape,enabled,foldLines,dimensions} = tabs.settings
   const material = tabs.material ?? defaultMaterial
   const sheet = value.sheet ?? defaultSheet
-  return JSON.stringify([Object.keys(defaultSheet).map(k => sheet[k as keyof typeof sheet]),ribKey(tabs.ribs),gussetKey(tabs.gussets),Object.keys(defaultMaterial).map(k => material[k as keyof typeof material]),
+  return JSON.stringify([laserKeys.map(k => (value.laser ?? defaultLaser)[k]),Object.keys(defaultSheet).map(k => sheet[k as keyof typeof sheet]),ribKey(tabs.ribs),gussetKey(tabs.gussets),Object.keys(defaultMaterial).map(k => material[k as keyof typeof material]),
     Object.keys(defaultOutput).map(k => output[k as keyof ExportSettings]),
     depth,clearance,taper,shape,enabled,foldLines,dimensions,
     Object.keys(tabs.overrides).sort().map(id => {

@@ -51,6 +51,15 @@ function gussetSettings(value) {
   return {enabled,shape,contact,count,clearance,relief,inherit,thickness,labels,overrides}
 }
 
+function laserSettings(value) {
+  if (value === undefined) return
+  const {compensate,kerf,exterior,interior,folds,panelIds,edgeIds,reference} = value ?? {}
+  check([compensate,exterior,interior,folds,panelIds,edgeIds,reference].every(v => typeof v === 'boolean') &&
+    Number.isFinite(kerf) && kerf>=0 && (!compensate || kerf>0) &&
+    (exterior || interior || folds || panelIds || edgeIds),'Invalid laser settings.')
+  return {compensate,kerf,exterior,interior,folds,panelIds,edgeIds,reference}
+}
+
 function sheetSettings(value) {
   if (value === undefined) return
   const {width,height,margin,gap,grainLocked,stock} = value ?? {}
@@ -89,7 +98,7 @@ function fabricationSettings(value) {
     'Invalid tab assignment.')
     clean[id] = {owner:entry.owner,dimensions:entry.dimensions === undefined ? undefined : size(entry.dimensions)}
   }
-  return {sheet:sheetSettings(value.sheet),tabs:{ribs:ribSettings(tabs.ribs),material:materialProfile(tabs.material),gussets:gussetSettings(tabs.gussets),
+  return {laser:laserSettings(value.laser),sheet:sheetSettings(value.sheet),tabs:{ribs:ribSettings(tabs.ribs),material:materialProfile(tabs.material),gussets:gussetSettings(tabs.gussets),
     settings:{...size(settings),enabled:settings.enabled,foldLines:settings.foldLines,dimensions:settings.dimensions},
     overrides:clean},output:{paper,orientation,margin,scope,calibration,panelIds,edgeIds,foldLines,dimensions}}
 }

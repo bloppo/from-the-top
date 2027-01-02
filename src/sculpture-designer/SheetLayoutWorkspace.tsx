@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import LaserWorkspace, { type LaserPreferences } from './LaserWorkspace'
 import { defaultMaterial } from './materialProfiles'
 import SheetControls from './SheetControls'
 import SheetPreview from './SheetPreview'
@@ -10,10 +11,11 @@ import type { SheetLayout } from './sheetValidation'
 import type { Placement } from './sheetGeometry'
 import type { Sculpture, TabSession, ExportSettings, NestingSettings } from './types'
 
-type Props = {model:Sculpture,tabs:TabSession,output:ExportSettings,sheet:NestingSettings,
+type Props = LaserPreferences & {model:Sculpture,tabs:TabSession,output:ExportSettings,sheet:NestingSettings,
   setSheet:(s:NestingSettings)=>void,setTabs:(t:TabSession)=>void}
 
-export default function SheetLayoutWorkspace({model,tabs,output,sheet,setSheet,setTabs}:Props) {
+export default function SheetLayoutWorkspace({model,tabs,output,sheet,setSheet,setTabs,laser,setLaser}:Props) {
+  const [preparing,prepare] = useState(false)
   const [result,setResult] = useState<{layout:SheetLayout,model:Sculpture,tabs:TabSession,
     sheet:NestingSettings,output:ExportSettings}>()
   const layout = result?.model===model && result.sheet===sheet && result.tabs===tabs &&
@@ -69,6 +71,8 @@ export default function SheetLayoutWorkspace({model,tabs,output,sheet,setSheet,s
       setError(e instanceof Error ? e.message : 'Cannot generate layout.')
     }
   }
+  if (preparing && layout && !layout.unplaced.length) return <LaserWorkspace source={{layout,sheet}}
+    initial={index} {...{laser,setLaser}} close={() => prepare(false)}/>
   const page = layout?.sheets[index]
   const patterns = sheetPatterns(layout?.sheets ?? [],sheet)
   function navigate(i:number) {go(i);select(undefined)}
@@ -89,6 +93,6 @@ export default function SheetLayoutWorkspace({model,tabs,output,sheet,setSheet,s
           <SheetPreview key={index} {...{page,selected,select,output}} s={sheet}/>
         </> : <p className="m-auto">{progress!==undefined ? 'Arranging parts…' : layout ? 'No parts fit this stock.' : 'Choose stock and generate a layout.'}</p>}
     </section>
-    {layout && <SheetProperties {...{layout,patterns,index,output,selected}} print={() => print(true)}/>}
+    {layout && <SheetProperties openLaser={() => prepare(true)} {...{layout,patterns,index,output,selected}} print={() => print(true)}/>}
   </div>
 }

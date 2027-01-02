@@ -1,5 +1,25 @@
 # from-the-top
 
+### Sculpture Designer DXF preparation
+
+Choose a scope in **Export & Print** or generate a complete **Sheet Layout**.
+Select **Laser cutting · DXF** to preview and validate the selected paths.
+**Download DXF** saves the visible drawing. **Download all ZIP** adds a drawing
+per pattern or stock sheet and an inventory CSV. Unique patterns carry the
+required quantity. Use a physical set or nested layout for every copy.
+
+Drawings use ASCII DXF 2000, millimeters and upward Y. Closed polylines on
+CUT_INNER precede CUT_OUTER. Open SCORE_MOUNTAIN, SCORE_VALLEY and SCORE_FLAT
+paths follow existing tab hinges. Optional ENGRAVE labels use TEXT. Check font
+support, size, layer mapping and order after importing. Exclude the optional
+REFERENCE sheet boundary from fabrication.
+
+Kerf compensation starts off. Enter the measured full width to offset exterior
+paths outward and openings inward by half that width. Scores stay in place.
+Avoid applying compensation again downstream. Regenerate the sheet with more
+gap or margin if adjusted paths conflict. Check dimensions on a test piece.
+The preview prepares geometry only and does not control a machine.
+
 ### Sculpture Designer assembly sequence
 
 Choose **Assembly → Sequence** to preview a suggested build order. Start from a

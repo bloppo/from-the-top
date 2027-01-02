@@ -23,7 +23,7 @@ export function ribCut(r:Rib,code:string,quantity:number,o:ExportSettings):Cutti
   }
   const text = [o.panelIds && r.id,o.dimensions && r.width.toFixed(2)+' × '+r.height.toFixed(2)+' mm'].filter(Boolean).join(' · ')
   if (text) annotations.push({point,text,angle:0})
-  return {rib:r,panel:{id:r.id,area:r.area},code,quantity,width:r.width,height:r.height,outline,holes,annotations,folds:[]}
+  return {identifiers:[{point,text:r.id,angle:0,edge:false}],rib:r,panel:{id:r.id,area:r.area},code,quantity,width:r.width,height:r.height,outline,holes,annotations,folds:[]}
 }
 
 export function gussetCut(g:Gusset,code:string,quantity:number,o:ExportSettings):CuttingPattern {
@@ -34,7 +34,10 @@ export function gussetCut(g:Gusset,code:string,quantity:number,o:ExportSettings)
   if (o.panelIds) label(g.id,0.46)
   if (o.edgeIds) label(g.edge.id+' · '+g.edge.panels.map(p => p.id).join('/'),0.65)
   if (o.dimensions) label(angle.toFixed(2)+'° · '+contact+' mm',0.84)
-  return {panel:{id:g.id,area},gusset:g,code,quantity,width,height,outline:points,annotations,folds:[]}
+  const identifiers = [g.id,g.edge.id].map((text,i) => ({
+    point:{x:width/2,y:height*(i ? .65 : .46)},text,angle:0,edge:!!i
+  }))
+  return {identifiers,panel:{id:g.id,area},gusset:g,code,quantity,width,height,outline:points,annotations,folds:[]}
 }
 
 export function cuttingPattern(panel:FlatPanel,code:string,quantity:number,graph:AssemblyGraph,o:ExportSettings):CuttingPattern {
@@ -47,6 +50,7 @@ export function cuttingPattern(panel:FlatPanel,code:string,quantity:number,graph
   const folds:CuttingPattern['folds'] = [], annotations:CuttingPattern['annotations'] = []
   const vertices = panel.vertices.map(project)
   const center = vertices.reduce((sum,p) => ({x:sum.x+p.x/vertices.length,y:sum.y+p.y/vertices.length}),{x:0,y:0})
+  const identifiers = [{point:center,text:panel.id,angle:0,edge:false}]
   if (o.panelIds) annotations.push({point:center,text:panel.id,angle:0})
   panel.edges.forEach((edge,i) => {
     const tab = f?.tabs[i]
@@ -57,13 +61,14 @@ export function cuttingPattern(panel:FlatPanel,code:string,quantity:number,graph
       const [start,end] = tab.geometry.fold ?? [points[0],points[3]]
       folds.push({start:project(start),end:project(end),direction:joint.direction})
     }
-    if (!o.edgeIds && !o.dimensions) return
     const a = vertices[i], b = vertices[(i+1)%vertices.length]
     const mid = {x:(a.x+b.x)/2,y:(a.y+b.y)/2}
     const point = {x:mid.x*.78+center.x*.22,y:mid.y*.78+center.y*.22}
     const angle = Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI
+    identifiers.push({point,text:edge.id,angle,edge:true})
+    if (!o.edgeIds && !o.dimensions) return
     const text = [o.edgeIds && edge.id,o.dimensions && edge.length.toFixed(2)+' mm'].filter(Boolean).join(' ')
     annotations.push({point,text,angle:angle > 90 ? angle-180 : angle < -90 ? angle+180 : angle})
   })
-  return {panel,code,quantity,width,height,outline,folds,annotations}
+  return {identifiers,panel,code,quantity,width,height,outline,folds,annotations}
 }

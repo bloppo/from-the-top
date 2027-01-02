@@ -2,6 +2,19 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Page10 from '../../src/Page10'
 
+it('keeps laser preferences across workspace changes',async () => {
+  const user = userEvent.setup()
+  render(<Page10/>)
+  await user.click(screen.getByText('Export & Print'))
+  await user.click(screen.getByText('Laser cutting · DXF'))
+  await user.click(screen.getByLabelText('Engrave part IDs'))
+  await user.click(screen.getByText('Assembly'))
+  await user.click(screen.getByText('Export & Print'))
+  await user.click(screen.getByText('Laser cutting · DXF'))
+  expect(screen.getByLabelText('Engrave part IDs')).toBeChecked()
+  expect(screen.getByLabelText('DXF toolpaths').querySelector('text')).toHaveTextContent('P01')
+})
+
 it('opens sheet layout with default stock',async () => {
   render(<Page10/>)
   await userEvent.setup().click(screen.getByText('Sheet Layout'))

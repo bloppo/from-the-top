@@ -4,7 +4,8 @@ import type { CuttingPattern, ExportSettings } from './types'
 import { sheetSvg } from './sheetExport'
 import { saveSvg } from './svgExport'
 
-export default function SheetProperties({layout,patterns,index,output,selected,print}:{
+export default function SheetProperties({layout,patterns,index,output,selected,print,openLaser}:{
+  openLaser:()=>void,
   layout:SheetLayout,patterns:CuttingPattern[],index:number,output:ExportSettings,selected?:Placement,print:()=>void
 }) {
   const {sheets,unplaced} = layout
@@ -32,6 +33,7 @@ export default function SheetProperties({layout,patterns,index,output,selected,p
     </p> : <>
       <button className={button} onClick={() => saveSvg(sheetSvg([patterns[index]],output),'sheet-'+(index+1))}>Download sheet SVG</button>
       <button className={button} onClick={() => saveSvg(sheetSvg(patterns,output),'sculpture-sheets')}>All sheets SVG</button>
+      <button className="w-full rounded-md bg-blue-100 p-2 text-blue-900" onClick={openLaser}>Laser cutting · DXF</button>
       <button className={button} onClick={print}>Print preview · {output.paper}</button>
       <p>All sheets SVG stacks sheets vertically at 1:1. Adjust labels, folds and paper in Export &amp; Print.</p>
       <p>Print at 100% with no browser margins or headers. Align tile crosses over the 10 mm overlap.</p>

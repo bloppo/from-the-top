@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import LaserWorkspace, { type LaserPreferences } from './LaserWorkspace'
+import { useMemo, useState } from 'react'
 import { prepareInventory, inventoryCuts } from './fabricationInventory'
 import { generateGussets } from './gussetGeneration'
 import { generateRibs } from './ribGeneration'
@@ -9,10 +10,11 @@ import ExportProperties from './ExportProperties'
 import PrintPreview from './PrintPreview'
 import type { ExportSettings, Sculpture, TabSession } from './types'
 
-type Props = {rib?:string,setRib?:(id:string) => void,gusset?:string,setGusset?:(id:string) => void,model:Sculpture, selected:string, select:(id:string) => void, tabs:TabSession,
+type Props = LaserPreferences & {rib?:string,setRib?:(id:string) => void,gusset?:string,setGusset?:(id:string) => void,model:Sculpture, selected:string, select:(id:string) => void, tabs:TabSession,
   settings:ExportSettings, change:(o:ExportSettings) => void}
 
-export default function ExportWorkspace({model,selected,select,tabs,settings,change,gusset,setGusset,rib,setRib}:Props) {
+export default function ExportWorkspace({model,selected,select,tabs,settings,change,gusset,setGusset,rib,setRib,laser,setLaser}:Props) {
+  const [preparing,prepare] = useState(false)
   const data = useMemo(() => {
     try {
       return prepareInventory(model,tabs)
@@ -39,6 +41,8 @@ export default function ExportWorkspace({model,selected,select,tabs,settings,cha
       return {cuts,layout:printLayout(cuts,settings)}
     } catch (e) { return e instanceof Error ? e.message : 'Cannot prepare patterns.' }
   },[current,data,tabs,settings,supports,chosen,frame,chosenRib])
+  if (preparing && typeof result!=='string') return <LaserWorkspace source={{patterns:result.cuts}}
+    {...{laser,setLaser}} close={() => prepare(false)}/>
   return <div className="grid min-h-0 gap-3 text-sm xl:flex-1 xl:grid-cols-[15rem_minmax(0,1fr)_17rem]">
     <ExportControls settings={settings} change={change} current={onlyRibs ? chosenRib?.id ?? '' : onlyGussets ? chosen?.id ?? '' : current}
       select={onlyRibs && setRib ? setRib : onlyGussets && setGusset ? setGusset : select}
@@ -46,7 +50,7 @@ export default function ExportWorkspace({model,selected,select,tabs,settings,cha
     {typeof result === 'string' ? <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-900">{result}</p> :
       <>
         <PrintPreview key={(onlyRibs ? chosenRib?.id ?? '' : current)+settings.scope+settings.paper+settings.orientation} layout={result.layout} settings={settings}/>
-        <ExportProperties skipped={supports?.concave.length} material={tabs.settings.enabled ? tabs.material : undefined} patterns={result.cuts} layout={result.layout} settings={settings}/>
+        <ExportProperties openLaser={() => prepare(true)} skipped={supports?.concave.length} material={tabs.settings.enabled ? tabs.material : undefined} patterns={result.cuts} layout={result.layout} settings={settings}/>
       </>}
   </div>
 }

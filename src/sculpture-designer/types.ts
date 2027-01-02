@@ -57,8 +57,12 @@ export type ExportSettings = PrintSettings & {
   panelIds:boolean, edgeIds:boolean, dimensions:boolean, foldLines:boolean
 }
 export type NestingSettings = {width:number,height:number,margin:number,gap:number,grainLocked:boolean,stock:string}
-export type FabricationSettings = { sheet?:NestingSettings, tabs:TabSession, output:ExportSettings }
+export type LaserCutSettings = {
+  compensate:boolean,kerf:number,exterior:boolean,interior:boolean,folds:boolean,panelIds:boolean,edgeIds:boolean,reference:boolean
+}
+export type FabricationSettings = { laser?:LaserCutSettings, sheet?:NestingSettings, tabs:TabSession, output:ExportSettings }
 export type CuttingPattern = {
+  identifiers?:{point:Point2D,text:string,angle:number,edge:boolean}[],
   placements?:{cut:CuttingPattern,transform:string}[],
   rib?:Rib, holes?:Point2D[][],
   panel:Pick<FlatPanel,'id'|'area'|'fabrication'>, gusset?:Gusset, code:string, quantity:number, width:number, height:number,

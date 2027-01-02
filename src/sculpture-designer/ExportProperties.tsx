@@ -2,7 +2,8 @@ import { downloadSvg } from './svgExport'
 import type { CuttingPattern, ExportSettings, MaterialProfile } from './types'
 import type { PrintLayout } from './printLayout'
 
-export default function ExportProperties({patterns,layout,settings,material,skipped}:{
+export default function ExportProperties({patterns,layout,settings,material,skipped,openLaser}:{
+  openLaser:()=>void,
   skipped?:number,
   material?:MaterialProfile,
   patterns:CuttingPattern[],layout:PrintLayout,settings:ExportSettings
@@ -12,6 +13,7 @@ export default function ExportProperties({patterns,layout,settings,material,skip
   const area = patterns.reduce((sum,p) => sum+p.quantity*(p.panel.area+(p.panel.fabrication?.tabArea ?? 0)),0)
   return <aside className="space-y-3 overflow-auto rounded-xl border border-slate-200 bg-white p-4">
     <button className="w-full rounded-md bg-blue-800 p-2 text-white" onClick={() => downloadSvg(patterns,settings)}>Download SVG</button>
+    <button className="w-full rounded-md bg-blue-100 p-2 text-blue-900" onClick={openLaser}>Laser cutting · DXF</button>
     <h2 className="font-semibold">Actual size · 1:1</h2>
     {material?.enabled && <p className="rounded-md bg-blue-50 p-2">
       {material.name} · {material.thickness} mm · {material.reference} dimensions.

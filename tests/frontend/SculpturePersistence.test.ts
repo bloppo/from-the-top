@@ -4,6 +4,15 @@ import { defaultMaterial } from '../../src/sculpture-designer/materialProfiles'
 import { defaults } from '../../src/sculpture-designer/exportSettings'
 import { blank, matches, panelCount, restore, serialize } from '../../src/sculpture-designer/persistence'
 import { defaultSheet } from '../../src/sculpture-designer/sheetSettings'
+import { defaultLaser } from '../../src/sculpture-designer/laserSettings'
+
+it('loads old designs and detects measured laser settings',() => {
+  expect(matches(blank,{...blank,fabrication:{...defaults,laser:defaultLaser}})).toBe(true)
+  const laser = {...defaultLaser,compensate:true,kerf:.2}
+  const design = {...blank,fabrication:{...defaults,laser}}
+  expect(matches(blank,design)).toBe(false)
+  expect(restore(design).fabrication.laser).toEqual(laser)
+})
 
 it('normalizes legacy sheet defaults and tracks custom stock',() => {
   expect(matches(blank,{...blank,fabrication:{...defaults,sheet:defaultSheet}})).toBe(true)

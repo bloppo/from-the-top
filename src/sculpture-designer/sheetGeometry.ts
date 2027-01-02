@@ -5,10 +5,13 @@ export type Part = {cut:CuttingPattern,stock:string}
 export type Placement = Part & {x:number,y:number,width:number,height:number,angle:number,
   outline:Point2D[],transform:string,area:number}
 
+export function rotatePoint({x,y}:Point2D,angle:number) {
+  return angle===90 ? {x:-y,y:x} : angle===180 ? {x:-x,y:-y} : angle===270 ? {x:y,y:-x} : {x,y}
+}
+
 export function orient(part:Part,angle:number) {
   const {outline,holes=[]} = part.cut
-  const points = outline.map(({x,y}) => angle===90 ? {x:-y,y:x} :
-    angle===180 ? {x:-x,y:-y} : angle===270 ? {x:y,y:-x} : {x,y})
+  const points = outline.map(p => rotatePoint(p,angle))
   const xs = points.map(p => p.x), ys = points.map(p => p.y)
   const left = Math.min(...xs), top = Math.min(...ys)
   const width = Math.max(...xs)-left, height = Math.max(...ys)-top
